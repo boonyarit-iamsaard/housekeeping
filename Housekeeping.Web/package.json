@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "format": "cd .. && oxfmt .",
-    "format:check": "cd .. && oxfmt --check ."
+    "format:check": "cd .. && oxfmt --check .",
+    "lint:md": "cd .. && markdownlint \"**/*.md\" --ignore-path .gitignore --ignore CLAUDE.md"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -20,6 +21,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "markdownlint-cli": "0.50.1",
     "oxfmt": "0.83.0",
     "oxlint": "^1.98.0",
     "typescript": "~7.1.2",

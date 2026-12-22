@@ -1,3 +1,8 @@
 {
-  "recommendations": ["csharpier.csharpier-vscode", "ms-dotnettools.csdevkit", "oxc.oxc-vscode"]
+  "recommendations": [
+    "csharpier.csharpier-vscode",
+    "davidanson.vscode-markdownlint",
+    "ms-dotnettools.csdevkit",
+    "oxc.oxc-vscode"
+  ]
 }
