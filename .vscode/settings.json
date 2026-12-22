@@ -1,3 +1,10 @@
 {
-  "dotnet.defaultSolution": "Housekeeping.slnx"
+  "dotnet.defaultSolution": "Housekeeping.slnx",
+  "editor.formatOnSave": true,
+  "[csharp]": {
+    "editor.defaultFormatter": "csharpier.csharpier-vscode"
+  },
+  "[xml]": {
+    "editor.defaultFormatter": "csharpier.csharpier-vscode"
+  }
 }
