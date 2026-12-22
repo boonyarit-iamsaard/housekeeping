@@ -11,6 +11,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Housekeeping.ServiceDefaults\Housekeeping.ServiceDefaults.csproj" />
+    <ProjectReference Include="../Housekeeping.ServiceDefaults/Housekeeping.ServiceDefaults.csproj" />
   </ItemGroup>
 </Project>

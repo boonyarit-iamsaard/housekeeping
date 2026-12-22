@@ -16,6 +16,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Housekeeping.Api\Housekeeping.Api.csproj" />
+    <ProjectReference Include="../Housekeeping.Api/Housekeeping.Api.csproj" />
   </ItemGroup>
 </Project>
