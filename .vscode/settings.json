@@ -1,6 +1,7 @@
 {
   "dotnet.defaultSolution": "Housekeeping.slnx",
   "editor.formatOnSave": true,
+  "editor.defaultFormatter": "oxc.oxc-vscode",
   "[csharp]": {
     "editor.defaultFormatter": "csharpier.csharpier-vscode"
   },

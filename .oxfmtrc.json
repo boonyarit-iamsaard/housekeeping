@@ -1,0 +1,5 @@
+{
+  "$schema": "./Housekeeping.Web/node_modules/oxfmt/configuration_schema.json",
+  "proseWrap": "preserve",
+  "embeddedLanguageFormatting": "off"
+}
