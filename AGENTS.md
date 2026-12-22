@@ -40,6 +40,16 @@ the exemption afterward.
 Keep each commit atomic, with one lowercase conventional subject of at most 72
 characters. Leave out the scope and the body; trailers are fine.
 
+## Pull requests
+
+Squash-merge once the checks pass, and delete the remote branch. The squash
+subject is the pull request title, which follows the commit rules above, plus
+its number. The body stays empty or holds one trailer.
+
+```sh
+gh pr merge <number> --squash --delete-branch --subject "<title> (#<number>)" --body ""
+```
+
 ## Local resource limits
 
 The development machine runs out of memory before CPU, and containers share a
