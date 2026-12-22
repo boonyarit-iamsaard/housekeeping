@@ -10,3 +10,7 @@ trustPolicy: no-downgrade
 trustPolicyIgnoreAfter: 43200
 
 engineStrict: true
+
+overrides:
+  # GHSA-238p-pmpm-9mq7. Remove once micromark-extension-math accepts katex 0.18.
+  "micromark-extension-math>katex": 0.18.10
