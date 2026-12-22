@@ -27,6 +27,9 @@ generated_code = true
 [*.cs]
 max_line_length = 100
 
+# IDE0055 conflicts with CSharpier's layout, so it is off.
+dotnet_diagnostic.IDE0055.severity = none
+
 # Modifier preferences
 csharp_preferred_modifier_order = public,private,protected,internal,file,static,extern,new,virtual,abstract,sealed,override,readonly,unsafe,required,volatile,async:warning
 
