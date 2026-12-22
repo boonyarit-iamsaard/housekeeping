@@ -1,0 +1,47 @@
+# Housekeeping agent instructions
+
+## Repo-wide tools live in `Housekeeping.Web`
+
+`Housekeeping.Web/package.json` is the only `package.json`. Its `format`,
+`format:check` and `lint:md` scripts step up to the repo root and cover every
+JSON, YAML, Markdown and web file, including docs and .NET settings. CSharpier
+owns C# and project XML.
+
+## Checks
+
+Run the checks for what you changed before committing. CI runs them all.
+
+```sh
+# C# and project files
+dotnet csharpier format .
+dotnet build Housekeeping.slnx -warnaserror
+
+# JSON, YAML, Markdown and web files
+pnpm -C Housekeeping.Web format
+pnpm -C Housekeeping.Web lint:md
+
+# Web code
+pnpm -C Housekeeping.Web lint
+pnpm -C Housekeeping.Web build
+```
+
+On a fresh clone, run `dotnet tool restore` and
+`pnpm -C Housekeeping.Web install` first.
+
+## Dependencies
+
+pnpm refuses releases younger than three days. When an install fails on that,
+use an older version. For an urgent security fix, exempt that one version with
+`minimumReleaseAgeExclude` in `Housekeeping.Web/pnpm-workspace.yaml`, and remove
+the exemption afterward.
+
+## Commit messages
+
+Keep each commit atomic, with one lowercase conventional subject of at most 72
+characters. Leave out the scope and the body; trailers are fine.
+
+## Local resource limits
+
+The development machine runs out of memory before CPU, and containers share a
+4 GB Docker VM. Run one container-backed task at a time, such as the Aspire
+AppHost or a database test suite.
