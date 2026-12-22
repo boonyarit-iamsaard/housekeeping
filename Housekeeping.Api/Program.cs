@@ -31,4 +31,4 @@ app.MapGet("/api/status", async (HousekeepingDbContext db) =>
     })
     .WithName("GetStatus");
 
-app.Run();
+await app.RunAsync();
