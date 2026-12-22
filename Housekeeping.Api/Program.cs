@@ -18,15 +18,17 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.MapGet("/api/status", async (HousekeepingDbContext db) =>
-{
-    var databaseConnected = await db.Database.CanConnectAsync();
-    return Results.Ok(new
     {
-        status = "ok",
-        databaseConnected,
-        timestamp = DateTimeOffset.UtcNow
-    });
-})
-.WithName("GetStatus");
+        var databaseConnected = await db.Database.CanConnectAsync();
+        return Results.Ok(
+            new
+            {
+                status = "ok",
+                databaseConnected,
+                timestamp = DateTimeOffset.UtcNow,
+            }
+        );
+    })
+    .WithName("GetStatus");
 
 app.Run();
