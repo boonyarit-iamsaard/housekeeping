@@ -1,0 +1,10 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="Housekeeping.Api/Housekeeping.Api.csproj" />
+  <Project Path="Housekeeping.AppHost/Housekeeping.AppHost.csproj" />
+  <Project Path="Housekeeping.ServiceDefaults/Housekeeping.ServiceDefaults.csproj" />
+</Solution>
