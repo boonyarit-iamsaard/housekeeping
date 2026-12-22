@@ -2,6 +2,8 @@
   "dotnet.defaultSolution": "Housekeeping.slnx",
   "editor.formatOnSave": true,
   "editor.defaultFormatter": "oxc.oxc-vscode",
+  "eslint.enable": false,
+  "prettier.enable": false,
   "[github-actions-workflow]": {
     "editor.defaultFormatter": "oxc.oxc-vscode"
   },
