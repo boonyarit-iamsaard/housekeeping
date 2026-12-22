@@ -55,3 +55,17 @@ gh pr merge <number> --squash --delete-branch --subject "<title> (#<number>)" --
 The development machine runs out of memory before CPU, and containers share a
 4 GB Docker VM. Run one container-backed task at a time, such as the Aspire
 AppHost or a database test suite.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in this repo's GitHub Issues, managed with `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage labels, each named after its role. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, created when first needed. See `docs/agents/domain.md`.
