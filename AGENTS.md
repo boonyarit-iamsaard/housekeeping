@@ -28,6 +28,11 @@ pnpm -C Housekeeping.Web build
 On a fresh clone, run `dotnet tool restore` and
 `pnpm -C Housekeeping.Web install` first.
 
+## API requests
+
+Keep API requests in the Bruno collection in `bruno/`. Never add `.http` files; git
+ignores them.
+
 ## Dependencies
 
 pnpm refuses releases younger than three days. When an install fails on that,

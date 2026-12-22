@@ -1,0 +1,15 @@
+opencollection: 1.0.0
+
+info:
+  name: Housekeeping API
+
+request:
+  variables:
+    - name: baseUrl
+      value: http://localhost:5239
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

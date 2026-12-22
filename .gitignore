@@ -13,3 +13,6 @@ dist/
 
 # Logs
 *.log
+
+# API requests live in bruno/
+*.http
