@@ -17,9 +17,22 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-app.MapGet("/api/status", async (HousekeepingDbContext db) =>
+app.MapGet("/api/status", async (HousekeepingDbContext db, CancellationToken cancellationToken) =>
     {
-        var databaseConnected = await db.Database.CanConnectAsync();
+        // Connection retries can outlast the caller, so stop waiting and report disconnected.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+
+        bool databaseConnected;
+        try
+        {
+            databaseConnected = await db.Database.CanConnectAsync(timeout.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            databaseConnected = false;
+        }
+
         return Results.Ok(
             new
             {
