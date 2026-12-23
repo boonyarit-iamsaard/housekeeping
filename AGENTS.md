@@ -16,17 +16,23 @@ Run the checks for what you changed before committing. CI runs them all.
 dotnet csharpier format .
 dotnet build Housekeeping.slnx -warnaserror
 
+# Run pnpm from here
+cd Housekeeping.Web
+
 # JSON, YAML, Markdown and web files
-pnpm -C Housekeeping.Web format
-pnpm -C Housekeeping.Web lint:md
+pnpm format
+pnpm lint:md
 
 # Web code
-pnpm -C Housekeeping.Web lint
-pnpm -C Housekeeping.Web build
+pnpm lint
+pnpm build
 ```
 
-On a fresh clone, run `dotnet tool restore` and
-`pnpm -C Housekeeping.Web install` first.
+Corepack picks the pnpm version from the current directory, so `pnpm -C` from the
+root runs an unpinned one.
+
+On a fresh clone, run `dotnet tool restore` at the root and `pnpm install` in
+`Housekeeping.Web` first.
 
 ## API requests
 
