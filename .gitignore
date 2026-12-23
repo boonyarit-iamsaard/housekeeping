@@ -11,6 +11,10 @@ dist/
 .env.local
 *.local
 
+# Editor and OS files
+.idea/
+.DS_Store
+
 # Logs
 *.log
 
