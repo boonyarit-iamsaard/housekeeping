@@ -94,6 +94,8 @@ jobs:
 
       - run: pnpm audit --audit-level moderate
 
+      - run: pnpm audit signatures
+
       - run: pnpm format:check
 
       - run: pnpm lint:md

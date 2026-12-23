@@ -1,3 +1,4 @@
+dangerouslyAllowAllBuilds: false
 # Makes a skipped build a hard failure, not a silent one.
 strictDepBuilds: true
 
@@ -10,6 +11,8 @@ trustPolicy: no-downgrade
 trustPolicyIgnoreAfter: 43200
 
 engineStrict: true
+verifyDepsBeforeRun: "error"
+verifyStoreIntegrity: true
 
 overrides:
   # GHSA-238p-pmpm-9mq7. Remove once micromark-extension-math accepts katex 0.18.
