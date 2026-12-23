@@ -1,5 +1,6 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
+// Aspire picks the PostgreSQL version. Check for a major version change when upgrading Aspire.
 var postgres = builder.AddPostgres("postgres").WithDataVolume();
 
 var db = postgres.AddDatabase("housekeepingdb");
