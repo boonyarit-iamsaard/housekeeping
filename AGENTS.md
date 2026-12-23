@@ -50,22 +50,25 @@ the exemption afterward.
 
 ## Commit messages
 
-Keep each commit atomic, with one lowercase conventional subject of at most 72
-characters. Leave out the scope and the body; trailers are fine. The commit-msg
-hook enforces this. Scopes wait for the first real feature: add each one to the
-hook and here when it is needed.
+A commit message is one lowercase conventional subject of at most 72 characters.
+Leave out the scope and the body; trailers are fine. The commit-msg hook
+enforces this. Scopes wait for the first real feature: add each one to the hook
+and here when it is needed.
 
 ## Branches and pull requests
 
 `main` accepts changes only through pull requests; see
 [ADR 0001](docs/adr/0001-protect-main-before-first-deployment.md). Before editing
 tracked files, branch from an updated `main`, or reuse the branch when continuing
-the same task. Name it `<type>/<short-kebab-case-description>` with a commit type,
-such as `docs/protected-main`.
+the same task. Keep one branch and pull request per coherent task. Name the
+branch `<type>/<short-kebab-case-description>` with a commit type, such as
+`docs/protected-main`. The branch type names the task; each commit's type names
+its own changes.
 
-The pull request title follows the commit rules above and becomes the squash
-subject, with the number added by GitHub. Squash-merge once the checks pass. The
-body stays empty unless `--body` passes one trailer.
+The pull request title follows the commit rules above. Squash-merge once the
+checks pass. The squash commit's subject is the pull request title (with the
+number added by GitHub), and its body stays empty or holds one trailer passed
+with `--body`, such as `--body "Co-Authored-By: …"`.
 
 ```sh
 gh pr merge <number> --squash --delete-branch
@@ -78,7 +81,8 @@ wait for the checks again.
 
 The development machine runs out of memory before CPU, and containers share a
 4 GB Docker VM. Run one container-backed task at a time, such as the Aspire
-AppHost or a database test suite.
+AppHost or a database test suite: never run two at once, nor two copies of one
+(including across parallel subagents).
 
 ## Agent skills
 
