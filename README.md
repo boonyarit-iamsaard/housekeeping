@@ -13,6 +13,7 @@ It's an early scaffold: the API only reports its status so far.
 
 ```sh
 dotnet tool restore
+dotnet husky install
 cd Housekeeping.Web
 pnpm install
 cd ..

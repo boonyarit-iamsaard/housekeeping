@@ -1,0 +1,10 @@
+#!/bin/sh
+. "$(dirname "$0")/_/husky.sh"
+
+dotnet csharpier check .
+
+# Corepack picks the pinned pnpm from this directory.
+cd Housekeeping.Web
+pnpm format:check
+pnpm lint:md
+pnpm lint

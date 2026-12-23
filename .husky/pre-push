@@ -1,0 +1,8 @@
+#!/bin/sh
+# The .NET and web jobs from ci.yaml. Audits and workflow linting stay in CI.
+. "$(dirname "$0")/_/husky.sh"
+
+sh -e .husky/pre-commit
+dotnet build Housekeeping.slnx -warnaserror
+cd Housekeeping.Web
+pnpm build

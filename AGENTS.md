@@ -9,7 +9,9 @@ owns C# and project XML.
 
 ## Checks
 
-Run the checks for what you changed before committing. CI runs them all.
+Run the checks for what you changed before committing. The pre-commit hook
+checks formatting and linting across the whole repo, the pre-push hook adds both
+builds, and CI runs everything. Hooks only report, so fix and stage again.
 
 ```sh
 # C# and project files
@@ -31,8 +33,8 @@ pnpm build
 Corepack picks the pnpm version from the current directory, so `pnpm -C` from the
 root runs an unpinned one.
 
-On a fresh clone, run `dotnet tool restore` at the root and `pnpm install` in
-`Housekeeping.Web` first.
+On a fresh clone, run `dotnet tool restore` and `dotnet husky install` at the
+root, then `pnpm install` in `Housekeeping.Web`.
 
 ## API requests
 
@@ -49,7 +51,9 @@ the exemption afterward.
 ## Commit messages
 
 Keep each commit atomic, with one lowercase conventional subject of at most 72
-characters. Leave out the scope and the body; trailers are fine.
+characters. Leave out the scope and the body; trailers are fine. The commit-msg
+hook enforces this. Scopes wait for the first real feature: add each one to the
+hook and here when it is needed.
 
 ## Pull requests
 

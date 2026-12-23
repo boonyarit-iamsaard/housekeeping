@@ -1,0 +1,27 @@
+#!/bin/sh
+# The commit rules in AGENTS.md. POSIX sh only: runs on Windows, macOS and Linux.
+. "$(dirname "$0")/_/husky.sh"
+
+export LC_ALL=C
+
+subject=$(sed '/^#/d' "$1" | sed -n '/./{p;q;}')
+
+case $subject in
+  "Merge "* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
+esac
+
+fail() {
+  echo "commit-msg: $1" >&2
+  echo "  $subject" >&2
+  exit 1
+}
+
+types='feat|fix|style|refactor|perf|test|build|ci|docs|chore|revert'
+printf '%s\n' "$subject" | grep -Eq "^($types)!?: [^ ]" ||
+  fail "use '<type>: <subject>' without a scope; types: $types"
+printf '%s\n' "$subject" | grep -q '[A-Z]' && fail 'use lowercase only'
+[ "${#subject}" -le 72 ] || fail "use at most 72 characters, not ${#subject}"
+
+# Everything after the subject must be blank or a trailer.
+body=$(sed '/^# -* >8 -*$/,$d; /^#/d' "$1" | awk 'seen; NF { seen = 1 }' | grep -Ev '^$|^[A-Za-z][A-Za-z-]*: ' || true)
+[ -z "$body" ] || fail 'leave out the body; only trailers may follow the subject'
