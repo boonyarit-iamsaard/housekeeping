@@ -11,7 +11,7 @@ export default defineConfig({
         target:
           process.env.services__api__https__0 ||
           process.env.services__api__http__0 ||
-          "http://localhost:5000",
+          "http://localhost:5239",
         changeOrigin: true,
         secure: false,
       },
