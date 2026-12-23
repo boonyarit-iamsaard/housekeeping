@@ -55,15 +55,24 @@ characters. Leave out the scope and the body; trailers are fine. The commit-msg
 hook enforces this. Scopes wait for the first real feature: add each one to the
 hook and here when it is needed.
 
-## Pull requests
+## Branches and pull requests
 
-Squash-merge once the checks pass, and delete the remote branch. The squash
-subject is the pull request title, which follows the commit rules above, plus
-its number. The body stays empty or holds one trailer.
+`main` accepts changes only through pull requests; see
+[ADR 0001](docs/adr/0001-protect-main-before-first-deployment.md). Before editing
+tracked files, branch from an updated `main`, or reuse the branch when continuing
+the same task. Name it `<type>/<short-kebab-case-description>` with a commit type,
+such as `docs/protected-main`.
+
+The pull request title follows the commit rules above and becomes the squash
+subject, with the number added by GitHub. Squash-merge once the checks pass. The
+body stays empty unless `--body` passes one trailer.
 
 ```sh
-gh pr merge <number> --squash --delete-branch --subject "<title> (#<number>)" --body ""
+gh pr merge <number> --squash --delete-branch
 ```
+
+A branch behind `main` cannot merge. Run `gh pr update-branch <number>`, then
+wait for the checks again.
 
 ## Local resource limits
 
