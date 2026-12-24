@@ -4,6 +4,7 @@ import { createDatabase } from "@housekeeping/database/connection";
 import { createApp } from "./app.ts";
 import { API_COOKIE_PREFIX, createAuthGateway } from "./core/auth/gateway.ts";
 import { parseServerEnv } from "./core/env/config.ts";
+import { shutDown } from "./core/lifecycle/shutdown.ts";
 
 const config = parseServerEnv(process.env);
 const { db, close: closeDatabase } = createDatabase(config.databaseUrl);
@@ -18,6 +19,7 @@ const auth = createAuth({
 });
 const app = createApp({
   auth: createAuthGateway(auth),
+  clientOrigins: config.clientOrigins,
   signUpEnabled: config.signUpEnabled,
 });
 
@@ -25,16 +27,17 @@ const server = serve({ fetch: app.fetch, port: config.port, hostname: config.hos
   console.log(`Server listening on http://${config.host}:${info.port}`);
 });
 
-function handleShutdownSignal() {
+function handleShutdownSignal(): void {
   process.off("SIGTERM", handleShutdownSignal);
   process.off("SIGINT", handleShutdownSignal);
-  server.close(async () => {
-    await closeDatabase();
-    process.exit(0);
-  });
-  if ("closeIdleConnections" in server) {
-    server.closeIdleConnections();
-  }
+  shutDown({ server, closeDatabase })
+    .then(() => {
+      process.exit(0);
+    })
+    .catch((error: unknown) => {
+      console.error("Error during shutdown", error);
+      process.exit(1);
+    });
 }
 
 process.on("SIGTERM", handleShutdownSignal);
