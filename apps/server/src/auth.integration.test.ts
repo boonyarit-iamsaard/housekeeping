@@ -37,6 +37,7 @@ function createServerApp(signUpEnabled: boolean) {
   });
   const app = createApp({
     auth: createAuthGateway(auth),
+    clientOrigins: [CLIENT_ORIGIN],
     signUpEnabled,
   });
   app.get("/v1/probe", (c) => c.json({ ok: true }));

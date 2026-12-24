@@ -2,6 +2,7 @@ import type { Auth } from "@housekeeping/auth/config";
 import type { Session } from "@housekeeping/auth/session";
 import { resolveSession } from "@housekeeping/auth/session";
 import type { Hono } from "hono";
+import type { AppEnv } from "../http/request-context.ts";
 
 /** Better Auth's managed routes live here, outside the `/v1` namespace. */
 export const AUTH_ROUTE_PATTERN = "/api/auth/*";
@@ -24,6 +25,6 @@ export function createAuthGateway(auth: Auth): AuthGateway {
   };
 }
 
-export function registerAuthRoutes(app: Hono, auth: AuthGateway): void {
+export function registerAuthRoutes(app: Hono<AppEnv>, auth: AuthGateway): void {
   app.all(AUTH_ROUTE_PATTERN, (c) => auth.handleRequest(c.req.raw));
 }
