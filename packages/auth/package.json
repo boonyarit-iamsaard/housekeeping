@@ -1,0 +1,28 @@
+{
+  "name": "@housekeeping/auth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./config": "./src/config.ts",
+    "./password-reset": "./src/password-reset.ts",
+    "./session": "./src/session.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest",
+    "types:check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@housekeeping/database": "workspace:*",
+    "@housekeeping/domain": "workspace:*",
+    "better-auth": "^1.7.31",
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "~7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

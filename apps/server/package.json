@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "build": "tsx scripts/build.ts",
-    "dev": "tsx watch src/server.ts",
+    "dev": "dotenvx run -f .env --ignore=MISSING_ENV_FILE -- tsx watch src/server.ts",
     "start": "node --enable-source-maps dist/server.js",
+    "password:reset": "dotenvx run -f .env --ignore=MISSING_ENV_FILE -- tsx src/reset-password-cli.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
@@ -14,11 +15,19 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.13",
-    "hono": "^4.13.27"
+    "@housekeeping/auth": "workspace:*",
+    "@housekeeping/database": "workspace:*",
+    "@housekeeping/domain": "workspace:*",
+    "better-auth": "^1.7.31",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.27",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@housekeeping/domain": "workspace:*",
+    "@dotenvx/dotenvx": "^2.38.2",
     "@types/node": "^24",
+    "@types/pg": "^8.23.1",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.16",
     "typescript": "~7.1.2",

@@ -3,7 +3,7 @@ import { build } from "esbuild";
 const WORKSPACE_SCOPE = "@housekeeping/";
 
 await build({
-  entryPoints: ["src/server.ts"],
+  entryPoints: ["src/server.ts", "src/reset-password-cli.ts"],
   bundle: true,
   platform: "node",
   format: "esm",

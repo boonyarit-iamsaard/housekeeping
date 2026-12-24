@@ -1,32 +1,35 @@
 import { serve } from "@hono/node-server";
+import { createAuth } from "@housekeeping/auth/config";
+import { createDatabase } from "@housekeeping/database/connection";
 import { createApp } from "./app.ts";
+import { API_COOKIE_PREFIX, createAuthGateway } from "./core/auth/gateway.ts";
+import { parseServerEnv } from "./core/env/config.ts";
 
-const DEFAULT_PORT = 5000;
-const DEFAULT_HOST = "0.0.0.0";
+const config = parseServerEnv(process.env);
+const { db, close: closeDatabase } = createDatabase(config.databaseUrl);
+const auth = createAuth({
+  db,
+  secret: config.authSecret,
+  baseURL: config.authBaseUrl,
+  trustedOrigins: config.clientOrigins,
+  cookiePrefix: API_COOKIE_PREFIX,
+  rateLimitEnabled: config.authRateLimitEnabled,
+  signUpEnabled: config.signUpEnabled,
+});
+const app = createApp({
+  auth: createAuthGateway(auth),
+  signUpEnabled: config.signUpEnabled,
+});
 
-function readPort(raw: string | undefined): number {
-  if (raw === undefined || raw === "") {
-    return DEFAULT_PORT;
-  }
-  const parsed = Number(raw);
-  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
-    throw new Error(`Invalid PORT: ${raw}`);
-  }
-  return parsed;
-}
-
-const port = readPort(process.env.PORT);
-const hostname = process.env.HOST ?? DEFAULT_HOST;
-const app = createApp();
-
-const server = serve({ fetch: app.fetch, port, hostname }, (info) => {
-  console.log(`Server listening on http://${hostname}:${info.port}`);
+const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
+  console.log(`Server listening on http://${config.host}:${info.port}`);
 });
 
 function handleShutdownSignal() {
   process.off("SIGTERM", handleShutdownSignal);
   process.off("SIGINT", handleShutdownSignal);
-  server.close(() => {
+  server.close(async () => {
+    await closeDatabase();
     process.exit(0);
   });
   if ("closeIdleConnections" in server) {
