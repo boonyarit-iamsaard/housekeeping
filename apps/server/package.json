@@ -1,0 +1,27 @@
+{
+  "name": "@housekeeping/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsx scripts/build.ts",
+    "dev": "tsx watch src/server.ts",
+    "start": "node --enable-source-maps dist/server.js",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest",
+    "types:check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "hono": "^4.13.27"
+  },
+  "devDependencies": {
+    "@housekeeping/domain": "workspace:*",
+    "@types/node": "^24",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "~7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

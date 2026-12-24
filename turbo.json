@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/turbo/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["HOST", "PORT"]
+    },
+    "start": {
+      "cache": false,
+      "persistent": true,
+      "dependsOn": ["build"],
+      "passThroughEnv": ["HOST", "PORT"]
+    },
+    "types:check": {},
+    "test": {
+      "passThroughEnv": ["TESTCONTAINERS_HOST_OVERRIDE"]
+    },
+    "test:coverage": {
+      "outputs": ["coverage/**"],
+      "passThroughEnv": ["TESTCONTAINERS_HOST_OVERRIDE"]
+    },
+    "test:watch": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

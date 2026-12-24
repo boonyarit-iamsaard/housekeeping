@@ -1,5 +1,17 @@
 {
-  "$schema": "./Housekeeping.Web/node_modules/oxfmt/configuration_schema.json",
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "proseWrap": "preserve",
-  "embeddedLanguageFormatting": "off"
+  "embeddedLanguageFormatting": "off",
+  "ignorePatterns": [
+    "dist",
+    "coverage",
+    ".turbo",
+    "test-results",
+    "playwright-report",
+    "pnpm-lock.yaml",
+    "**/routeTree.gen.ts",
+    "**/openapi.gen.ts",
+    "packages/database/drizzle/meta",
+    "apps/web/src/core/api/openapi.json"
+  ]
 }

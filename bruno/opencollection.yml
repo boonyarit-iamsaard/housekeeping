@@ -6,7 +6,7 @@ info:
 request:
   variables:
     - name: baseUrl
-      value: http://localhost:5239
+      value: http://localhost:5000
 bundled: false
 extensions:
   bruno:
