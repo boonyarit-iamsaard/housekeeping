@@ -1,0 +1,48 @@
+{
+  "name": "@housekeeping/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsx scripts/generate-api.ts --check && vite build",
+    "dev": "vite --port 4000 --strictPort",
+    "generate:api": "tsx scripts/generate-api.ts",
+    "generate:api:check": "tsx scripts/generate-api.ts --check",
+    "start": "vite preview --port 4000 --strictPort",
+    "test": "vitest run",
+    "test:e2e": "tsx tests/e2e/run.ts",
+    "test:watch": "vitest",
+    "types:check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.10.0",
+    "@housekeeping/domain": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-router": "^1.171.0",
+    "better-auth": "^1.7.31",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "^0.99.0",
+    "@housekeeping/database": "workspace:*",
+    "@housekeeping/server": "workspace:*",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4",
+    "@tanstack/router-plugin": "^1.170.1",
+    "@types/node": "^24",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4",
+    "tsx": "^4.23.16",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

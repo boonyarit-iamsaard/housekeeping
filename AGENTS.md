@@ -1,40 +1,35 @@
 # Housekeeping agent instructions
 
-## Repo-wide tools live in `Housekeeping.Web`
+## Monorepo layout and tools
 
-`Housekeeping.Web/package.json` is the only `package.json`. Its `format`,
-`format:check` and `lint:md` scripts step up to the repo root and cover every
-JSON, YAML, Markdown and web file, including docs and .NET settings. CSharpier
-owns C# and project XML.
+Housekeeping is a pnpm and Turborepo TypeScript monorepo. Run all commands from
+the repository root. `oxfmt`, `oxlint --type-aware`, and `markdownlint` live at
+the root and cover the whole repository.
 
 ## Checks
 
 Run the checks for what you changed before committing. The pre-commit hook
-checks formatting and linting across the whole repo, the pre-push hook adds both
-builds, and CI runs everything. Hooks only report, so fix and stage again.
+checks formatting and linting across the whole repo, the pre-push hook adds
+type-checking, tests, and builds, and CI runs everything including audits.
+Hooks only report, so fix and stage again.
 
 ```sh
-# C# and project files
-dotnet csharpier format .
-dotnet build Housekeeping.slnx -warnaserror
-
-# Run pnpm from here
-cd Housekeeping.Web
-
-# JSON, YAML, Markdown and web files
+# Formatting and linting
 pnpm format
 pnpm lint:md
-
-# Web code
 pnpm lint
+
+# Type-checking, tests, and builds
+pnpm types:check
+pnpm test
 pnpm build
+
+# Local PostgreSQL 18
+pnpm db:start
+pnpm db:stop
 ```
 
-Corepack picks the pnpm version from the current directory, so `pnpm -C` from the
-root runs an unpinned one.
-
-On a fresh clone, run `dotnet tool restore` and `dotnet husky install` at the
-root, then `pnpm install` in `Housekeeping.Web`.
+On a fresh clone, run `pnpm install` at the repository root.
 
 ## API requests
 
@@ -45,8 +40,8 @@ ignores them.
 
 pnpm refuses releases younger than three days. When an install fails on that,
 use an older version. For an urgent security fix, exempt that one version with
-`minimumReleaseAgeExclude` in `Housekeeping.Web/pnpm-workspace.yaml`, and remove
-the exemption afterward.
+`minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, and remove the exemption
+afterward.
 
 ## Commit messages
 
@@ -80,9 +75,9 @@ wait for the checks again.
 ## Local resource limits
 
 The development machine runs out of memory before CPU, and containers share a
-4 GB Docker VM. Run one container-backed task at a time, such as the Aspire
-AppHost or a database test suite: never run two at once, nor two copies of one
-(including across parallel subagents).
+4 GB Docker VM. Run one container-backed task at a time, such as a database
+test suite: never run two at once, nor two copies of one (including across
+parallel subagents).
 
 ## Agent skills
 

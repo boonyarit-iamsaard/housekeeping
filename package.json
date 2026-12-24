@@ -1,0 +1,48 @@
+{
+  "name": "housekeeping",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "dev:server": "turbo run dev --filter=@housekeeping/server",
+    "dev:web": "turbo run dev --filter=@housekeeping/web",
+    "start": "turbo run start",
+    "start:server": "turbo run start --filter=@housekeeping/server",
+    "start:web": "turbo run start --filter=@housekeeping/web",
+    "test": "turbo run test --concurrency=1",
+    "test:coverage": "turbo run test:coverage --concurrency=1",
+    "test:e2e": "pnpm --filter @housekeeping/web test:e2e",
+    "test:watch": "turbo run test:watch",
+    "generate:api": "pnpm --filter @housekeeping/web generate:api",
+    "types:check": "turbo run types:check",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "lint:md": "markdownlint \"**/*.md\" --ignore-path .gitignore --ignore CLAUDE.md",
+    "lint:md:fix": "markdownlint --fix \"**/*.md\" --ignore-path .gitignore --ignore CLAUDE.md",
+    "db:start": "docker compose up -d --wait",
+    "db:stop": "docker compose down",
+    "db:migrate": "pnpm --filter @housekeeping/database db:migrate",
+    "db:push": "pnpm --filter @housekeeping/database db:push",
+    "db:studio": "pnpm --filter @housekeeping/database db:studio",
+    "password:reset": "pnpm --filter @housekeeping/server password:reset",
+    "prepare": "husky || true",
+    "security:audit": "pnpm audit --audit-level moderate && pnpm audit signatures"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "husky": "^9.1.7",
+    "markdownlint-cli": "0.50.1",
+    "oxfmt": "0.83.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "turbo": "^2",
+    "typescript": "~7.1.2"
+  },
+  "engines": {
+    "node": ">=24.22.1"
+  },
+  "packageManager": "pnpm@11.28.2+sha512.755ce2fe3c05bfd7bb412b42aff3c5c55cd38c529c6eca810475497ae36746c571e4b6e1814e6e7e4b97d7ee864b8a0e44673c3b297a50e0ac28771c5ce15d27"
+}

@@ -1,0 +1,38 @@
+packages:
+  - apps/*
+  - packages/*
+
+allowBuilds:
+  cpu-features: false
+  esbuild: true
+  protobufjs: false
+  ssh2: false
+
+dangerouslyAllowAllBuilds: false
+# Makes a skipped build a hard failure, not a silent one.
+strictDepBuilds: true
+
+# 3 days. For an urgent advisory, exempt the one fixed package through
+# minimumReleaseAgeExclude instead of lowering this.
+minimumReleaseAge: 4320
+
+# Judge only the last 30 days: older releases often predate provenance.
+trustPolicy: no-downgrade
+trustPolicyIgnoreAfter: 43200
+
+engineStrict: true
+verifyDepsBeforeRun: "error"
+verifyStoreIntegrity: true
+
+overrides:
+  # drizzle-kit's @esbuild-kit loader bundles esbuild 0.18.20 (GHSA-67mh-4wv8-2f99).
+  # Point it at the 0.25 that drizzle-kit itself uses.
+  "@esbuild-kit/core-utils>esbuild": 0.25.12
+  # GHSA-238p-pmpm-9mq7. Remove once micromark-extension-math accepts katex 0.18.
+  "micromark-extension-math>katex": 0.18.10
+  # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f.
+  cross-spawn: "^7.1.1"
+  # GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh.
+  js-yaml: "^4.3.2"
+  # GHSA-rfgr-cjwv-66j6.
+  semver: "^7.8.6"

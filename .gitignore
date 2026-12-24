@@ -1,15 +1,16 @@
-# .NET
-bin/
-obj/
-.vs/
-*.user
-*.suo
-
-# Node / Vite
+# Node / Vite / Turborepo
 node_modules/
 dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+.env
 .env.local
 *.local
+
+# Playwright
+test-results/
+playwright-report/
 
 # Editor and OS files
 .idea/
@@ -20,6 +21,3 @@ dist/
 
 # API requests live in bruno/
 *.http
-
-# Sample that `dotnet husky install` recreates; the hooks are plain scripts
-.husky/task-runner.json

@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}/openapi/v1.json"
+  url: "{{baseUrl}}/openapi.json"
   auth: inherit
 
 runtime:

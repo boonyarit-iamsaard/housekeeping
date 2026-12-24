@@ -48,8 +48,8 @@ jobs:
           # Fails the job on findings instead of uploading SARIF to code scanning.
           advanced-security: false
 
-  dotnet:
-    name: .NET
+  ci:
+    name: CI
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -57,49 +57,26 @@ jobs:
         with:
           persist-credentials: false
 
-      # Reads the SDK version from global.json.
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-
-      - run: dotnet tool restore
-
-      - run: dotnet csharpier check .
-
-      - run: dotnet build Housekeeping.slnx -warnaserror
-
-  # Also formats and lints repo-wide files: the tools live in Housekeeping.Web.
-  web:
-    name: Web and docs
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: Housekeeping.Web
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: Housekeeping.Web/package.json
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           check-latest: true
           cache: pnpm
-          cache-dependency-path: Housekeeping.Web/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm audit --audit-level moderate
-
-      - run: pnpm audit signatures
+      - run: pnpm security:audit
 
       - run: pnpm format:check
 
       - run: pnpm lint:md
 
       - run: pnpm lint
+
+      - run: pnpm types:check
+
+      - run: pnpm test
 
       - run: pnpm build
