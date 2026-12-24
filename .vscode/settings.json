@@ -1,16 +1,10 @@
 {
-  "dotnet.defaultSolution": "Housekeeping.slnx",
+  "css.lint.unknownAtRules": "ignore",
   "editor.formatOnSave": true,
   "editor.defaultFormatter": "oxc.oxc-vscode",
   "eslint.enable": false,
   "prettier.enable": false,
   "[github-actions-workflow]": {
     "editor.defaultFormatter": "oxc.oxc-vscode"
-  },
-  "[csharp]": {
-    "editor.defaultFormatter": "csharpier.csharpier-vscode"
-  },
-  "[xml]": {
-    "editor.defaultFormatter": "csharpier.csharpier-vscode"
   }
 }
