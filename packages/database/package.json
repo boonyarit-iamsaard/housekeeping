@@ -1,0 +1,42 @@
+{
+  "name": "@housekeeping/database",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./auth": "./src/auth/auth.schema.ts",
+    "./connection": "./src/connection.ts",
+    "./database-url": "./src/database-url.ts",
+    "./migrate": "./src/migrate.ts",
+    "./testing": "./src/testing/test-database.ts",
+    "./testing/global-setup": "./src/testing/global-setup.ts",
+    "./testing/start-database": "./src/testing/start-database.ts"
+  },
+  "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "dotenvx run -f .env --ignore=MISSING_ENV_FILE -- tsx src/migrate-cli.ts",
+    "db:push": "dotenvx run -f .env --ignore=MISSING_ENV_FILE -- drizzle-kit push",
+    "db:studio": "dotenvx run -f .env --ignore=MISSING_ENV_FILE -- drizzle-kit studio",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest",
+    "types:check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@housekeeping/domain": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
+    "pg-connection-string": "^2.14.1"
+  },
+  "devDependencies": {
+    "@dotenvx/dotenvx": "^2.38.2",
+    "@testcontainers/postgresql": "^12.2.3",
+    "@types/node": "^24",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "0.31.11",
+    "tsx": "^4.23.16",
+    "typescript": "~7.1.2",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  }
+}

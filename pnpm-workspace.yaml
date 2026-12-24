@@ -3,7 +3,10 @@ packages:
   - packages/*
 
 allowBuilds:
+  cpu-features: false
   esbuild: true
+  protobufjs: false
+  ssh2: false
 
 dangerouslyAllowAllBuilds: false
 # Makes a skipped build a hard failure, not a silent one.
@@ -22,5 +25,8 @@ verifyDepsBeforeRun: "error"
 verifyStoreIntegrity: true
 
 overrides:
+  # drizzle-kit's @esbuild-kit loader bundles esbuild 0.18.20 (GHSA-67mh-4wv8-2f99).
+  # Point it at the 0.25 that drizzle-kit itself uses.
+  "@esbuild-kit/core-utils>esbuild": 0.25.12
   # GHSA-238p-pmpm-9mq7. Remove once micromark-extension-math accepts katex 0.18.
   "micromark-extension-math>katex": 0.18.10
