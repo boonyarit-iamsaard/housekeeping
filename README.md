@@ -12,20 +12,21 @@ long-lived sessions, sign-up availability status, and a generated API client.
 
 ## Environment
 
-Configure these required server environment variables:
+Copy each package's `.env.example` to `.env` before running locally:
 
-- `DATABASE_URL` — PostgreSQL connection URL
-- `BETTER_AUTH_SECRET` — secret string (at least 32 characters)
-- `BETTER_AUTH_URL` — origin the API server answers on (e.g. `http://localhost:5000`)
-- `CLIENT_ORIGINS` — comma-separated browser origins allowed for CORS (e.g. `http://localhost:4000`)
-
-For the web app, see `apps/web/.env.example` (`VITE_API_ORIGIN`).
+- `packages/database/.env.example` (`DATABASE_URL` for `db:migrate`, `db:push`, `db:studio`)
+- `apps/server/.env.example` (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `CLIENT_ORIGINS`)
+- `apps/web/.env.example` (`VITE_API_ORIGIN`)
 
 ## Run it
 
 ```sh
 pnpm install
+cp packages/database/.env.example packages/database/.env
+cp apps/server/.env.example apps/server/.env
+cp apps/web/.env.example apps/web/.env
 pnpm db:start
+pnpm db:migrate
 pnpm dev
 ```
 
