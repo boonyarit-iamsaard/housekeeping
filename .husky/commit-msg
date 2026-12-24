@@ -1,6 +1,5 @@
 #!/bin/sh
 # The commit rules in AGENTS.md. POSIX sh only: runs on Windows, macOS and Linux.
-. "$(dirname "$0")/_/husky.sh"
 
 export LC_ALL=C
 

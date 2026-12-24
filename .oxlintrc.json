@@ -1,0 +1,61 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "oxc", "react", "import", "unicorn", "node"],
+  "ignorePatterns": [
+    "dist/**",
+    "coverage/**",
+    ".turbo/**",
+    "test-results/**",
+    "playwright-report/**",
+    "**/routeTree.gen.ts",
+    "**/openapi.gen.ts",
+    "packages/database/drizzle/meta/**",
+    "apps/web/src/core/api/openapi.json"
+  ],
+  "rules": {
+    "no-nested-ternary": "error",
+    "no-param-reassign": "error",
+    "no-else-return": "error",
+    "no-await-in-loop": "error",
+    "max-params": ["error", { "max": 2 }],
+    "curly": ["error", "all"],
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-inferrable-types": "error",
+    "typescript/consistent-type-definitions": ["error", "interface"],
+    "typescript/consistent-type-imports": [
+      "error",
+      { "prefer": "type-imports", "fixStyle": "separate-type-imports" }
+    ],
+    "import/no-default-export": "error",
+    "unicorn/filename-case": ["error", { "case": "kebabCase" }],
+    "unicorn/prefer-node-protocol": "error",
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "react/self-closing-comp": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "*.config.{js,ts,mjs,mts,cjs,cts}",
+        "**/*.config.{js,ts,mjs,mts,cjs,cts}",
+        "**/global-setup.ts"
+      ],
+      "rules": {
+        "import/no-default-export": "off"
+      }
+    },
+    {
+      "files": ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/testing/**", "**/tests/**"],
+      "rules": {
+        "no-await-in-loop": "off"
+      }
+    },
+    {
+      "files": ["apps/web/src/**/index.{ts,tsx}"],
+      "rules": {
+        "import/no-named-export": "off"
+      }
+    }
+  ]
+}

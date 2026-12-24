@@ -1,0 +1,32 @@
+name: housekeeping
+
+# Local-only infrastructure. Credentials are fixed throwaway values and every
+# port binds to loopback, so nothing here is reachable from another machine.
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: housekeeping-postgres
+    environment:
+      POSTGRES_DB: housekeeping
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - housekeeping-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - housekeeping-network
+
+volumes:
+  housekeeping-postgres-data:
+    name: housekeeping-postgres-data
+
+networks:
+  housekeeping-network:
+    name: housekeeping-network

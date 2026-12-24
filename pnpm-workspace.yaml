@@ -1,0 +1,26 @@
+packages:
+  - apps/*
+  - packages/*
+
+allowBuilds:
+  esbuild: true
+
+dangerouslyAllowAllBuilds: false
+# Makes a skipped build a hard failure, not a silent one.
+strictDepBuilds: true
+
+# 3 days. For an urgent advisory, exempt the one fixed package through
+# minimumReleaseAgeExclude instead of lowering this.
+minimumReleaseAge: 4320
+
+# Judge only the last 30 days: older releases often predate provenance.
+trustPolicy: no-downgrade
+trustPolicyIgnoreAfter: 43200
+
+engineStrict: true
+verifyDepsBeforeRun: "error"
+verifyStoreIntegrity: true
+
+overrides:
+  # GHSA-238p-pmpm-9mq7. Remove once micromark-extension-math accepts katex 0.18.
+  "micromark-extension-math>katex": 0.18.10
