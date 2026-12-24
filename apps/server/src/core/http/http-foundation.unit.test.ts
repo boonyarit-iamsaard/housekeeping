@@ -40,7 +40,7 @@ describe("request context and CORS", () => {
       headers: {
         Origin: "https://app.example.com",
         "Access-Control-Request-Method": "POST",
-        "Access-Control-Request-Headers": "Content-Type, Idempotency-Key",
+        "Access-Control-Request-Headers": "Content-Type",
       },
     });
     expect(allowed.headers.get("access-control-allow-origin")).toBe("https://app.example.com");

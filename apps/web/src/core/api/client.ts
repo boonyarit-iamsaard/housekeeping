@@ -3,8 +3,9 @@ import { client } from "./generated/client.gen";
 import { createUnauthenticatedInterceptor } from "./unauthenticated-interceptor";
 
 let configured = false;
+let interceptorAttached = false;
 
-export function configureApiClient(onUnauthenticated: () => void): void {
+function ensureClientConfigured(): void {
   if (configured) {
     return;
   }
@@ -13,18 +14,19 @@ export function configureApiClient(onUnauthenticated: () => void): void {
     baseUrl: config.apiOrigin,
     credentials: "include",
   });
-  client.interceptors.response.use(createUnauthenticatedInterceptor(onUnauthenticated));
   configured = true;
 }
 
-export function getApiClient() {
-  if (!configured) {
-    const config = readClientConfig();
-    client.setConfig({
-      baseUrl: config.apiOrigin,
-      credentials: "include",
-    });
-    configured = true;
+export function configureApiClient(onUnauthenticated: () => void): void {
+  ensureClientConfigured();
+  if (interceptorAttached) {
+    return;
   }
+  client.interceptors.response.use(createUnauthenticatedInterceptor(onUnauthenticated));
+  interceptorAttached = true;
+}
+
+export function getApiClient() {
+  ensureClientConfigured();
   return client;
 }

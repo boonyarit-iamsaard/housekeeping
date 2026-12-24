@@ -9,7 +9,7 @@ export function createCorsMiddleware(clientOrigins: readonly string[]) {
   return cors({
     origin: [...clientOrigins],
     credentials: true,
-    allowHeaders: ["Content-Type", "Idempotency-Key"],
+    allowHeaders: ["Content-Type"],
     exposeHeaders: [REQUEST_ID_HEADER, "Location"],
   });
 }

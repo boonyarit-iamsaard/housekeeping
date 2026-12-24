@@ -85,7 +85,10 @@ function formatDisplayPath(key: string): string {
   return key === "../openapi.json" ? "src/core/api/openapi.json" : `src/core/api/generated/${key}`;
 }
 
-function findDiffs(expected: Map<string, string>, actual: Map<string, string>): string[] {
+function findDiffs(
+  expected: ReadonlyMap<string, string>,
+  actual: ReadonlyMap<string, string>,
+): string[] {
   const paths = new Set([...expected.keys(), ...actual.keys()]);
   const diffs: string[] = [];
   for (const path of [...paths].sort()) {

@@ -7,10 +7,6 @@ export const healthResponseSchema = z
   .object({ status: z.literal("ok") })
   .meta({ id: "HealthResponse" });
 
-export interface HealthResponse {
-  status: "ok";
-}
-
 export const healthRoutes = new Hono<AppEnv>().get(
   "/health",
   describeRoute({

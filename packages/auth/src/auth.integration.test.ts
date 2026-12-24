@@ -1,6 +1,6 @@
 import { setupTestDatabase } from "@housekeeping/database/testing";
 import { describe, expect, it } from "vitest";
-import { createAuth, DEFAULT_COOKIE_PREFIX } from "./config.ts";
+import { createAuth, DEFAULT_COOKIE_PREFIX, SESSION_EXPIRES_IN_SECONDS } from "./config.ts";
 import { resetPassword } from "./password-reset.ts";
 import { resolveSession } from "./session.ts";
 
@@ -77,6 +77,10 @@ describe("packages/auth", () => {
     const sessionCookie = cookieHeaderFrom(signUpResponse);
     const resolved = await resolveSession(auth, new Headers({ cookie: sessionCookie }));
     expect(resolved?.user.email).toBe(email);
+    const remainingMs = (resolved?.expiresAt.getTime() ?? 0) - Date.now();
+    const expectedMs = SESSION_EXPIRES_IN_SECONDS * 1000;
+    expect(remainingMs).toBeGreaterThan(expectedMs - 60_000);
+    expect(remainingMs).toBeLessThanOrEqual(expectedMs + 60_000);
 
     const signOutResponse = await auth.handler(
       jsonPost({ url: `${BASE_URL}/api/auth/sign-out`, body: {}, cookie: sessionCookie }),

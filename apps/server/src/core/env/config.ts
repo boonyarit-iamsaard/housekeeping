@@ -8,13 +8,17 @@ const serverEnvSchema = z.object({
   PORT: z
     .string()
     .optional()
-    .transform((raw) => {
+    .transform((raw, ctx) => {
       if (raw === undefined || raw === "") {
         return 5000;
       }
       const parsed = Number(raw);
       if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
-        throw new Error(`Invalid PORT: ${raw}`);
+        ctx.addIssue({
+          code: "custom",
+          message: `Invalid PORT: ${raw}`,
+        });
+        return z.NEVER;
       }
       return parsed;
     }),
@@ -46,7 +50,7 @@ export interface ServerConfig {
   signUpEnabled: boolean;
 }
 
-export function parseServerEnv(source: NodeJS.ProcessEnv): ServerConfig {
+export function parseServerEnv(source: Readonly<NodeJS.ProcessEnv>): ServerConfig {
   const parsed = serverEnvSchema.parse(source);
   return {
     port: parsed.PORT,

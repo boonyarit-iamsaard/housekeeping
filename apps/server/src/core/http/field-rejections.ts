@@ -70,7 +70,7 @@ function pascalCase(code: string): string {
  */
 export function defineCodeTable<Rejection extends FieldRejection>(
   feature: string,
-  entries: CodeEntries<Rejection>,
+  entries: Readonly<CodeEntries<Rejection>>,
 ): CodeTable<Rejection> {
   const byCode: Readonly<Record<string, CodeEntry<Rejection>>> = entries;
   const plainCodes: string[] = [];

@@ -1,17 +1,13 @@
-import {
-  accounts,
-  accountsRelations,
-  sessions,
-  sessionsRelations,
-  users,
-  usersRelations,
-  verifications,
-} from "@housekeeping/database/auth";
+import { authSchema } from "@housekeeping/database/auth";
 import type { Database } from "@housekeeping/database/connection";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 
 export const DEFAULT_COOKIE_PREFIX = "housekeeping";
+
+/** Long-lived single-owner session duration: 30 days, refreshed daily. */
+export const SESSION_EXPIRES_IN_SECONDS = 60 * 60 * 24 * 30;
+export const SESSION_UPDATE_AGE_SECONDS = 60 * 60 * 24;
 
 export interface AuthOptions {
   db: Database;
@@ -46,25 +42,21 @@ export function createAuth({
   cookiePrefix = DEFAULT_COOKIE_PREFIX,
   rateLimitEnabled,
   signUpEnabled,
-}: AuthOptions) {
+}: Readonly<AuthOptions>) {
   return betterAuth({
     database: drizzleAdapter(db, {
       provider: "pg",
-      schema: {
-        accounts,
-        accountsRelations,
-        sessions,
-        sessionsRelations,
-        users,
-        usersRelations,
-        verifications,
-      },
+      schema: authSchema,
       usePlural: true,
       transaction: true,
     }),
     emailAndPassword: {
       enabled: true,
       disableSignUp: signUpEnabled === false,
+    },
+    session: {
+      expiresIn: SESSION_EXPIRES_IN_SECONDS,
+      updateAge: SESSION_UPDATE_AGE_SECONDS,
     },
     secret,
     baseURL,
