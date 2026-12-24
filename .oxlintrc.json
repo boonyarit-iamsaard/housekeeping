@@ -10,7 +10,8 @@
     "**/routeTree.gen.ts",
     "**/openapi.gen.ts",
     "packages/database/drizzle/meta/**",
-    "apps/web/src/core/api/openapi.json"
+    "apps/web/src/core/api/openapi.json",
+    "apps/web/src/core/api/generated/**"
   ],
   "rules": {
     "no-nested-ternary": "error",
@@ -55,6 +56,13 @@
       "files": ["apps/web/src/**/index.{ts,tsx}"],
       "rules": {
         "import/no-named-export": "off"
+      }
+    },
+    {
+      "files": ["apps/web/src/routes/**/*.{ts,tsx}"],
+      "rules": {
+        "unicorn/filename-case": "off",
+        "react/only-export-components": "off"
       }
     }
   ]

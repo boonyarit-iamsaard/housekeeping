@@ -1,0 +1,22 @@
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { readSession } from "@/core/auth/session";
+
+export const Route = createFileRoute("/_auth")({
+  beforeLoad: async ({ context }) => {
+    const session = await readSession(context.queryClient);
+    if (session) {
+      throw redirect({ to: "/app" });
+    }
+  },
+  component: AuthLayout,
+});
+
+function AuthLayout() {
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center p-6">
+      <div className="w-full max-w-sm">
+        <Outlet />
+      </div>
+    </main>
+  );
+}

@@ -12,6 +12,7 @@
     "**/routeTree.gen.ts",
     "**/openapi.gen.ts",
     "packages/database/drizzle/meta",
-    "apps/web/src/core/api/openapi.json"
+    "apps/web/src/core/api/openapi.json",
+    "apps/web/src/core/api/generated"
   ]
 }
