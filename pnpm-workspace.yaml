@@ -30,3 +30,7 @@ overrides:
   "@esbuild-kit/core-utils>esbuild": 0.25.12
   # GHSA-238p-pmpm-9mq7. Remove once micromark-extension-math accepts katex 0.18.
   "micromark-extension-math>katex": 0.18.10
+  # @hey-api/openapi-ts imports the TypeScript JS compiler API (ts.SyntaxKind),
+  # which TypeScript 7 removes. Pin only its peer to TS 6 while the workspace
+  # stays on TypeScript 7.
+  "@hey-api/openapi-ts>typescript": 6.0.3
