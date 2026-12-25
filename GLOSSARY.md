@@ -7,7 +7,7 @@ Personal task, event, and note tracking that combines Bullet Journal (BuJo) rapi
 ### Core concepts
 
 **Entry**:
-A single captured **Task**, **Event**, or **Note** with a required **Title**, optional **Body**, **Status**, and optional **Date** and **Deadline**.
+A single captured **Task**, **Event**, or **Note** with a required **Title**, optional **Body**, **Status**, **Area**, optional **Tag**s, and optional **Date** and **Deadline**.
 _Avoid_: Item, Todo, Record
 
 **Title**:
@@ -31,6 +31,19 @@ An **Entry** representing something that happens on a **Date** (optionally at a 
 
 **Note**:
 An **Entry** representing a fleeting idea or piece of information. Sits in **Inbox** when undated, appears on its **Date** when dated, and never accrues **Days Overdue** or becomes **Stale**.
+
+### Categorization
+
+**Area**:
+A required single-select life domain on every **Entry** (seeded with **Personal** and `Work`, extensible with unique case-insensitive names). Deleting any non-protected **Area** reassigns its entries to **Personal**.
+_Avoid_: Category, Folder, Workspace
+
+**Personal**:
+The protected default and fallback **Area** assigned to new entries on capture and used when another **Area** is deleted. It cannot be renamed or deleted.
+
+**Tag**:
+An optional, reusable, general-purpose label attached to zero or more entries (unique ignoring case and surrounding whitespace, created inline on the fly).
+_Avoid_: Label, Keyword
 
 ### Statuses
 
