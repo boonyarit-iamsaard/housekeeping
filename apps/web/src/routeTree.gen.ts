@@ -14,6 +14,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as AppAllRouteImport } from './routes/_app/all'
 import { Route as AppAreasRouteImport } from './routes/_app/areas'
+import { Route as AppFutureLogRouteImport } from './routes/_app/future-log'
 import { Route as AppInboxRouteImport } from './routes/_app/inbox'
 import { Route as AppSomedayRouteImport } from './routes/_app/someday'
 import { Route as AppStaleRouteImport } from './routes/_app/stale'
@@ -43,6 +44,11 @@ const AppAllRoute = AppAllRouteImport.update({
 const AppAreasRoute = AppAreasRouteImport.update({
   id: '/areas',
   path: '/areas',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFutureLogRoute = AppFutureLogRouteImport.update({
+  id: '/future-log',
+  path: '/future-log',
   getParentRoute: () => AppRoute,
 } as any)
 const AppInboxRoute = AppInboxRouteImport.update({
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/all': typeof AppAllRoute
   '/areas': typeof AppAreasRoute
+  '/future-log': typeof AppFutureLogRoute
   '/inbox': typeof AppInboxRoute
   '/someday': typeof AppSomedayRoute
   '/stale': typeof AppStaleRoute
@@ -97,6 +104,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/all': typeof AppAllRoute
   '/areas': typeof AppAreasRoute
+  '/future-log': typeof AppFutureLogRoute
   '/inbox': typeof AppInboxRoute
   '/someday': typeof AppSomedayRoute
   '/stale': typeof AppStaleRoute
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteWithChildren
   '/_app/all': typeof AppAllRoute
   '/_app/areas': typeof AppAreasRoute
+  '/_app/future-log': typeof AppFutureLogRoute
   '/_app/inbox': typeof AppInboxRoute
   '/_app/someday': typeof AppSomedayRoute
   '/_app/stale': typeof AppStaleRoute
@@ -126,6 +135,7 @@ export interface FileRouteTypes {
     | '/'
     | '/all'
     | '/areas'
+    | '/future-log'
     | '/inbox'
     | '/someday'
     | '/stale'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/'
     | '/all'
     | '/areas'
+    | '/future-log'
     | '/inbox'
     | '/someday'
     | '/stale'
@@ -152,6 +163,7 @@ export interface FileRouteTypes {
     | '/_auth'
     | '/_app/all'
     | '/_app/areas'
+    | '/_app/future-log'
     | '/_app/inbox'
     | '/_app/someday'
     | '/_app/stale'
@@ -202,6 +214,13 @@ declare module '@tanstack/react-router' {
       path: '/areas'
       fullPath: '/areas'
       preLoaderRoute: typeof AppAreasRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/future-log': {
+      id: '/_app/future-log'
+      path: '/future-log'
+      fullPath: '/future-log'
+      preLoaderRoute: typeof AppFutureLogRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/inbox': {
@@ -259,6 +278,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAllRoute: typeof AppAllRoute
   AppAreasRoute: typeof AppAreasRoute
+  AppFutureLogRoute: typeof AppFutureLogRoute
   AppInboxRoute: typeof AppInboxRoute
   AppSomedayRoute: typeof AppSomedayRoute
   AppStaleRoute: typeof AppStaleRoute
@@ -269,6 +289,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAllRoute: AppAllRoute,
   AppAreasRoute: AppAreasRoute,
+  AppFutureLogRoute: AppFutureLogRoute,
   AppInboxRoute: AppInboxRoute,
   AppSomedayRoute: AppSomedayRoute,
   AppStaleRoute: AppStaleRoute,

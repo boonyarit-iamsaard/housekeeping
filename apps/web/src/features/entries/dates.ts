@@ -44,3 +44,11 @@ export function formatDisplayDate(date: string): string {
     new Date(year, month - 1, day),
   );
 }
+
+export function formatMonthHeading(isoMonth: string): string {
+  const year = Number(isoMonth.slice(0, 4));
+  const month = Number(isoMonth.slice(5, 7));
+  return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(
+    new Date(year, month - 1, 1),
+  );
+}

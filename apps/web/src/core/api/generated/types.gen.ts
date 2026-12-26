@@ -223,8 +223,9 @@ export type ListEntriesData = {
     body?: never;
     path?: never;
     query?: {
-        view?: 'today' | 'inbox' | 'waiting' | 'someday' | 'stale';
+        view?: 'today' | 'inbox' | 'waiting' | 'someday' | 'stale' | 'future-log';
         today?: string;
+        includeClosed?: 'true' | 'false';
         limit?: number;
     };
     url: '/v1/entries';

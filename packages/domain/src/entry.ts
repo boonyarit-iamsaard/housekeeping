@@ -8,6 +8,7 @@ export const DATE_PRECISIONS = ["day", "month"] as const;
 export type DatePrecision = (typeof DATE_PRECISIONS)[number];
 
 export const STALE_DAYS_THRESHOLD = 7;
+export const FUTURE_LOG_HORIZON_MONTHS = 12;
 
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_MONTH_PATTERN = /^(\d{4})-(\d{2})$/;
@@ -115,6 +116,50 @@ export function endOfMonth(isoMonthOrDate: string): string {
 export function addCalendarDays(isoDate: string, days: number): string {
   const baseMs = toUtcDayNumber(isoDate) * MS_PER_DAY;
   return formatUtcDate(new Date(baseMs + days * MS_PER_DAY));
+}
+
+export function addCalendarMonths(isoMonthOrDate: string, months: number): string {
+  const monthPart = isoMonthOrDate.slice(0, 7);
+  if (!isValidIsoMonth(monthPart)) {
+    throw new Error(`Invalid ISO month or date: ${isoMonthOrDate}`);
+  }
+  const year = Number(monthPart.slice(0, 4));
+  const monthIndex = Number(monthPart.slice(5, 7)) - 1;
+  const totalMonths = year * 12 + monthIndex + months;
+  const nextYear = Math.floor(totalMonths / 12);
+  const nextMonth = (totalMonths % 12) + 1;
+  return `${String(nextYear).padStart(4, "0")}-${String(nextMonth).padStart(2, "0")}`;
+}
+
+export interface FutureLogMonthsInput {
+  today: string;
+  entryDates: readonly (string | null)[];
+  horizonMonths?: number;
+}
+
+export function buildFutureLogMonths({
+  today,
+  entryDates,
+  horizonMonths = FUTURE_LOG_HORIZON_MONTHS,
+}: Readonly<FutureLogMonthsInput>): string[] {
+  const currentMonth = today.slice(0, 7);
+  if (!isValidIsoMonth(currentMonth)) {
+    throw new Error(`Invalid ISO month or date: ${today}`);
+  }
+  const months = new Set<string>();
+  for (let offset = 0; offset <= horizonMonths; offset += 1) {
+    months.add(addCalendarMonths(currentMonth, offset));
+  }
+  for (const date of entryDates) {
+    if (date === null) {
+      continue;
+    }
+    const month = date.slice(0, 7);
+    if (isValidIsoMonth(month) && month >= currentMonth) {
+      months.add(month);
+    }
+  }
+  return [...months].sort();
 }
 
 export function diffCalendarDays(laterIsoDate: string, earlierIsoDate: string): number {

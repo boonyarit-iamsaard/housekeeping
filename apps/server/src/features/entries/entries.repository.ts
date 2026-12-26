@@ -8,7 +8,7 @@ import {
   formatEntryDate,
   STALE_DAYS_THRESHOLD,
 } from "@housekeeping/domain/entry";
-import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { EntryResponse, ListEntriesView } from "./entries.schemas.ts";
 
 export interface RawEntryRow {
@@ -143,6 +143,7 @@ export interface ListEntriesOptions {
   userId: string;
   view: ListEntriesView;
   today?: string;
+  includeClosed?: boolean;
   limit: number;
 }
 
@@ -231,7 +232,7 @@ function compareStaleRows(a: Readonly<RawEntryRow>, b: Readonly<RawEntryRow>) {
 
 export async function listEntriesForView(
   db: Database,
-  { userId, view, today, limit }: Readonly<ListEntriesOptions>,
+  { userId, view, today, includeClosed = false, limit }: Readonly<ListEntriesOptions>,
 ): Promise<EntryResponse[]> {
   if (view === "inbox") {
     const rows = await db
@@ -256,6 +257,42 @@ export async function listEntriesForView(
       .innerJoin(areas, eq(areas.id, entries.areaId))
       .where(and(eq(entries.userId, userId), eq(entries.status, view)))
       .orderBy(sql`${entries.createdAt} DESC`, sql`${entries.id} DESC`)
+      .limit(limit);
+
+    const tagsByEntry = await loadTagsByEntryId(
+      db,
+      rows.map((row) => row.id),
+    );
+    return rows.map((row) => serializeEntry(row, { tags: tagsByEntry.get(row.id) ?? [], today }));
+  }
+
+  if (view === "future-log") {
+    if (today === undefined) {
+      throw new Error("today is required for the future-log view");
+    }
+    const currentMonthStart = `${today.slice(0, 7)}-01`;
+    const allowedStatuses: EntryStatus[] = includeClosed
+      ? ["open", "waiting", "done", "dropped"]
+      : ["open", "waiting"];
+
+    const rows = await db
+      .select(entrySelect)
+      .from(entries)
+      .innerJoin(areas, eq(areas.id, entries.areaId))
+      .where(
+        and(
+          eq(entries.userId, userId),
+          inArray(entries.status, allowedStatuses),
+          gte(entries.dateValue, currentMonthStart),
+        ),
+      )
+      .orderBy(
+        asc(entries.dateValue),
+        sql`CASE WHEN ${entries.datePrecision} = 'month' THEN 0 ELSE 1 END ASC`,
+        sql`${entries.time} ASC NULLS LAST`,
+        asc(entries.createdAt),
+        asc(entries.id),
+      )
       .limit(limit);
 
     const tagsByEntry = await loadTagsByEntryId(

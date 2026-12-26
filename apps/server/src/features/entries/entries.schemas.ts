@@ -84,17 +84,30 @@ const trimmedTitleSchema = z
 
 const bodySchema = z.string().max(50_000);
 
-export const listEntriesViewSchema = z.enum(["today", "inbox", "waiting", "someday", "stale"]);
+const booleanQuerySchema = z.enum(["true", "false"]).transform((value) => value === "true");
+
+export const listEntriesViewSchema = z.enum([
+  "today",
+  "inbox",
+  "waiting",
+  "someday",
+  "stale",
+  "future-log",
+]);
 export type ListEntriesView = z.infer<typeof listEntriesViewSchema>;
 
 export const listEntriesQuerySchema = z
   .object({
     view: listEntriesViewSchema.default("today"),
     today: isoDateStringSchema.optional(),
+    includeClosed: booleanQuerySchema.optional(),
     limit: z.coerce.number().int().min(1).max(500).default(200),
   })
   .superRefine((query, ctx) => {
-    if ((query.view === "today" || query.view === "stale") && query.today === undefined) {
+    if (
+      (query.view === "today" || query.view === "stale" || query.view === "future-log") &&
+      query.today === undefined
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["today"],

@@ -586,4 +586,174 @@ describe("entries and areas API integration", () => {
     ).json();
     expect(countsReopened).toEqual({ inbox: 1, stale: 1 });
   });
+
+  it("supports future-log view filtering, includeClosed toggle, and month-before-day ordering", async () => {
+    const app = createServerApp();
+    const cookie = await signUpAndGetCookie(app, "future-log");
+    const today = "2026-04-15";
+
+    // Missing today returns 400 Problem Details.
+    const missingToday = await app.request(`${BASE_URL}/v1/entries?view=future-log`, {
+      headers: { cookie },
+    });
+    expect(missingToday.status).toBe(400);
+    expect(missingToday.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+    expect((await missingToday.json()).type).toBe("urn:housekeeping:problem:bad-request");
+
+    // Invalid includeClosed returns 400.
+    const badIncludeClosed = await app.request(
+      `${BASE_URL}/v1/entries?view=future-log&today=${today}&includeClosed=maybe`,
+      { headers: { cookie } },
+    );
+    expect(badIncludeClosed.status).toBe(400);
+
+    // Excluded: previous month (day and month), undated Inbox, someday future-dated.
+    await createEntryRequest(app, {
+      cookie,
+      body: { title: "Last month day", date: "2026-03-31" },
+    });
+    await createEntryRequest(app, {
+      cookie,
+      body: { title: "Last month precision", date: "2026-03" },
+    });
+    await createEntryRequest(app, {
+      cookie,
+      body: { title: "Inbox undated" },
+    });
+    await createEntryRequest(app, {
+      cookie,
+      body: { title: "Someday future", status: "someday", date: "2026-06" },
+    });
+
+    // Current month entries: month-precision before earlier day-precision.
+    const aprilDay = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "April day entry", date: "2026-04-03" },
+      })
+    ).json();
+    const aprilMonth = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "April month entry", date: "2026-04" },
+      })
+    ).json();
+
+    // Same future month (2026-05): insert out of order to prove DB sort order.
+    const mayTenth = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "May 10 task", date: "2026-05-10" },
+      })
+    ).json();
+    const mayFirstUntimed = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "May 1 untimed waiting", status: "waiting", date: "2026-05-01" },
+      })
+    ).json();
+    const mayFirstAfternoon = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "May 1 14:00 event", type: "event", date: "2026-05-01", time: "14:00" },
+      })
+    ).json();
+    const mayFirstMorning = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "May 1 09:00 note", type: "note", date: "2026-05-01", time: "09:00" },
+      })
+    ).json();
+    const mayMonthFirst = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "May month goal 1", date: "2026-05" },
+      })
+    ).json();
+    const mayMonthSecond = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "May month goal 2", date: "2026-05" },
+      })
+    ).json();
+
+    // Closed entries in future months.
+    const mayDone = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "May done", status: "done", date: "2026-05-05" },
+      })
+    ).json();
+    const mayDropped = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "May dropped", status: "dropped", date: "2026-05" },
+      })
+    ).json();
+
+    // Future year beyond 12-month horizon.
+    const futureYear = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "2028 conference", date: "2028-02" },
+      })
+    ).json();
+
+    // Default (omitted includeClosed) excludes Done and Dropped.
+    const defaultRes = await app.request(`${BASE_URL}/v1/entries?view=future-log&today=${today}`, {
+      headers: { cookie },
+    });
+    expect(defaultRes.status).toBe(200);
+    const defaultItems = (await defaultRes.json()).items;
+    expect(defaultItems.map((item: { id: string }) => item.id)).toEqual([
+      aprilMonth.id,
+      aprilDay.id,
+      mayMonthFirst.id,
+      mayMonthSecond.id,
+      mayFirstMorning.id,
+      mayFirstAfternoon.id,
+      mayFirstUntimed.id,
+      mayTenth.id,
+      futureYear.id,
+    ]);
+
+    // Explicit includeClosed=false also excludes Done and Dropped.
+    const explicitFalseRes = await app.request(
+      `${BASE_URL}/v1/entries?view=future-log&today=${today}&includeClosed=false`,
+      { headers: { cookie } },
+    );
+    expect(explicitFalseRes.status).toBe(200);
+    expect((await explicitFalseRes.json()).items.map((item: { id: string }) => item.id)).toEqual([
+      aprilMonth.id,
+      aprilDay.id,
+      mayMonthFirst.id,
+      mayMonthSecond.id,
+      mayFirstMorning.id,
+      mayFirstAfternoon.id,
+      mayFirstUntimed.id,
+      mayTenth.id,
+      futureYear.id,
+    ]);
+
+    // includeClosed=true includes Done and Dropped in canonical sort order.
+    const includeClosedRes = await app.request(
+      `${BASE_URL}/v1/entries?view=future-log&today=${today}&includeClosed=true`,
+      { headers: { cookie } },
+    );
+    expect(includeClosedRes.status).toBe(200);
+    const includeClosedItems = (await includeClosedRes.json()).items;
+    expect(includeClosedItems.map((item: { id: string }) => item.id)).toEqual([
+      aprilMonth.id,
+      aprilDay.id,
+      mayMonthFirst.id,
+      mayMonthSecond.id,
+      mayDropped.id,
+      mayFirstMorning.id,
+      mayFirstAfternoon.id,
+      mayFirstUntimed.id,
+      mayDone.id,
+      mayTenth.id,
+      futureYear.id,
+    ]);
+  });
 });

@@ -2,6 +2,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/
 import {
   AlertTriangle,
   CalendarDays,
+  CalendarRange,
   FolderKanban,
   Hourglass,
   Inbox,
@@ -112,6 +113,15 @@ function AppLayout() {
                   {inboxCount}
                 </span>
               ) : null}
+            </Link>
+
+            <Link
+              to="/future-log"
+              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
+              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <CalendarRange className="size-4" />
+              <span>Future Log</span>
             </Link>
           </div>
 
@@ -230,6 +240,15 @@ function AppLayout() {
             ) : null}
           </div>
           <span>Inbox</span>
+        </Link>
+
+        <Link
+          to="/future-log"
+          activeProps={{ className: "text-foreground font-medium" }}
+          className="flex flex-col items-center gap-1 px-4 py-1 text-xs text-muted-foreground"
+        >
+          <CalendarRange className="size-5" />
+          <span>Future Log</span>
         </Link>
 
         <button
