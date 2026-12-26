@@ -3,6 +3,7 @@ import { Calendar, Inbox } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useEscapeLayer } from "@/core/ui/escape-stack";
 import type { EntryDateDraft } from "./date-draft";
 import {
   createEntryDateDraft,
@@ -54,14 +55,11 @@ export function QuickDatePopover({
   );
   const popoverRef = useRef<HTMLDivElement>(null);
 
+  useEscapeLayer(open, () => setOpen(false));
+
   useEffect(() => {
     if (!open) {
       return;
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
     }
     function handlePointerDown(event: MouseEvent) {
       if (
@@ -72,10 +70,8 @@ export function QuickDatePopover({
         setOpen(false);
       }
     }
-    window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("mousedown", handlePointerDown);
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("mousedown", handlePointerDown);
     };
   }, [open]);

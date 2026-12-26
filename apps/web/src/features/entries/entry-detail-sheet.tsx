@@ -1,10 +1,11 @@
 import { Trash2, X } from "lucide-react";
 import type { FormEvent } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Entry, EntryStatus, EntryType } from "@/core/api/generated/types.gen";
+import { ModalOverlay } from "@/core/ui/modal-overlay";
 import type { DateDraftPrecision, EntryDateDraft } from "./date-draft";
 import {
   createEntryDateDraft,
@@ -28,39 +29,18 @@ export interface EntryDetailSheetProps {
 }
 
 export function EntryDetailSheet({ entry, onClose }: Readonly<EntryDetailSheetProps>) {
-  useEffect(() => {
-    if (entry === null) {
-      return;
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [entry, onClose]);
-
-  if (entry === null) {
-    return null;
-  }
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-end bg-black/40 md:items-stretch"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Edit entry"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
+    <ModalOverlay
+      open={entry !== null}
+      onClose={onClose}
+      ariaLabel="Edit entry"
+      backdropClassName="items-end justify-end md:items-stretch"
+      panelClassName="max-h-[90vh] w-full overflow-y-auto rounded-t-xl border-t border-border bg-card p-5 shadow-xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:border-l md:border-t-0"
     >
-      <div className="max-h-[90vh] w-full overflow-y-auto rounded-t-xl border-t border-border bg-card p-5 shadow-xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:border-l md:border-t-0">
+      {entry ? (
         <EntryDetailForm key={`${entry.id}:${entry.updatedAt}`} entry={entry} onClose={onClose} />
-      </div>
-    </div>
+      ) : null}
+    </ModalOverlay>
   );
 }
 

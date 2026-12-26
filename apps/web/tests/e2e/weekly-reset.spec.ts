@@ -133,9 +133,14 @@ test("mobile weekly reset: More menu badge, navigation links, and 1-tap Drop", a
   await expect(moreButton).toBeVisible();
   await expect(mobileNav.getByLabel("1 Stale")).toBeVisible();
 
-  // Open More sheet and verify all review/archive links are reachable.
+  // Open More sheet, verify Escape closes it, then reopen and verify all review/archive links.
   await moreButton.click();
   const moreSheet = page.getByRole("dialog", { name: "More views" });
+  await expect(moreSheet).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(moreSheet).toBeHidden();
+
+  await moreButton.click();
   await expect(moreSheet).toBeVisible();
   await expect(moreSheet.getByRole("link", { name: "Waiting" })).toBeVisible();
   await expect(moreSheet.getByRole("link", { name: "Someday" })).toBeVisible();

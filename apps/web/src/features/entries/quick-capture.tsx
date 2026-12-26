@@ -3,15 +3,9 @@ import type { FormEvent } from "react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { createIdempotencyKey } from "@/core/api/http";
 import { formatDisplayDate } from "./dates";
 import { useCreateEntryMutation } from "./queries";
-
-function nextKey() {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
 
 export type QuickCaptureStatus = "open" | "waiting" | "someday";
 
@@ -36,12 +30,12 @@ export function QuickCapture({
   const [activeDate, setActiveDate] = useState<string | null>(defaultDate);
   const [activeStatus, setActiveStatus] = useState<QuickCaptureStatus>(defaultStatus);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const draftKeyRef = useRef<string>(nextKey());
+  const draftKeyRef = useRef<string>(createIdempotencyKey());
   const createMutation = useCreateEntryMutation();
 
   function clearError() {
     if (errorMessage !== null) {
-      draftKeyRef.current = nextKey();
+      draftKeyRef.current = createIdempotencyKey();
       setErrorMessage(null);
     }
   }
@@ -77,7 +71,7 @@ export function QuickCapture({
           status: activeStatus,
         },
       });
-      draftKeyRef.current = nextKey();
+      draftKeyRef.current = createIdempotencyKey();
       setTitle("");
       setActiveDate(defaultDate);
       setActiveStatus(defaultStatus);

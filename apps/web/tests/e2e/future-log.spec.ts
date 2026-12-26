@@ -141,3 +141,49 @@ test("mobile navigation exposes Future Log in the 4-tab bottom bar", async ({ pa
   await expect(page).toHaveURL(/\/future-log$/);
   await expect(page.getByRole("heading", { name: "Future Log" })).toBeVisible();
 });
+
+test("stacked Escape dismisses only the topmost overlay across Future Log, detail sheet, popover, and global capture", async ({
+  page,
+}) => {
+  const targetMonth = addCalendarMonths(localToday().slice(0, 7), 1);
+
+  await signUpToToday(page, { prefix: "escape-stack", name: "Escape Stack Owner" });
+
+  const mainNav = page.getByRole("navigation", { name: "Main navigation" });
+  await mainNav.getByRole("link", { name: "Future Log" }).click();
+  await expect(page).toHaveURL(/\/future-log$/);
+
+  // Open inline month capture and create an entry (keeping inline capture open).
+  const targetSection = page.locator(`section[data-month="${targetMonth}"]`);
+  await targetSection.getByRole("button", { name: /Add entry to/ }).click();
+  await targetSection.getByLabel("Entry title").fill("Stacked escape entry");
+  await targetSection.getByLabel("Entry title").press("Enter");
+  await expect(targetSection.getByText("Stacked escape entry")).toBeVisible();
+  await expect(targetSection.getByRole("button", { name: "Cancel" })).toBeVisible();
+
+  // Open Entry detail sheet on top of inline month capture; Escape closes only the detail sheet.
+  await targetSection.getByText("Stacked escape entry").click();
+  const detail = page.getByRole("dialog", { name: "Edit entry" });
+  await expect(detail).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(detail).toBeHidden();
+  await expect(targetSection.getByRole("button", { name: "Cancel" })).toBeVisible();
+
+  // Open QuickDatePopover on top of inline month capture; Escape closes only the popover.
+  await targetSection.getByRole("button", { name: "Re-date Stacked escape entry" }).click();
+  await expect(targetSection.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(targetSection.getByRole("menu")).toBeHidden();
+  await expect(targetSection.getByRole("button", { name: "Cancel" })).toBeVisible();
+
+  // Next Escape closes the inline month capture itself.
+  await page.keyboard.press("Escape");
+  await expect(targetSection.getByRole("button", { name: "Cancel" })).toBeHidden();
+
+  // Global capture dialog closes on Escape.
+  await page.getByRole("button", { name: "New entry" }).click();
+  const captureDialog = page.getByRole("dialog", { name: "Capture entry" });
+  await expect(captureDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(captureDialog).toBeHidden();
+});
