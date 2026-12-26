@@ -107,3 +107,50 @@ test("tag suggestions and the date menu work by keyboard", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(redate).toBeFocused();
 });
+
+test("rows stay readable at 768px and reachable behind the phone capture button", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 500 });
+  await signUpToToday(page, { prefix: "shell" });
+  const title = page.getByLabel("Entry title");
+  const names = Array.from({ length: 8 }, (_, index) => `Plan quarterly review ${index + 1}`);
+  for (const name of names) {
+    await title.fill(name);
+    await title.press("Enter");
+    await expect(page.getByText(name)).toBeVisible();
+  }
+
+  await page.goto("/future-log");
+  const rowTitle = page.getByText("Plan quarterly review 1", { exact: true });
+  await expect(rowTitle).toBeVisible();
+  expect(await rowTitle.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+
+  await page.setViewportSize({ width: 390, height: 500 });
+  await page.goto("/today");
+  await page.getByRole("button", { name: `Drop ${names[0]}` }).focus();
+  for (const name of names) {
+    const drop = page.getByRole("button", { name: `Drop ${name}` });
+    await expect(drop).toBeFocused();
+    const covered = await drop.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return !node.contains(top);
+    });
+    expect(covered, `${name} is covered`).toBe(false);
+    // Next row: done, title, date, waiting, someday, drop.
+    for (let step = 0; step < 6; step += 1) {
+      await page.keyboard.press("Tab");
+    }
+  }
+});
+
+test("the More sheet closes when the window grows to the desktop layout", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUpToToday(page, { prefix: "shell" });
+  await page.getByRole("button", { name: "More" }).click();
+  const sheet = page.getByRole("dialog", { name: "More views" });
+  await expect(sheet).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(sheet).toBeHidden();
+});

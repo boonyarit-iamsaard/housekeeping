@@ -3,13 +3,16 @@ import { useLayoutEffect, useRef } from "react";
 import { cn } from "./cn";
 import { useEscapeLayer } from "./escape-stack";
 
-export interface ModalOverlayProps {
-  open: boolean;
+interface ModalDialogProps {
   onClose: () => void;
   ariaLabel: string;
   backdropClassName?: string;
   panelClassName?: string;
   children: ReactNode;
+}
+
+export interface ModalOverlayProps extends ModalDialogProps {
+  open: boolean;
 }
 
 /**
@@ -28,7 +31,7 @@ function ModalDialog({
   backdropClassName,
   panelClassName,
   children,
-}: Readonly<Omit<ModalOverlayProps, "open">>) {
+}: Readonly<ModalDialogProps>) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useLayoutEffect(() => {

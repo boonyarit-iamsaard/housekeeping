@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import { LogOut, MoreHorizontal, Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/core/auth/client";
 import { readSession, resetSessionCache } from "@/core/auth/session";
@@ -108,6 +108,14 @@ function AppLayout() {
   const mobileMoreItems = NAV_ITEMS.filter((item) => item.mobilePlacement === "more");
   const currentItem = NAV_ITEMS.find((item) => pathname.startsWith(item.to));
   const moreBadge = getMoreSheetBadge(badgeCounts);
+
+  useEffect(() => {
+    // The sheet is phone-only, and an open modal dialog would leave the desktop layout inert.
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    const closeMore = () => setMoreOpen(false);
+    desktop.addEventListener("change", closeMore);
+    return () => desktop.removeEventListener("change", closeMore);
+  }, []);
 
   async function handleSignOut() {
     setSigningOut(true);

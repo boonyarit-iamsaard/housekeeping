@@ -80,7 +80,7 @@ export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInp
     }
   }
 
-  function handleSuggestion(name: string) {
+  function addTagAndRefocus(name: string) {
     inputRef.current?.focus();
     addTag(name);
   }
@@ -145,7 +145,7 @@ export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInp
                 role="option"
                 aria-selected="false"
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => handleSuggestion(tag.name)}
+                onClick={() => addTagAndRefocus(tag.name)}
                 className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm hover:bg-muted"
               >
                 <span>#{tag.name}</span>
@@ -158,7 +158,7 @@ export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInp
                 role="option"
                 aria-selected="false"
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => handleSuggestion(trimmedDraft)}
+                onClick={() => addTagAndRefocus(trimmedDraft)}
                 className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm font-medium text-primary hover:bg-muted"
               >
                 <Plus className="size-3.5" />

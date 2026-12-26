@@ -144,9 +144,9 @@ function FutureLogPage() {
                     key={month}
                     aria-labelledby={`month-heading-${month}`}
                     data-month={month}
-                    className="border-b md:grid md:grid-cols-[14rem_1fr]"
+                    className="border-b xl:grid xl:grid-cols-[14rem_1fr]"
                   >
-                    <div className="flex items-center justify-between gap-2 self-start px-4 py-1.5 md:pl-6 md:pr-2">
+                    <div className="flex items-center justify-between gap-2 self-start px-4 py-1.5 md:px-6 xl:pr-2">
                       <h3 id={`month-heading-${month}`} className="text-sm font-semibold">
                         {heading}
                       </h3>
@@ -199,7 +199,7 @@ function FutureLogPage() {
                         </ul>
                       ) : null}
                       {monthEntries.length === 0 && !isAdding ? (
-                        <p className="px-4 pb-3 text-sm text-muted-foreground md:px-6 md:py-2.5">
+                        <p className="px-4 pb-3 text-sm text-muted-foreground md:px-6 xl:py-2.5">
                           No entries planned.
                         </p>
                       ) : null}

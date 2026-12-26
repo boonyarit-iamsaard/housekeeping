@@ -65,8 +65,8 @@
   }
 
   html {
-    /* Keeps focused controls and year jumps clear of the sticky header and the bottom bar. */
-    scroll-padding-block: 4rem 6rem;
+    /* Keeps focused controls and year jumps clear of the sticky header and the capture button. */
+    scroll-padding-block: 4rem 9rem;
   }
 
   body {
