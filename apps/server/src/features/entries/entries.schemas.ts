@@ -138,7 +138,9 @@ export interface EntriesCursor {
 
 // Postgres has no year 0, so a year-0 value would fail its cast.
 const cursorDateSchema = z.iso.date().refine((value) => !value.startsWith("0000"));
-const cursorTimestampSchema = z.iso.datetime().refine((value) => !value.startsWith("0000"));
+const cursorTimestampSchema = z.iso
+  .datetime({ precision: 6 })
+  .refine((value) => !value.startsWith("0000"));
 // "infinity" and "24:00:00" are the store's stand-ins for a missing date or time.
 const cursorOptionalDateSchema = cursorDateSchema.or(z.literal("infinity"));
 const cursorOptionalTimeSchema = z.iso.time({ precision: 0 }).or(z.literal("24:00:00"));

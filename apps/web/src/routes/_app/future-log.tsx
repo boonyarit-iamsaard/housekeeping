@@ -25,25 +25,18 @@ function FutureLogPage() {
   const [addingMonth, setAddingMonth] = useState<string | null>(null);
   const [selectedEntry, setSelectedEntry] = useState<Entry | null>(null);
 
-  const {
-    data: entries = [],
-    isLoading,
-    isSuccess,
-    error,
-    hasNextPage,
-    isFetchingNextPage,
-    isFetchNextPageError,
-    fetchNextPage,
-  } = useFutureLogEntriesQuery({
-    today,
-    includeClosed,
-    areaId: areaId || undefined,
-    tagId: tagId || undefined,
-  });
+  const { data, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } =
+    useFutureLogEntriesQuery({
+      today,
+      includeClosed,
+      areaId: areaId || undefined,
+      tagId: tagId || undefined,
+    });
 
   useEscapeLayer(addingMonth !== null, () => setAddingMonth(null));
 
   const { entriesByMonth, yearGroups } = useMemo(() => {
+    const entries = data ?? [];
     const months = buildFutureLogMonths({
       today,
       entryDates: entries.map((entry) => entry.date),
@@ -70,7 +63,7 @@ function FutureLogPage() {
       }
     }
     return { entriesByMonth: byMonth, yearGroups: groups };
-  }, [today, entries]);
+  }, [today, data]);
 
   function handleJumpToYear(year: string) {
     document
@@ -135,7 +128,7 @@ function FutureLogPage() {
 
       {isLoading ? <p className="text-sm text-muted-foreground">Loading...</p> : null}
 
-      {isSuccess || isFetchNextPageError ? (
+      {data !== undefined ? (
         <div className="space-y-10">
           {yearGroups.map(({ year, months }) => (
             <div

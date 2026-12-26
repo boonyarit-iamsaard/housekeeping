@@ -609,7 +609,13 @@ describe("entries.store integration", () => {
 
       // Inserted out of order; full ties fall back to the time-ordered id.
       const inputs: readonly CreateEntryInput[] = [
-        makeInput({ title: "today timed late", date: today, time: "17:00" }),
+        // A deadline past the lookahead window must not count as urgent.
+        makeInput({
+          title: "today timed late",
+          date: today,
+          time: "17:00",
+          deadline: "2026-04-23",
+        }),
         makeInput({ title: "today untimed 1", date: today }),
         makeInput({ title: "today untimed 2", date: today }),
         makeInput({ title: "today timed early", type: "event", date: today, time: "09:00" }),

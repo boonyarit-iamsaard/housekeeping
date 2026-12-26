@@ -326,8 +326,8 @@ function toCursorText({ expression, type }: Readonly<SortKeyPart>): SQL {
     : sql`${expression}::text`;
 }
 
-function joinSql(parts: SQL[]): SQL {
-  return sql.join(parts, sql`, `);
+function joinSql(parts: readonly SQL[]): SQL {
+  return sql.join([...parts], sql`, `);
 }
 
 function buildCursorCondition(
@@ -398,6 +398,8 @@ interface ViewQuery {
   defaultLimit: number;
 }
 
+const FLAT_VIEW_LIMIT = 200;
+
 const newestFirst: EntriesSort = { key: [createdAtKey, idKey], direction: "desc" };
 
 function buildAllCondition({
@@ -463,8 +465,15 @@ function buildTodayQuery(today: string): ViewQuery {
       ],
       direction: "asc",
     },
-    defaultLimit: 200,
+    defaultLimit: FLAT_VIEW_LIMIT,
   };
+}
+
+function requireToday(view: ListEntriesView, today: string | undefined): string {
+  if (today === undefined) {
+    throw new Error(`today is required for the ${view} view`);
+  }
+  return today;
 }
 
 function buildViewQuery({
@@ -473,62 +482,65 @@ function buildViewQuery({
   includeClosed = false,
   ...allFilters
 }: Readonly<ViewQueryOptions>): ViewQuery {
-  if (view === "all") {
-    return {
-      condition: buildAllCondition(allFilters),
-      sort: { key: [updatedAtKey, idKey], direction: "desc" },
-      defaultLimit: 50,
-    };
-  }
-  if (view === "inbox") {
-    return {
-      condition: and(eq(entries.status, "open"), isNull(entries.dateValue)),
-      sort: newestFirst,
-      defaultLimit: 200,
-    };
-  }
-  if (view === "waiting" || view === "someday") {
-    return { condition: eq(entries.status, view), sort: newestFirst, defaultLimit: 200 };
-  }
-  if (today === undefined) {
-    throw new Error(`today is required for the ${view} view`);
-  }
-  if (view === "future-log") {
-    return {
-      condition: and(
-        inArray(
-          entries.status,
-          includeClosed ? ["open", "waiting", "done", "dropped"] : ["open", "waiting"],
+  switch (view) {
+    case "all":
+      return {
+        condition: buildAllCondition(allFilters),
+        sort: { key: [updatedAtKey, idKey], direction: "desc" },
+        defaultLimit: 50,
+      };
+    case "inbox":
+      return {
+        condition: and(eq(entries.status, "open"), isNull(entries.dateValue)),
+        sort: newestFirst,
+        defaultLimit: FLAT_VIEW_LIMIT,
+      };
+    case "waiting":
+    case "someday":
+      return {
+        condition: eq(entries.status, view),
+        sort: newestFirst,
+        defaultLimit: FLAT_VIEW_LIMIT,
+      };
+    case "future-log":
+      return {
+        condition: and(
+          inArray(
+            entries.status,
+            includeClosed ? ["open", "waiting", "done", "dropped"] : ["open", "waiting"],
+          ),
+          gte(entries.dateValue, `${requireToday(view, today).slice(0, 7)}-01`),
         ),
-        gte(entries.dateValue, `${today.slice(0, 7)}-01`),
-      ),
-      sort: {
-        key: [
-          dateValueKey,
-          {
-            expression: sql`CASE WHEN ${entries.datePrecision} = 'month' THEN 0 ELSE 1 END`,
-            type: "int",
-          },
-          timeKey,
-          createdAtKey,
-          idKey,
-        ],
-        direction: "asc",
-      },
-      defaultLimit: 500,
-    };
+        sort: {
+          key: [
+            dateValueKey,
+            {
+              expression: sql`CASE WHEN ${entries.datePrecision} = 'month' THEN 0 ELSE 1 END`,
+              type: "int",
+            },
+            timeKey,
+            createdAtKey,
+            idKey,
+          ],
+          direction: "asc",
+        },
+        defaultLimit: 500,
+      };
+    case "stale":
+      return {
+        condition: and(
+          eq(entries.status, "open"),
+          buildStaleEntryCondition(requireToday(view, today)),
+        ),
+        sort: {
+          key: [{ expression: effectiveDate, type: "date" }, dateValueKey, createdAtKey, idKey],
+          direction: "asc",
+        },
+        defaultLimit: FLAT_VIEW_LIMIT,
+      };
+    case "today":
+      return buildTodayQuery(requireToday(view, today));
   }
-  if (view === "stale") {
-    return {
-      condition: and(eq(entries.status, "open"), buildStaleEntryCondition(today)),
-      sort: {
-        key: [{ expression: effectiveDate, type: "date" }, dateValueKey, createdAtKey, idKey],
-        direction: "asc",
-      },
-      defaultLimit: 200,
-    };
-  }
-  return buildTodayQuery(today);
 }
 
 export async function listEntries(

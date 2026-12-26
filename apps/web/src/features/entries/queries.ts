@@ -98,8 +98,6 @@ export const entryKeys = {
   tags: ["tags"] as const,
 };
 
-const firstPageParam: string | undefined = undefined;
-
 function getNextCursor(lastPage: Readonly<EntryListResponse>) {
   return lastPage.nextCursor ?? undefined;
 }
@@ -118,7 +116,7 @@ export function useEntriesQuery(view: EntryView, options: Readonly<ViewQueryOpti
     string | undefined
   >({
     queryKey: entryKeys.view(view, { today, areaId: options.areaId, tagId: options.tagId }),
-    initialPageParam: firstPageParam,
+    initialPageParam: undefined,
     getNextPageParam: getNextCursor,
     select: flattenPages,
     queryFn: async ({ pageParam }) => {
@@ -151,7 +149,7 @@ export function useFutureLogEntriesQuery({
     string | undefined
   >({
     queryKey: entryKeys.futureLog({ today, includeClosed, areaId, tagId }),
-    initialPageParam: firstPageParam,
+    initialPageParam: undefined,
     getNextPageParam: getNextCursor,
     select: flattenPages,
     placeholderData: keepPreviousData,
@@ -190,7 +188,7 @@ export function useAllEntriesInfiniteQuery({
     string | undefined
   >({
     queryKey: entryKeys.allView({ q, status, type, areaId, tagId, today, limit }),
-    initialPageParam: firstPageParam,
+    initialPageParam: undefined,
     getNextPageParam: getNextCursor,
     placeholderData: keepPreviousData,
     queryFn: async ({ pageParam }) => {

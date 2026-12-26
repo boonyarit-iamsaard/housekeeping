@@ -244,15 +244,20 @@ describe("entries HTTP contract integration", () => {
     expect(nextInboxPage.items.map((item) => item.title)).toEqual(["Inbox one"]);
     expect(nextInboxPage.nextCursor).toBeNull();
 
-    // A well-formed payload holding a date Postgres cannot cast is malformed too.
-    const uncastableCursor = Buffer.from(
-      JSON.stringify({ view: "inbox", key: ["2026-02-30T00:00:00Z", created.id] }),
-    ).toString("base64url");
+    // A well-formed payload holding a timestamp Postgres cannot cast is malformed too.
+    const uncastableCursors = [
+      "2026-02-30T00:00:00.000000Z",
+      `2026-02-20T00:00:00.${"1".repeat(180)}Z`,
+    ].map((timestamp) =>
+      Buffer.from(JSON.stringify({ view: "inbox", key: [timestamp, created.id] })).toString(
+        "base64url",
+      ),
+    );
     for (const qs of [
       `view=waiting&cursor=${inboxCursor}`,
       `view=all&cursor=${inboxCursor}`,
       `view=today&today=2026-04-15&cursor=${inboxCursor}`,
-      `view=inbox&cursor=${uncastableCursor}`,
+      ...uncastableCursors.map((cursor) => `view=inbox&cursor=${cursor}`),
       "view=inbox&cursor=not-valid",
     ]) {
       const res = await app.request(`${BASE_URL}/v1/entries?${qs}`, { headers: { cookie } });
