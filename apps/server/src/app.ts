@@ -13,6 +13,7 @@ import { createAreasRoutes } from "./features/areas/areas.routes.ts";
 import { createEntriesRoutes } from "./features/entries/entries.routes.ts";
 import { healthRoutes } from "./features/health/health.routes.ts";
 import { createSignUpRoutes } from "./features/sign-up/sign-up.routes.ts";
+import { createTagsRoutes } from "./features/tags/tags.routes.ts";
 
 export interface AppOptions {
   auth: AuthGateway;
@@ -43,6 +44,7 @@ export function createApp({
   app.use("/v1/*", requireSession(auth));
   app.route("/v1/areas", createAreasRoutes(db));
   app.route("/v1/entries", createEntriesRoutes(db));
+  app.route("/v1/tags", createTagsRoutes(db));
 
   registerOpenApiDocument(app);
 

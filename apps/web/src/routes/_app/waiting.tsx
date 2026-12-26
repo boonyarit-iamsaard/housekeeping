@@ -5,13 +5,23 @@ import { EntryDetailSheet } from "@/features/entries/entry-detail-sheet";
 import { EntryRow } from "@/features/entries/entry-row";
 import { useEntriesQuery } from "@/features/entries/queries";
 import { QuickCapture } from "@/features/entries/quick-capture";
+import { ViewFilters } from "@/features/entries/view-filters";
 
 export const Route = createFileRoute("/_app/waiting")({
   component: WaitingPage,
 });
 
 function WaitingPage() {
-  const { data: entries = [], isLoading, error } = useEntriesQuery("waiting");
+  const [areaId, setAreaId] = useState("");
+  const [tagId, setTagId] = useState("");
+  const {
+    data: entries = [],
+    isLoading,
+    error,
+  } = useEntriesQuery("waiting", {
+    areaId: areaId || undefined,
+    tagId: tagId || undefined,
+  });
   const [selectedEntry, setSelectedEntry] = useState<Entry | null>(null);
 
   return (
@@ -26,6 +36,8 @@ function WaitingPage() {
         defaultStatus="waiting"
         placeholder="Add a waiting entry..."
       />
+
+      <ViewFilters areaId={areaId} tagId={tagId} onAreaChange={setAreaId} onTagChange={setTagId} />
 
       {error ? (
         <p className="text-sm text-destructive">

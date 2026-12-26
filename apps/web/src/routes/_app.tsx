@@ -167,6 +167,30 @@ function AppLayout() {
               ) : null}
             </Link>
           </div>
+
+          <div className="space-y-1">
+            <p className="px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Archive
+            </p>
+
+            <Link
+              to="/all"
+              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
+              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <List className="size-4" />
+              <span>All</span>
+            </Link>
+
+            <Link
+              to="/areas"
+              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
+              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <FolderKanban className="size-4" />
+              <span>Areas</span>
+            </Link>
+          </div>
         </nav>
 
         <div className="space-y-2 border-t border-border p-3">

@@ -5,13 +5,23 @@ import { EntryDetailSheet } from "@/features/entries/entry-detail-sheet";
 import { EntryRow } from "@/features/entries/entry-row";
 import { useEntriesQuery } from "@/features/entries/queries";
 import { QuickCapture } from "@/features/entries/quick-capture";
+import { ViewFilters } from "@/features/entries/view-filters";
 
 export const Route = createFileRoute("/_app/inbox")({
   component: InboxPage,
 });
 
 function InboxPage() {
-  const { data: entries = [], isLoading, error } = useEntriesQuery("inbox");
+  const [areaId, setAreaId] = useState("");
+  const [tagId, setTagId] = useState("");
+  const {
+    data: entries = [],
+    isLoading,
+    error,
+  } = useEntriesQuery("inbox", {
+    areaId: areaId || undefined,
+    tagId: tagId || undefined,
+  });
   const [selectedEntry, setSelectedEntry] = useState<Entry | null>(null);
 
   return (
@@ -22,6 +32,8 @@ function InboxPage() {
       </header>
 
       <QuickCapture defaultDate={null} placeholder="Capture a fleeting thought..." />
+
+      <ViewFilters areaId={areaId} tagId={tagId} onAreaChange={setAreaId} onTagChange={setTagId} />
 
       {error ? (
         <p className="text-sm text-destructive">

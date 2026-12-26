@@ -1,0 +1,161 @@
+import { Plus, X } from "lucide-react";
+import type { KeyboardEvent } from "react";
+import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import type { Tag } from "@/core/api/generated/types.gen";
+
+export interface TagInputProps {
+  id?: string;
+  value: readonly string[];
+  onChange: (next: string[]) => void;
+  availableTags: readonly Tag[];
+}
+
+export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInputProps>) {
+  const [draft, setDraft] = useState("");
+  const [open, setOpen] = useState(false);
+
+  const attachedLower = new Set(value.map((tag) => tag.toLowerCase()));
+  const trimmedDraft = draft.trim();
+  const draftLower = trimmedDraft.toLowerCase();
+
+  const matchingTags = availableTags.filter((tag) => {
+    const tagLower = tag.name.toLowerCase();
+    if (attachedLower.has(tagLower)) {
+      return false;
+    }
+    if (draftLower.length === 0) {
+      return true;
+    }
+    return tagLower.includes(draftLower);
+  });
+
+  const exactMatchExisting = availableTags.find((tag) => tag.name.toLowerCase() === draftLower);
+  const canCreateNew =
+    trimmedDraft.length > 0 && exactMatchExisting === undefined && !attachedLower.has(draftLower);
+
+  function addTag(raw: string) {
+    const trimmed = raw.trim();
+    if (trimmed.length === 0) {
+      return;
+    }
+    const lower = trimmed.toLowerCase();
+    if (attachedLower.has(lower)) {
+      setDraft("");
+      return;
+    }
+    const existing = availableTags.find((tag) => tag.name.toLowerCase() === lower);
+    onChange([...value, existing ? existing.name : trimmed]);
+    setDraft("");
+  }
+
+  function removeTag(target: string) {
+    const lower = target.toLowerCase();
+    onChange(value.filter((tag) => tag.toLowerCase() !== lower));
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter" || event.key === ",") {
+      event.preventDefault();
+      if (trimmedDraft.length > 0) {
+        addTag(trimmedDraft);
+      }
+      return;
+    }
+    if (event.key === "Backspace" && draft.length === 0 && value.length > 0) {
+      const last = value.at(-1);
+      if (last !== undefined) {
+        removeTag(last);
+      }
+      return;
+    }
+    if (event.key === "Escape" && open) {
+      event.stopPropagation();
+      setOpen(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {value.length > 0 ? (
+        <ul className="flex flex-wrap gap-1.5" aria-label="Attached tags">
+          {value.map((tag) => (
+            <li
+              key={tag.toLowerCase()}
+              className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground"
+            >
+              <span>#{tag}</span>
+              <button
+                type="button"
+                aria-label={`Remove tag ${tag}`}
+                onClick={() => removeTag(tag)}
+                className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="size-3" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      <div className="relative">
+        <Input
+          id={id}
+          aria-label="Add tag"
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => {
+            window.setTimeout(() => setOpen(false), 120);
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder="Add or create tag..."
+          autoComplete="off"
+        />
+
+        {open && (matchingTags.length > 0 || canCreateNew) ? (
+          <div
+            role="listbox"
+            aria-label="Tag suggestions"
+            className="absolute inset-x-0 z-20 mt-1 max-h-48 overflow-y-auto rounded-md border border-border bg-card p-1 shadow-lg"
+          >
+            {matchingTags.map((tag) => (
+              <button
+                key={tag.id}
+                type="button"
+                role="option"
+                aria-selected="false"
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  addTag(tag.name);
+                }}
+                className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm hover:bg-muted"
+              >
+                <span>#{tag.name}</span>
+              </button>
+            ))}
+
+            {canCreateNew ? (
+              <button
+                type="button"
+                role="option"
+                aria-selected="false"
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  addTag(trimmedDraft);
+                }}
+                className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm font-medium text-primary hover:bg-muted"
+              >
+                <Plus className="size-3.5" />
+                <span>Create tag &ldquo;{trimmedDraft}&rdquo;</span>
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

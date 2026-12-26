@@ -1,0 +1,259 @@
+import { expect, test } from "@playwright/test";
+import { signUpToToday } from "./helpers.ts";
+
+const API_ORIGIN = process.env.VITE_API_ORIGIN ?? "http://localhost:5000";
+
+test("areas management: Personal protected, create/duplicate/rename, and delete reassignment", async ({
+  page,
+}) => {
+  await signUpToToday(page, { prefix: "areas", name: "Areas Owner" });
+
+  const mainNav = page.getByRole("navigation", { name: "Main navigation" });
+  await mainNav.getByRole("link", { name: "Areas" }).click();
+  await expect(page).toHaveURL(/\/areas$/);
+  await expect(page.getByRole("heading", { name: "Areas" })).toBeVisible();
+
+  // Personal is protected and exposes no rename or delete controls.
+  const personalRow = page.getByRole("listitem").filter({ hasText: "Personal" });
+  await expect(personalRow.getByText("Protected")).toBeVisible();
+  await expect(personalRow.getByRole("button", { name: /Rename Personal/ })).toHaveCount(0);
+  await expect(personalRow.getByRole("button", { name: /Delete Personal/ })).toHaveCount(0);
+
+  // Create custom Area "Health".
+  await page.getByLabel("New area name").fill("Health");
+  await page.getByRole("button", { name: "Add area" }).click();
+  const healthRow = page.getByRole("listitem").filter({ hasText: "Health" });
+  await expect(healthRow).toBeVisible();
+
+  // Case-insensitive duplicate shows an error alert.
+  await page.getByLabel("New area name").fill("health");
+  await page.getByRole("button", { name: "Add area" }).click();
+  await expect(page.getByRole("alert")).toContainText("already exists");
+
+  // Rename "Health" to "Fitness".
+  await healthRow.getByRole("button", { name: "Rename Health" }).click();
+  const renameInput = page.getByLabel("Rename Health");
+  await renameInput.fill("Fitness");
+  await renameInput.press("Enter");
+  await expect(page.getByRole("listitem").filter({ hasText: "Fitness" })).toBeVisible();
+
+  // Capture two entries in Inbox and assign them to Fitness.
+  await mainNav.getByRole("link", { name: /Inbox/ }).click();
+  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+
+  for (const title of ["Morning run", "Stretch routine"]) {
+    await page.getByLabel("Entry title").fill(title);
+    await page.getByLabel("Entry title").press("Enter");
+    await expect(page.getByText(title)).toBeVisible();
+
+    await page.getByText(title).click();
+    const detail = page.getByRole("dialog", { name: "Edit entry" });
+    await detail.getByLabel("Area").selectOption({ label: "Fitness" });
+    await detail.getByRole("button", { name: "Save" }).click();
+    await expect(detail).toBeHidden();
+  }
+
+  // Delete Fitness and verify the reassigned entry count banner.
+  await mainNav.getByRole("link", { name: "Areas" }).click();
+  const fitnessRow = page.getByRole("listitem").filter({ hasText: "Fitness" });
+  await fitnessRow.getByRole("button", { name: "Delete Fitness" }).click();
+  await fitnessRow.getByRole("button", { name: "Confirm delete" }).click();
+
+  await expect(page.getByRole("status")).toContainText(
+    'Deleted "Fitness". Reassigned 2 entries to Personal.',
+  );
+  await expect(page.getByRole("listitem").filter({ hasText: "Fitness" })).toHaveCount(0);
+
+  // Back in Inbox, both entries now belong to Personal.
+  await mainNav.getByRole("link", { name: /Inbox/ }).click();
+  const runRow = page.getByRole("listitem").filter({ hasText: "Morning run" });
+  const stretchRow = page.getByRole("listitem").filter({ hasText: "Stretch routine" });
+  await expect(runRow).toContainText("Personal");
+  await expect(stretchRow).toContainText("Personal");
+});
+
+test("inline tag creation, autocomplete, and in-view area/tag filters", async ({ page }) => {
+  await signUpToToday(page, { prefix: "tags", name: "Tags Owner" });
+
+  const mainNav = page.getByRole("navigation", { name: "Main navigation" });
+  await mainNav.getByRole("link", { name: /Inbox/ }).click();
+  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+
+  await page.getByLabel("Entry title").fill("Buy groceries");
+  await page.getByLabel("Entry title").press("Enter");
+  await expect(page.getByText("Buy groceries")).toBeVisible();
+
+  await page.getByLabel("Entry title").fill("Send quarterly report");
+  await page.getByLabel("Entry title").press("Enter");
+  await expect(page.getByText("Send quarterly report")).toBeVisible();
+
+  // Create inline tag "errands" on first entry.
+  await page.getByText("Buy groceries").click();
+  let detail = page.getByRole("dialog", { name: "Edit entry" });
+  await detail.getByLabel("Add tag").fill("errands");
+  await detail.getByLabel("Add tag").press("Enter");
+  await expect(detail.getByRole("button", { name: "Remove tag errands" })).toBeVisible();
+  await detail.getByRole("button", { name: "Save" }).click();
+  await expect(detail).toBeHidden();
+  await expect(page.getByRole("listitem").filter({ hasText: "Buy groceries" })).toContainText(
+    "#errands",
+  );
+
+  // Assign second entry to Work, reuse "errands" via autocomplete, and add new tag "urgent".
+  await page.getByText("Send quarterly report").click();
+  detail = page.getByRole("dialog", { name: "Edit entry" });
+  await detail.getByLabel("Area").selectOption({ label: "Work" });
+  await detail.getByLabel("Add tag").click();
+  await detail.getByRole("option", { name: "#errands" }).click();
+  await detail.getByLabel("Add tag").fill("urgent");
+  await detail.getByLabel("Add tag").press("Enter");
+  await detail.getByRole("button", { name: "Save" }).click();
+  await expect(detail).toBeHidden();
+
+  const reportRow = page.getByRole("listitem").filter({ hasText: "Send quarterly report" });
+  await expect(reportRow).toContainText("#errands");
+  await expect(reportRow).toContainText("#urgent");
+
+  // Filter Inbox by Area = Work.
+  await page.getByLabel("Filter by area").selectOption({ label: "Work" });
+  await expect(page.getByText("Send quarterly report")).toBeVisible();
+  await expect(page.getByText("Buy groceries")).toHaveCount(0);
+
+  // Clear filters and filter by Tag = #urgent.
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByLabel("Filter by tag").selectOption({ label: "#urgent" });
+  await expect(page.getByText("Send quarterly report")).toBeVisible();
+  await expect(page.getByText("Buy groceries")).toHaveCount(0);
+});
+
+test("all view: search, status presets, type/area/tag filters, no inline quick-add, and cursor pagination", async ({
+  page,
+}) => {
+  await signUpToToday(page, { prefix: "all-view", name: "All View Owner" });
+
+  // Seed entries via the real API using the signed-in browser session cookie.
+  await page.evaluate(async (apiOrigin) => {
+    const areasRes = await fetch(`${apiOrigin}/v1/areas`, { credentials: "include" });
+    const areasData = (await areasRes.json()) as { items: { id: string; name: string }[] };
+    const workArea = areasData.items.find((a) => a.name === "Work");
+    if (!workArea) {
+      throw new Error("Work area not found");
+    }
+
+    const specials = [
+      {
+        title: "Annual tax filing",
+        body: "Review W2 receipt",
+        type: "task",
+        status: "open",
+        areaId: workArea.id,
+        tags: ["finance"],
+      },
+      {
+        title: "Team summit",
+        body: "Keynote rehearsal",
+        type: "event",
+        status: "done",
+        areaId: workArea.id,
+        tags: ["team"],
+      },
+      {
+        title: "Old architecture idea",
+        body: "Contains keyword zephyr",
+        type: "note",
+        status: "dropped",
+        tags: ["archive"],
+      },
+    ];
+
+    for (const payload of specials) {
+      const res = await fetch(`${apiOrigin}/v1/entries`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        throw new Error(`Failed to seed entry: ${res.status}`);
+      }
+    }
+
+    // Seed 52 additional entries so total is 55 (> page size 50) for cursor pagination.
+    for (let i = 1; i <= 52; i += 1) {
+      const res = await fetch(`${apiOrigin}/v1/entries`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title: `Archive item ${String(i).padStart(2, "0")}`,
+          status: "open",
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Failed to seed item ${i}: ${res.status}`);
+      }
+    }
+  }, API_ORIGIN);
+
+  // Reload so TanStack Query fetches the tags/areas created by raw seed fetches above.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+
+  const mainNav = page.getByRole("navigation", { name: "Main navigation" });
+  await mainNav.getByRole("link", { name: "All" }).click();
+  await expect(page).toHaveURL(/\/all$/);
+  await expect(page.getByRole("heading", { name: "All" })).toBeVisible();
+
+  // All view omits inline quick-add.
+  await expect(page.getByLabel("Entry title")).toHaveCount(0);
+
+  // First page loads 50 entries and offers "Load more" for the remaining 5.
+  const allList = page.getByRole("list", { name: "All entries" });
+  await expect(allList.locator("> li")).toHaveCount(50);
+  const loadMore = page.getByRole("button", { name: "Load more" });
+  await expect(loadMore).toBeVisible();
+  await loadMore.click();
+  await expect(allList.locator("> li")).toHaveCount(55);
+  await expect(loadMore).toHaveCount(0);
+
+  // Search matches Body text ("zephyr").
+  await page.getByLabel("Search entries").fill("zephyr");
+  await expect(allList.locator("> li")).toHaveCount(1);
+  await expect(allList).toContainText("Old architecture idea");
+
+  // Search matches Title text ("Annual tax").
+  await page.getByLabel("Search entries").fill("Annual tax");
+  await expect(allList.locator("> li")).toHaveCount(1);
+  await expect(allList).toContainText("Annual tax filing");
+
+  await page.getByRole("button", { name: "Clear search" }).click();
+
+  // Status presets: Done, Dropped, Active.
+  const statusGroup = page.getByRole("group", { name: "Status filter" });
+  await statusGroup.getByRole("button", { name: "Done" }).click();
+  await expect(allList.locator("> li")).toHaveCount(1);
+  await expect(allList).toContainText("Team summit");
+
+  await statusGroup.getByRole("button", { name: "Dropped" }).click();
+  await expect(allList.locator("> li")).toHaveCount(1);
+  await expect(allList).toContainText("Old architecture idea");
+
+  await statusGroup.getByRole("button", { name: "Active" }).click();
+  await expect(allList.locator("> li")).toHaveCount(50);
+
+  // Clear filters and check Type + Area + Tag filtering.
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByLabel("Filter by type").selectOption("event");
+  await expect(allList.locator("> li")).toHaveCount(1);
+  await expect(allList).toContainText("Team summit");
+
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByLabel("Filter by area").selectOption({ label: "Work" });
+  await expect(allList.locator("> li")).toHaveCount(2);
+
+  await page.getByLabel("Filter by tag").selectOption({ label: "#finance" });
+  await expect(allList.locator("> li")).toHaveCount(1);
+  await expect(allList).toContainText("Annual tax filing");
+});

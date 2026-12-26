@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import { describeRoute, resolver } from "hono-openapi";
 import type { AuthenticatedEnv } from "../../core/auth/session.ts";
 import { describeProblemResponse } from "../../core/http/openapi.ts";
+import { isPgUniqueViolation } from "../../core/http/pg-errors.ts";
 import {
   createProblemResponse,
   getProblemOptionsForStatus,
@@ -21,10 +22,12 @@ import {
   findEntryById,
   findUserArea,
   listEntriesForView,
+  syncEntryTags,
 } from "./entries.repository.ts";
 import type { EntryResponse } from "./entries.schemas.ts";
 import {
   createEntryRequestSchema,
+  decodeEntriesCursor,
   entryCountsResponseSchema,
   entryIdParamSchema,
   entryListResponseSchema,
@@ -32,6 +35,7 @@ import {
   getEntryCountsQuerySchema,
   getEntryQuerySchema,
   listEntriesQuerySchema,
+  parseStatusFilter,
   updateEntryRequestSchema,
 } from "./entries.schemas.ts";
 
@@ -58,14 +62,6 @@ function parseIdempotencyKey(headerValue: string | undefined): ParsedIdempotency
     return { kind: "invalid" };
   }
   return { kind: "valid", value: trimmed };
-}
-
-function isPgUniqueViolation(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) {
-    return false;
-  }
-  const candidate = error as { code?: unknown; cause?: { code?: unknown } };
-  return candidate.code === "23505" || candidate.cause?.code === "23505";
 }
 
 export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
@@ -124,15 +120,22 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
           if (db === undefined) {
             throw new Error("Database is not configured");
           }
-          const { view, today, includeClosed, limit } = c.req.valid("query");
-          const items = await listEntriesForView(db, {
+          const { view, today, includeClosed, status, type, areaId, tagId, q, cursor, limit } =
+            c.req.valid("query");
+          const result = await listEntriesForView(db, {
             userId: c.get("session").user.id,
             view,
             today,
             includeClosed,
+            statuses: status === undefined ? undefined : (parseStatusFilter(status) ?? undefined),
+            type,
+            areaId,
+            tagId,
+            q,
+            cursor: cursor === undefined ? undefined : (decodeEntriesCursor(cursor) ?? undefined),
             limit,
           });
-          return c.json({ items, nextCursor: null }, 200);
+          return c.json(result, 200);
         },
       )
       .post(
@@ -187,6 +190,7 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
                   type: input.type,
                   status: input.status,
                   areaId: input.areaId ?? null,
+                  tags: input.tags ?? [],
                   date: input.date,
                   time: input.time,
                   deadline: input.deadline,
@@ -262,6 +266,13 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
                 throw new Error("Failed to insert entry");
               }
 
+              const syncedTags = await syncEntryTags(tx, {
+                userId,
+                entryId: row.id,
+                tagNames: input.tags ?? [],
+                replace: false,
+              });
+
               const responseBody: EntryResponse = {
                 id: row.id,
                 title: row.title,
@@ -269,7 +280,7 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
                 type: row.type,
                 status: row.status,
                 area: { id: area.id, name: area.name },
-                tags: [],
+                tags: syncedTags,
                 date: formatEntryDate(row.dateValue, row.datePrecision),
                 time: row.time === null ? null : row.time.slice(0, 5),
                 deadline: row.deadline,
@@ -441,24 +452,36 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
             }
           }
 
-          await db
-            .update(entries)
-            .set({
-              title: patch.title ?? existing.title,
-              body: patch.body ?? existing.body,
-              type: patch.type ?? existing.type,
-              status: nextStatus,
-              areaId: patch.areaId ?? existing.areaId,
-              dateValue: nextDateValue,
-              datePrecision: nextDatePrecision,
-              time: nextTime,
-              deadline: patch.deadline === undefined ? existing.deadline : patch.deadline,
-              closedAt: nextClosedAt,
-              updatedAt: new Date(),
-            })
-            .where(and(eq(entries.id, id), eq(entries.userId, userId)));
+          const updated = await db.transaction(async (tx) => {
+            await tx
+              .update(entries)
+              .set({
+                title: patch.title ?? existing.title,
+                body: patch.body ?? existing.body,
+                type: patch.type ?? existing.type,
+                status: nextStatus,
+                areaId: patch.areaId ?? existing.areaId,
+                dateValue: nextDateValue,
+                datePrecision: nextDatePrecision,
+                time: nextTime,
+                deadline: patch.deadline === undefined ? existing.deadline : patch.deadline,
+                closedAt: nextClosedAt,
+                updatedAt: new Date(),
+              })
+              .where(and(eq(entries.id, id), eq(entries.userId, userId)));
 
-          const updated = await findEntryById(db, { userId, entryId: id });
+            if (patch.tags !== undefined) {
+              await syncEntryTags(tx, {
+                userId,
+                entryId: id,
+                tagNames: patch.tags,
+                replace: true,
+              });
+            }
+
+            return findEntryById(tx, { userId, entryId: id });
+          });
+
           if (updated === null) {
             return createProblemResponse(c, getProblemOptionsForStatus(404));
           }

@@ -756,4 +756,446 @@ describe("entries and areas API integration", () => {
       futureYear.id,
     ]);
   });
+
+  it("creates, renames, protects Personal, and atomically reassigns entries on area delete", async () => {
+    const app = createServerApp();
+    const cookie = await signUpAndGetCookie(app, "areas-crud");
+
+    const listRes = await app.request(`${BASE_URL}/v1/areas`, { headers: { cookie } });
+    expect(listRes.status).toBe(200);
+    const initialAreas = (await listRes.json()).items as {
+      id: string;
+      name: string;
+      isProtected: boolean;
+    }[];
+    const personal = initialAreas.find((a) => a.isProtected);
+    expect(personal).toBeDefined();
+    if (personal === undefined) {
+      return;
+    }
+
+    // Reject blank name (422).
+    const blankRes = await app.request(`${BASE_URL}/v1/areas`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ name: "   " }),
+    });
+    expect(blankRes.status).toBe(422);
+
+    // Create custom Area (trimmed).
+    const createRes = await app.request(`${BASE_URL}/v1/areas`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ name: "  Health  " }),
+    });
+    expect(createRes.status).toBe(201);
+    const health = (await createRes.json()) as {
+      id: string;
+      name: string;
+      isProtected: boolean;
+    };
+    expect(createRes.headers.get("Location")).toBe(`/v1/areas/${health.id}`);
+    expect(health).toMatchObject({ name: "Health", isProtected: false });
+
+    // Reject case-insensitive duplicate (409).
+    const dupRes = await app.request(`${BASE_URL}/v1/areas`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ name: "health" }),
+    });
+    expect(dupRes.status).toBe(409);
+    expect(dupRes.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+
+    // Rename custom Area (including case-only rename of itself).
+    const caseRenameRes = await app.request(`${BASE_URL}/v1/areas/${health.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ name: "HEALTH" }),
+    });
+    expect(caseRenameRes.status).toBe(200);
+    expect((await caseRenameRes.json()).name).toBe("HEALTH");
+
+    const renameRes = await app.request(`${BASE_URL}/v1/areas/${health.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ name: "  Fitness  " }),
+    });
+    expect(renameRes.status).toBe(200);
+    expect((await renameRes.json()).name).toBe("Fitness");
+
+    // Reject rename to duplicate name (409).
+    const dupRenameRes = await app.request(`${BASE_URL}/v1/areas/${health.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ name: "work" }),
+    });
+    expect(dupRenameRes.status).toBe(409);
+
+    // Block renaming Personal (409).
+    const renamePersonalRes = await app.request(`${BASE_URL}/v1/areas/${personal.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ name: "Life" }),
+    });
+    expect(renamePersonalRes.status).toBe(409);
+
+    // Block deleting Personal (409).
+    const deletePersonalRes = await app.request(`${BASE_URL}/v1/areas/${personal.id}`, {
+      method: "DELETE",
+      headers: { cookie },
+    });
+    expect(deletePersonalRes.status).toBe(409);
+
+    // 404 on malformed or unknown id.
+    const badIdRes = await app.request(`${BASE_URL}/v1/areas/not-a-uuid`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ name: "Other" }),
+    });
+    expect(badIdRes.status).toBe(404);
+
+    // Create two entries in Fitness and verify delete atomically reassigns them to Personal.
+    const e1 = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "Morning run", areaId: health.id },
+      })
+    ).json();
+    const e2 = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "Annual checkup", areaId: health.id },
+      })
+    ).json();
+
+    const deleteRes = await app.request(`${BASE_URL}/v1/areas/${health.id}`, {
+      method: "DELETE",
+      headers: { cookie },
+    });
+    expect(deleteRes.status).toBe(200);
+    expect(await deleteRes.json()).toEqual({
+      deletedId: health.id,
+      reassignedToAreaId: personal.id,
+      reassignedCount: 2,
+    });
+
+    const fetched1 = await (
+      await app.request(`${BASE_URL}/v1/entries/${e1.id}`, { headers: { cookie } })
+    ).json();
+    const fetched2 = await (
+      await app.request(`${BASE_URL}/v1/entries/${e2.id}`, { headers: { cookie } })
+    ).json();
+    expect(fetched1.area.id).toBe(personal.id);
+    expect(fetched2.area.id).toBe(personal.id);
+
+    // Deleting an empty area returns reassignedCount: 0.
+    const emptyArea = await (
+      await app.request(`${BASE_URL}/v1/areas`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ name: "Finance" }),
+      })
+    ).json();
+    const deleteEmptyRes = await app.request(`${BASE_URL}/v1/areas/${emptyArea.id}`, {
+      method: "DELETE",
+      headers: { cookie },
+    });
+    expect(deleteEmptyRes.status).toBe(200);
+    expect(await deleteEmptyRes.json()).toEqual({
+      deletedId: emptyArea.id,
+      reassignedToAreaId: personal.id,
+      reassignedCount: 0,
+    });
+  });
+
+  it("manages tags CRUD and atomically upserts/replaces entry tags", async () => {
+    const app = createServerApp();
+    const cookie = await signUpAndGetCookie(app, "tags-crud");
+
+    // Create entry with duplicate/whitespace tags (case-insensitive).
+    const e1Res = await createEntryRequest(app, {
+      cookie,
+      body: { title: "Buy milk", tags: ["  Errands ", "errands", "Home"] },
+    });
+    expect(e1Res.status).toBe(201);
+    const e1 = (await e1Res.json()) as {
+      id: string;
+      tags: { id: string; name: string }[];
+    };
+    expect(e1.tags.map((t) => t.name)).toEqual(["Errands", "Home"]);
+    const errandsTagId = e1.tags[0]?.id;
+    const homeTagId = e1.tags[1]?.id;
+
+    // Second entry reusing "ERRANDS" shares the existing tag id without duplicating.
+    const e2Res = await createEntryRequest(app, {
+      cookie,
+      body: { title: "Pick up parcel", tags: ["ERRANDS"] },
+    });
+    expect(e2Res.status).toBe(201);
+    const e2 = (await e2Res.json()) as {
+      id: string;
+      tags: { id: string; name: string }[];
+    };
+    expect(e2.tags).toEqual([{ id: errandsTagId, name: "Errands" }]);
+
+    // List tags returns both tags sorted alphabetically ignoring case.
+    const listTagsRes = await app.request(`${BASE_URL}/v1/tags`, { headers: { cookie } });
+    expect(listTagsRes.status).toBe(200);
+    const tagsList = (await listTagsRes.json()).items as { id: string; name: string }[];
+    expect(tagsList.map((t) => t.name)).toEqual(["Errands", "Home"]);
+
+    // PATCH entry without tags preserves existing tags.
+    const keepTagsRes = await app.request(`${BASE_URL}/v1/entries/${e1.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ title: "Buy oat milk" }),
+    });
+    expect(keepTagsRes.status).toBe(200);
+    expect((await keepTagsRes.json()).tags.map((t: { name: string }) => t.name)).toEqual([
+      "Errands",
+      "Home",
+    ]);
+
+    // PATCH entry with tags replaces entry_tags atomically.
+    const replaceRes = await app.request(`${BASE_URL}/v1/entries/${e1.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ tags: ["Groceries"] }),
+    });
+    expect(replaceRes.status).toBe(200);
+    expect((await replaceRes.json()).tags.map((t: { name: string }) => t.name)).toEqual([
+      "Groceries",
+    ]);
+
+    // PATCH entry with empty tags clears them.
+    const clearRes = await app.request(`${BASE_URL}/v1/entries/${e1.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ tags: [] }),
+    });
+    expect(clearRes.status).toBe(200);
+    expect((await clearRes.json()).tags).toEqual([]);
+
+    // Rename tag via PATCH /v1/tags/:id; conflict on duplicate (409).
+    const dupTagRes = await app.request(`${BASE_URL}/v1/tags/${homeTagId}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ name: "errands" }),
+    });
+    expect(dupTagRes.status).toBe(409);
+
+    const renameTagRes = await app.request(`${BASE_URL}/v1/tags/${errandsTagId}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ name: "Outside" }),
+    });
+    expect(renameTagRes.status).toBe(200);
+    expect((await renameTagRes.json()).name).toBe("Outside");
+
+    // Delete tag cascades from entry_tags.
+    const delTagRes = await app.request(`${BASE_URL}/v1/tags/${errandsTagId}`, {
+      method: "DELETE",
+      headers: { cookie },
+    });
+    expect(delTagRes.status).toBe(204);
+
+    const e2AfterRes = await app.request(`${BASE_URL}/v1/entries/${e2.id}`, {
+      headers: { cookie },
+    });
+    expect(e2AfterRes.status).toBe(200);
+    expect((await e2AfterRes.json()).tags).toEqual([]);
+
+    const delMissingRes = await app.request(`${BASE_URL}/v1/tags/${errandsTagId}`, {
+      method: "DELETE",
+      headers: { cookie },
+    });
+    expect(delMissingRes.status).toBe(404);
+  });
+
+  it("supports view=all with escaped search, status/type/area/tag filters, and cursor pagination", async () => {
+    const app = createServerApp();
+    const cookie = await signUpAndGetCookie(app, "all-view");
+
+    const areasRes = await app.request(`${BASE_URL}/v1/areas`, { headers: { cookie } });
+    const areaItems = (await areasRes.json()).items as { id: string; name: string }[];
+    const workArea = areaItems.find((a) => a.name === "Work");
+    expect(workArea).toBeDefined();
+    if (workArea === undefined) {
+      return;
+    }
+
+    const e1 = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: {
+          title: "Tax 100% filing",
+          body: "Check receipt_2026",
+          type: "task",
+          status: "open",
+          areaId: workArea.id,
+          tags: ["finance"],
+        },
+      })
+    ).json();
+    const e2 = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: {
+          title: "Team offsite",
+          body: "Book venue",
+          type: "event",
+          status: "waiting",
+          areaId: workArea.id,
+          tags: ["team"],
+        },
+      })
+    ).json();
+    const e3 = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: {
+          title: "Completed memo",
+          body: "1000 dollars approved",
+          type: "note",
+          status: "done",
+          tags: ["finance"],
+        },
+      })
+    ).json();
+    const e4 = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: {
+          title: "Old idea",
+          body: "Skip this",
+          type: "task",
+          status: "dropped",
+        },
+      })
+    ).json();
+
+    const financeTagId = e1.tags[0].id as string;
+
+    // Validation errors (400) for bad status, limit > 100, and malformed cursor.
+    expect(
+      (
+        await app.request(`${BASE_URL}/v1/entries?view=all&status=bogus`, {
+          headers: { cookie },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await app.request(`${BASE_URL}/v1/entries?view=all&limit=101`, {
+          headers: { cookie },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await app.request(`${BASE_URL}/v1/entries?view=all&cursor=not-valid`, {
+          headers: { cookie },
+        })
+      ).status,
+    ).toBe(400);
+
+    // Escaped ILIKE search: "100%" matches e1 only, not "1000" in e3.
+    const percentSearch = await (
+      await app.request(`${BASE_URL}/v1/entries?view=all&q=${encodeURIComponent("100%")}`, {
+        headers: { cookie },
+      })
+    ).json();
+    expect(percentSearch.items.map((i: { id: string }) => i.id)).toEqual([e1.id]);
+
+    // Underscore search in body matches literal "_" only.
+    const underscoreSearch = await (
+      await app.request(`${BASE_URL}/v1/entries?view=all&q=${encodeURIComponent("receipt_")}`, {
+        headers: { cookie },
+      })
+    ).json();
+    expect(underscoreSearch.items.map((i: { id: string }) => i.id)).toEqual([e1.id]);
+
+    // Status presets: active, done, dropped.
+    const activeRes = await (
+      await app.request(`${BASE_URL}/v1/entries?view=all&status=active`, {
+        headers: { cookie },
+      })
+    ).json();
+    const compareStrings = (a: string, b: string) => a.localeCompare(b);
+    expect(activeRes.items.map((i: { id: string }) => i.id).sort(compareStrings)).toEqual(
+      [e1.id, e2.id].sort(compareStrings),
+    );
+
+    const doneRes = await (
+      await app.request(`${BASE_URL}/v1/entries?view=all&status=done`, {
+        headers: { cookie },
+      })
+    ).json();
+    expect(doneRes.items.map((i: { id: string }) => i.id)).toEqual([e3.id]);
+
+    const droppedRes = await (
+      await app.request(`${BASE_URL}/v1/entries?view=all&status=dropped`, {
+        headers: { cookie },
+      })
+    ).json();
+    expect(droppedRes.items.map((i: { id: string }) => i.id)).toEqual([e4.id]);
+
+    // Type, areaId, and tagId filters.
+    const typeRes = await (
+      await app.request(`${BASE_URL}/v1/entries?view=all&type=event`, {
+        headers: { cookie },
+      })
+    ).json();
+    expect(typeRes.items.map((i: { id: string }) => i.id)).toEqual([e2.id]);
+
+    const areaRes = await (
+      await app.request(`${BASE_URL}/v1/entries?view=all&areaId=${workArea.id}`, {
+        headers: { cookie },
+      })
+    ).json();
+    expect(areaRes.items.map((i: { id: string }) => i.id).sort(compareStrings)).toEqual(
+      [e1.id, e2.id].sort(compareStrings),
+    );
+
+    const tagRes = await (
+      await app.request(`${BASE_URL}/v1/entries?view=all&tagId=${financeTagId}`, {
+        headers: { cookie },
+      })
+    ).json();
+    expect(tagRes.items.map((i: { id: string }) => i.id).sort(compareStrings)).toEqual(
+      [e1.id, e3.id].sort(compareStrings),
+    );
+
+    // In-view filtering also works on inbox.
+    const inboxTagRes = await (
+      await app.request(`${BASE_URL}/v1/entries?view=inbox&tagId=${financeTagId}`, {
+        headers: { cookie },
+      })
+    ).json();
+    expect(inboxTagRes.items.map((i: { id: string }) => i.id)).toEqual([e1.id]);
+
+    // Cursor pagination across all 4 entries with limit=2.
+    const page1 = await (
+      await app.request(`${BASE_URL}/v1/entries?view=all&limit=2`, {
+        headers: { cookie },
+      })
+    ).json();
+    expect(page1.items).toHaveLength(2);
+    expect(page1.nextCursor).toBeTruthy();
+
+    const page2 = await (
+      await app.request(
+        `${BASE_URL}/v1/entries?view=all&limit=2&cursor=${encodeURIComponent(page1.nextCursor)}`,
+        { headers: { cookie } },
+      )
+    ).json();
+    expect(page2.items).toHaveLength(2);
+    expect(page2.nextCursor).toBeNull();
+
+    const combinedIds = [
+      ...page1.items.map((i: { id: string }) => i.id),
+      ...page2.items.map((i: { id: string }) => i.id),
+    ];
+    expect(new Set(combinedIds).size).toBe(4);
+  });
 });

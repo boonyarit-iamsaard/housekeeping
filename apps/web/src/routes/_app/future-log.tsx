@@ -9,6 +9,7 @@ import { EntryDetailSheet } from "@/features/entries/entry-detail-sheet";
 import { EntryRow } from "@/features/entries/entry-row";
 import { useFutureLogEntriesQuery } from "@/features/entries/queries";
 import { QuickCapture } from "@/features/entries/quick-capture";
+import { ViewFilters } from "@/features/entries/view-filters";
 
 export const Route = createFileRoute("/_app/future-log")({
   component: FutureLogPage,
@@ -17,6 +18,8 @@ export const Route = createFileRoute("/_app/future-log")({
 function FutureLogPage() {
   const today = getLocalToday();
   const [includeClosed, setIncludeClosed] = useState(false);
+  const [areaId, setAreaId] = useState("");
+  const [tagId, setTagId] = useState("");
   const [addingMonth, setAddingMonth] = useState<string | null>(null);
   const [selectedEntry, setSelectedEntry] = useState<Entry | null>(null);
 
@@ -24,7 +27,12 @@ function FutureLogPage() {
     data: entries = [],
     isLoading,
     error,
-  } = useFutureLogEntriesQuery({ today, includeClosed });
+  } = useFutureLogEntriesQuery({
+    today,
+    includeClosed,
+    areaId: areaId || undefined,
+    tagId: tagId || undefined,
+  });
 
   useEffect(() => {
     if (addingMonth === null || selectedEntry !== null) {
@@ -114,6 +122,13 @@ function FutureLogPage() {
             ))}
           </nav>
         ) : null}
+
+        <ViewFilters
+          areaId={areaId}
+          tagId={tagId}
+          onAreaChange={setAreaId}
+          onTagChange={setTagId}
+        />
       </header>
 
       {error ? (

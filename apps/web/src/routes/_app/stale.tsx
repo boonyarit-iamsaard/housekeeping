@@ -5,6 +5,7 @@ import { getLocalToday } from "@/features/entries/dates";
 import { EntryDetailSheet } from "@/features/entries/entry-detail-sheet";
 import { EntryRow } from "@/features/entries/entry-row";
 import { useEntriesQuery } from "@/features/entries/queries";
+import { ViewFilters } from "@/features/entries/view-filters";
 
 export const Route = createFileRoute("/_app/stale")({
   component: StalePage,
@@ -12,7 +13,17 @@ export const Route = createFileRoute("/_app/stale")({
 
 function StalePage() {
   const today = getLocalToday();
-  const { data: entries = [], isLoading, error } = useEntriesQuery("stale", today);
+  const [areaId, setAreaId] = useState("");
+  const [tagId, setTagId] = useState("");
+  const {
+    data: entries = [],
+    isLoading,
+    error,
+  } = useEntriesQuery("stale", {
+    today,
+    areaId: areaId || undefined,
+    tagId: tagId || undefined,
+  });
   const [selectedEntry, setSelectedEntry] = useState<Entry | null>(null);
 
   return (
@@ -23,6 +34,8 @@ function StalePage() {
           Open tasks and events more than 7 days overdue. Re-date or drop them.
         </p>
       </header>
+
+      <ViewFilters areaId={areaId} tagId={tagId} onAreaChange={setAreaId} onTagChange={setTagId} />
 
       {error ? (
         <p className="text-sm text-destructive">
