@@ -98,11 +98,30 @@ export const entryKeys = {
   tags: ["tags"] as const,
 };
 
+const firstPageParam: string | undefined = undefined;
+
+function getNextCursor(lastPage: Readonly<EntryListResponse>) {
+  return lastPage.nextCursor ?? undefined;
+}
+
+function flattenPages(data: Readonly<InfiniteData<EntryListResponse>>): Entry[] {
+  return data.pages.flatMap((page) => page.items);
+}
+
 export function useEntriesQuery(view: EntryView, options: Readonly<ViewQueryOptions> = {}) {
   const today = options.today ?? getLocalToday();
-  return useQuery<Entry[]>({
+  return useInfiniteQuery<
+    EntryListResponse,
+    ApiProblemError,
+    Entry[],
+    ReturnType<typeof entryKeys.view>,
+    string | undefined
+  >({
     queryKey: entryKeys.view(view, { today, areaId: options.areaId, tagId: options.tagId }),
-    queryFn: async () => {
+    initialPageParam: firstPageParam,
+    getNextPageParam: getNextCursor,
+    select: flattenPages,
+    queryFn: async ({ pageParam }) => {
       const response = await listEntries({
         client: getApiClient(),
         query: {
@@ -110,9 +129,10 @@ export function useEntriesQuery(view: EntryView, options: Readonly<ViewQueryOpti
           ...(view === "today" || view === "stale" ? { today } : {}),
           ...(options.areaId ? { areaId: options.areaId } : {}),
           ...(options.tagId ? { tagId: options.tagId } : {}),
+          ...(pageParam === undefined ? {} : { cursor: pageParam }),
         },
       });
-      return unwrapApiResponse(response).items;
+      return unwrapApiResponse(response);
     },
   });
 }
@@ -123,10 +143,19 @@ export function useFutureLogEntriesQuery({
   areaId,
   tagId,
 }: Readonly<FutureLogQueryOptions> = {}) {
-  return useQuery<Entry[]>({
+  return useInfiniteQuery<
+    EntryListResponse,
+    ApiProblemError,
+    Entry[],
+    ReturnType<typeof entryKeys.futureLog>,
+    string | undefined
+  >({
     queryKey: entryKeys.futureLog({ today, includeClosed, areaId, tagId }),
+    initialPageParam: firstPageParam,
+    getNextPageParam: getNextCursor,
+    select: flattenPages,
     placeholderData: keepPreviousData,
-    queryFn: async () => {
+    queryFn: async ({ pageParam }) => {
       const response = await listEntries({
         client: getApiClient(),
         query: {
@@ -136,9 +165,10 @@ export function useFutureLogEntriesQuery({
           ...(includeClosed ? { includeClosed: "true" as const } : {}),
           ...(areaId ? { areaId } : {}),
           ...(tagId ? { tagId } : {}),
+          ...(pageParam === undefined ? {} : { cursor: pageParam }),
         },
       });
-      return unwrapApiResponse(response).items;
+      return unwrapApiResponse(response);
     },
   });
 }
@@ -152,7 +182,6 @@ export function useAllEntriesInfiniteQuery({
   today = getLocalToday(),
   limit = 50,
 }: Readonly<AllEntriesQueryOptions> = {}) {
-  const initialPageParam: string | undefined = undefined;
   return useInfiniteQuery<
     EntryListResponse,
     ApiProblemError,
@@ -161,8 +190,8 @@ export function useAllEntriesInfiniteQuery({
     string | undefined
   >({
     queryKey: entryKeys.allView({ q, status, type, areaId, tagId, today, limit }),
-    initialPageParam,
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    initialPageParam: firstPageParam,
+    getNextPageParam: getNextCursor,
     placeholderData: keepPreviousData,
     queryFn: async ({ pageParam }) => {
       const trimmedQ = q?.trim() ?? "";

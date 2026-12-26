@@ -8,6 +8,7 @@ import { useEscapeLayer } from "@/core/ui/escape-stack";
 import { formatMonthHeading, getLocalToday } from "@/features/entries/dates";
 import { EntryDetailSheet } from "@/features/entries/entry-detail-sheet";
 import { EntryRow } from "@/features/entries/entry-row";
+import { LoadMoreButton } from "@/features/entries/load-more-button";
 import { useFutureLogEntriesQuery } from "@/features/entries/queries";
 import { QuickCapture } from "@/features/entries/quick-capture";
 import { ViewFilters } from "@/features/entries/view-filters";
@@ -27,7 +28,12 @@ function FutureLogPage() {
   const {
     data: entries = [],
     isLoading,
+    isSuccess,
     error,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
   } = useFutureLogEntriesQuery({
     today,
     includeClosed,
@@ -129,7 +135,7 @@ function FutureLogPage() {
 
       {isLoading ? <p className="text-sm text-muted-foreground">Loading...</p> : null}
 
-      {!isLoading && !error ? (
+      {isSuccess || isFetchNextPageError ? (
         <div className="space-y-10">
           {yearGroups.map(({ year, months }) => (
             <div
@@ -212,6 +218,15 @@ function FutureLogPage() {
               })}
             </div>
           ))}
+
+          {hasNextPage ? (
+            <div className="space-y-2">
+              <p className="text-center text-xs text-muted-foreground">
+                More upcoming entries exist — load more to see later months.
+              </p>
+              <LoadMoreButton isLoading={isFetchingNextPage} onLoadMore={() => fetchNextPage()} />
+            </div>
+          ) : null}
         </div>
       ) : null}
 

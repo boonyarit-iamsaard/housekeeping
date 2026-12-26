@@ -7,10 +7,8 @@ import {
   applyEntryMergePatch,
   computeOverdueSignals,
   DEADLINE_LOOKAHEAD_DAYS,
-  endOfMonth,
   formatEntryDate,
   isClosedEntryStatus,
-  isDeadlineUrgent,
   isValidIsoDate,
   parseEntryDate,
   STALE_DAYS_THRESHOLD,
@@ -18,7 +16,7 @@ import {
 import { err, ok } from "@housekeeping/domain/result";
 import type { Result } from "@housekeeping/domain/result";
 import type { SQL } from "drizzle-orm";
-import { and, asc, eq, exists, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { isPgUniqueViolation } from "../../core/http/pg-errors.ts";
 import type {
   CreateEntryInput,
@@ -51,7 +49,6 @@ interface RawEntryRow {
   closedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
-  updatedAtCursor: string;
 }
 
 type DbOrTx = Pick<Database, "select" | "insert" | "update" | "delete">;
@@ -214,7 +211,6 @@ const entrySelect = {
   closedAt: entries.closedAt,
   createdAt: entries.createdAt,
   updatedAt: entries.updatedAt,
-  updatedAtCursor: sql<string>`to_char(${entries.updatedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
 };
 
 async function findEntryById(
@@ -286,99 +282,63 @@ function replayOrConflict(
   });
 }
 
+const endOfEntryMonth = sql`((${entries.dateValue} + interval '1 month' - interval '1 day')::date)`;
+
 function buildStaleEntryCondition(today: string): SQL | undefined {
   const staleCutoff = addCalendarDays(today, -(STALE_DAYS_THRESHOLD + 1));
   return and(
     inArray(entries.type, ["task", "event"]),
     or(
       and(eq(entries.datePrecision, "day"), lte(entries.dateValue, staleCutoff)),
-      and(
-        eq(entries.datePrecision, "month"),
-        sql`((${entries.dateValue} + interval '1 month' - interval '1 day')::date) <= ${staleCutoff}::date`,
-      ),
+      and(eq(entries.datePrecision, "month"), sql`${endOfEntryMonth} <= ${staleCutoff}::date`),
     ),
   );
 }
 
-function getEffectiveDate(row: Readonly<RawEntryRow>): string | null {
-  if (row.dateValue === null) {
-    return null;
-  }
-  return row.datePrecision === "month" ? endOfMonth(row.dateValue) : row.dateValue;
+interface SortKeyPart {
+  expression: SQL;
+  type: "date" | "int" | "time" | "timestamptz" | "uuid";
 }
 
-function createTodayComparator(today: string) {
-  return function compareTodayRows(a: Readonly<RawEntryRow>, b: Readonly<RawEntryRow>): number {
-    const aHasUrgentDeadline = isDeadlineUrgent({
-      status: a.status,
-      deadline: a.deadline,
-      today,
-    });
-    const bHasUrgentDeadline = isDeadlineUrgent({
-      status: b.status,
-      deadline: b.deadline,
-      today,
-    });
-
-    if (aHasUrgentDeadline && !bHasUrgentDeadline) {
-      return -1;
-    }
-    if (!aHasUrgentDeadline && bHasUrgentDeadline) {
-      return 1;
-    }
-    if (aHasUrgentDeadline && bHasUrgentDeadline && a.deadline !== b.deadline) {
-      return (a.deadline ?? "").localeCompare(b.deadline ?? "");
-    }
-
-    const aDate = getEffectiveDate(a);
-    const bDate = getEffectiveDate(b);
-
-    if (aDate !== null && bDate !== null && aDate !== bDate) {
-      return aDate.localeCompare(bDate);
-    }
-    if (aDate !== null && bDate === null) {
-      return -1;
-    }
-    if (aDate === null && bDate !== null) {
-      return 1;
-    }
-
-    const aTime = normalizeWallTime(a.time);
-    const bTime = normalizeWallTime(b.time);
-    if (aTime !== null && bTime === null) {
-      return -1;
-    }
-    if (aTime === null && bTime !== null) {
-      return 1;
-    }
-    if (aTime !== null && bTime !== null && aTime !== bTime) {
-      return aTime.localeCompare(bTime);
-    }
-
-    const createdDiff = a.createdAt.getTime() - b.createdAt.getTime();
-    if (createdDiff !== 0) {
-      return createdDiff;
-    }
-    return a.id.localeCompare(b.id);
-  };
+/**
+ * A total order over a view's rows. Keyset paging compares whole keys as
+ * Postgres rows, so every part must be non-null and sort in one direction.
+ */
+interface EntriesSort {
+  key: readonly SortKeyPart[];
+  direction: "asc" | "desc";
 }
 
-function compareStaleRows(a: Readonly<RawEntryRow>, b: Readonly<RawEntryRow>) {
-  const aEffective = getEffectiveDate(a) ?? "";
-  const bEffective = getEffectiveDate(b) ?? "";
-  if (aEffective !== bEffective) {
-    return aEffective.localeCompare(bEffective);
-  }
-  const aDate = a.dateValue ?? "";
-  const bDate = b.dateValue ?? "";
-  if (aDate !== bDate) {
-    return aDate.localeCompare(bDate);
-  }
-  const createdDiff = a.createdAt.getTime() - b.createdAt.getTime();
-  if (createdDiff !== 0) {
-    return createdDiff;
-  }
-  return a.id.localeCompare(b.id);
+const createdAtKey: SortKeyPart = { expression: sql`${entries.createdAt}`, type: "timestamptz" };
+const updatedAtKey: SortKeyPart = { expression: sql`${entries.updatedAt}`, type: "timestamptz" };
+const idKey: SortKeyPart = { expression: sql`${entries.id}`, type: "uuid" };
+const dateValueKey: SortKeyPart = { expression: sql`${entries.dateValue}`, type: "date" };
+// Untimed entries sort last: 24:00 is later than any wall time an Entry accepts.
+const timeKey: SortKeyPart = {
+  expression: sql`coalesce(${entries.time}, '24:00'::time)`,
+  type: "time",
+};
+const effectiveDate = sql`CASE WHEN ${entries.datePrecision} = 'month' THEN ${endOfEntryMonth} ELSE ${entries.dateValue} END`;
+
+function toCursorText({ expression, type }: Readonly<SortKeyPart>): SQL {
+  return type === "timestamptz"
+    ? sql`to_char(${expression} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
+    : sql`${expression}::text`;
+}
+
+function joinSql(parts: SQL[]): SQL {
+  return sql.join(parts, sql`, `);
+}
+
+function buildCursorCondition(
+  { key, direction }: Readonly<EntriesSort>,
+  cursor: Readonly<EntriesCursor>,
+): SQL {
+  const columns = joinSql(key.map((part) => part.expression));
+  const values = joinSql(
+    key.map((part, index) => sql`${cursor.key[index]}::${sql.raw(part.type)}`),
+  );
+  return sql`(${columns}) ${sql.raw(direction === "asc" ? ">" : "<")} (${values})`;
 }
 
 async function serializeEntriesWithTags(
@@ -413,32 +373,39 @@ function buildCommonFilters(
   return filters;
 }
 
-interface ListAllEntriesOptions {
+export interface ListEntriesOptions {
   userId: string;
+  view: ListEntriesView;
   today?: string;
+  includeClosed?: boolean;
   statuses?: readonly EntryStatus[];
   type?: EntryType;
+  areaId?: string;
+  tagId?: string;
   q?: string;
   cursor?: EntriesCursor;
-  limit: number;
-  commonFilters: readonly SQL[];
+  limit?: number;
 }
 
-async function listAllEntries(
-  db: Database,
-  {
-    userId,
-    today,
-    statuses,
-    type,
-    q,
-    cursor,
-    limit,
-    commonFilters,
-  }: Readonly<ListAllEntriesOptions>,
-): Promise<{ items: EntryResponse[]; nextCursor: string | null }> {
-  const predicates: (SQL | undefined)[] = [eq(entries.userId, userId), ...commonFilters];
+type ViewQueryOptions = Omit<
+  ListEntriesOptions,
+  "userId" | "areaId" | "tagId" | "cursor" | "limit"
+>;
 
+interface ViewQuery {
+  condition: SQL | undefined;
+  sort: EntriesSort;
+  defaultLimit: number;
+}
+
+const newestFirst: EntriesSort = { key: [createdAtKey, idKey], direction: "desc" };
+
+function buildAllCondition({
+  statuses,
+  type,
+  q,
+}: Readonly<Pick<ListEntriesOptions, "statuses" | "type" | "q">>): SQL | undefined {
+  const predicates: (SQL | undefined)[] = [];
   if (statuses !== undefined && statuses.length > 0) {
     predicates.push(inArray(entries.status, [...statuses]));
   }
@@ -455,224 +422,148 @@ async function listAllEntries(
       ),
     );
   }
-  if (cursor !== undefined) {
-    predicates.push(
-      or(
-        sql`${entries.updatedAt} < ${cursor.updatedAt}::timestamptz`,
-        and(
-          sql`${entries.updatedAt} = ${cursor.updatedAt}::timestamptz`,
-          lt(entries.id, cursor.id),
-        ),
-      ),
-    );
-  }
+  return and(...predicates);
+}
 
-  const rows = await db
-    .select(entrySelect)
-    .from(entries)
-    .innerJoin(areas, eq(areas.id, entries.areaId))
-    .where(and(...predicates))
-    .orderBy(sql`${entries.updatedAt} DESC`, sql`${entries.id} DESC`)
-    .limit(limit + 1);
-
-  const hasMore = rows.length > limit;
-  const pageRows = hasMore ? rows.slice(0, limit) : rows;
-  const lastRow = hasMore ? pageRows.at(-1) : undefined;
-  const nextCursor =
-    lastRow === undefined
-      ? null
-      : encodeEntriesCursor({ updatedAt: lastRow.updatedAtCursor, id: lastRow.id });
-
+function buildTodayQuery(today: string): ViewQuery {
+  const deadlineCutoff = addCalendarDays(today, DEADLINE_LOOKAHEAD_DAYS);
   return {
-    items: await serializeEntriesWithTags(db, { rows: pageRows, today }),
-    nextCursor,
+    condition: or(
+      and(
+        eq(entries.status, "open"),
+        inArray(entries.type, ["task", "event"]),
+        eq(entries.datePrecision, "day"),
+        lte(entries.dateValue, today),
+      ),
+      and(
+        eq(entries.status, "open"),
+        inArray(entries.type, ["task", "event"]),
+        eq(entries.datePrecision, "month"),
+        sql`${endOfEntryMonth} < ${today}::date`,
+      ),
+      and(
+        eq(entries.status, "open"),
+        eq(entries.type, "note"),
+        eq(entries.datePrecision, "day"),
+        eq(entries.dateValue, today),
+      ),
+      and(inArray(entries.status, ["open", "waiting"]), lte(entries.deadline, deadlineCutoff)),
+    ),
+    sort: {
+      key: [
+        // Urgent deadlines lead, soonest first; everything else ties at infinity.
+        {
+          expression: sql`CASE WHEN ${entries.deadline} <= ${deadlineCutoff}::date THEN ${entries.deadline} ELSE 'infinity'::date END`,
+          type: "date",
+        },
+        { expression: sql`coalesce(${effectiveDate}, 'infinity'::date)`, type: "date" },
+        timeKey,
+        createdAtKey,
+        idKey,
+      ],
+      direction: "asc",
+    },
+    defaultLimit: 200,
   };
 }
 
-export interface ListEntriesOptions {
-  userId: string;
-  view: ListEntriesView;
-  today?: string;
-  includeClosed?: boolean;
-  statuses?: readonly EntryStatus[];
-  type?: EntryType;
-  areaId?: string;
-  tagId?: string;
-  q?: string;
-  cursor?: EntriesCursor;
-  limit?: number;
+function buildViewQuery({
+  view,
+  today,
+  includeClosed = false,
+  ...allFilters
+}: Readonly<ViewQueryOptions>): ViewQuery {
+  if (view === "all") {
+    return {
+      condition: buildAllCondition(allFilters),
+      sort: { key: [updatedAtKey, idKey], direction: "desc" },
+      defaultLimit: 50,
+    };
+  }
+  if (view === "inbox") {
+    return {
+      condition: and(eq(entries.status, "open"), isNull(entries.dateValue)),
+      sort: newestFirst,
+      defaultLimit: 200,
+    };
+  }
+  if (view === "waiting" || view === "someday") {
+    return { condition: eq(entries.status, view), sort: newestFirst, defaultLimit: 200 };
+  }
+  if (today === undefined) {
+    throw new Error(`today is required for the ${view} view`);
+  }
+  if (view === "future-log") {
+    return {
+      condition: and(
+        inArray(
+          entries.status,
+          includeClosed ? ["open", "waiting", "done", "dropped"] : ["open", "waiting"],
+        ),
+        gte(entries.dateValue, `${today.slice(0, 7)}-01`),
+      ),
+      sort: {
+        key: [
+          dateValueKey,
+          {
+            expression: sql`CASE WHEN ${entries.datePrecision} = 'month' THEN 0 ELSE 1 END`,
+            type: "int",
+          },
+          timeKey,
+          createdAtKey,
+          idKey,
+        ],
+        direction: "asc",
+      },
+      defaultLimit: 500,
+    };
+  }
+  if (view === "stale") {
+    return {
+      condition: and(eq(entries.status, "open"), buildStaleEntryCondition(today)),
+      sort: {
+        key: [{ expression: effectiveDate, type: "date" }, dateValueKey, createdAtKey, idKey],
+        direction: "asc",
+      },
+      defaultLimit: 200,
+    };
+  }
+  return buildTodayQuery(today);
 }
 
 export async function listEntries(
   db: Database,
-  {
-    userId,
-    view,
-    today,
-    includeClosed = false,
-    statuses,
-    type,
-    areaId,
-    tagId,
-    q,
-    cursor,
-    limit,
-  }: Readonly<ListEntriesOptions>,
+  { userId, areaId, tagId, cursor, limit, ...viewOptions }: Readonly<ListEntriesOptions>,
 ): Promise<{ items: EntryResponse[]; nextCursor: string | null }> {
-  const commonFilters = buildCommonFilters(db, { areaId, tagId });
+  const { view, today } = viewOptions;
+  const { condition, sort, defaultLimit } = buildViewQuery(viewOptions);
+  const effectiveLimit = limit ?? defaultLimit;
 
-  if (view === "all") {
-    return listAllEntries(db, {
-      userId,
-      today,
-      statuses,
-      type,
-      q,
-      cursor,
-      limit: limit ?? 50,
-      commonFilters,
-    });
-  }
-
-  const effectiveLimit = limit ?? 200;
-
-  if (view === "inbox") {
-    const rows = await db
-      .select(entrySelect)
-      .from(entries)
-      .innerJoin(areas, eq(areas.id, entries.areaId))
-      .where(
-        and(
-          eq(entries.userId, userId),
-          eq(entries.status, "open"),
-          isNull(entries.dateValue),
-          ...commonFilters,
-        ),
-      )
-      .orderBy(sql`${entries.createdAt} DESC`, sql`${entries.id} DESC`)
-      .limit(effectiveLimit);
-
-    return {
-      items: await serializeEntriesWithTags(db, { rows, today }),
-      nextCursor: null,
-    };
-  }
-
-  if (view === "waiting" || view === "someday") {
-    const rows = await db
-      .select(entrySelect)
-      .from(entries)
-      .innerJoin(areas, eq(areas.id, entries.areaId))
-      .where(and(eq(entries.userId, userId), eq(entries.status, view), ...commonFilters))
-      .orderBy(sql`${entries.createdAt} DESC`, sql`${entries.id} DESC`)
-      .limit(effectiveLimit);
-
-    return {
-      items: await serializeEntriesWithTags(db, { rows, today }),
-      nextCursor: null,
-    };
-  }
-
-  if (view === "future-log") {
-    if (today === undefined) {
-      throw new Error("today is required for the future-log view");
-    }
-    const currentMonthStart = `${today.slice(0, 7)}-01`;
-    const allowedStatuses = includeClosed
-      ? (["open", "waiting", "done", "dropped"] as const)
-      : (["open", "waiting"] as const);
-
-    const rows = await db
-      .select(entrySelect)
-      .from(entries)
-      .innerJoin(areas, eq(areas.id, entries.areaId))
-      .where(
-        and(
-          eq(entries.userId, userId),
-          inArray(entries.status, [...allowedStatuses]),
-          gte(entries.dateValue, currentMonthStart),
-          ...commonFilters,
-        ),
-      )
-      .orderBy(
-        asc(entries.dateValue),
-        sql`CASE WHEN ${entries.datePrecision} = 'month' THEN 0 ELSE 1 END ASC`,
-        sql`${entries.time} ASC NULLS LAST`,
-        asc(entries.createdAt),
-        asc(entries.id),
-      )
-      .limit(effectiveLimit);
-
-    return {
-      items: await serializeEntriesWithTags(db, { rows, today }),
-      nextCursor: null,
-    };
-  }
-
-  if (view === "stale") {
-    if (today === undefined) {
-      throw new Error("today is required for the stale view");
-    }
-    const rows = await db
-      .select(entrySelect)
-      .from(entries)
-      .innerJoin(areas, eq(areas.id, entries.areaId))
-      .where(
-        and(
-          eq(entries.userId, userId),
-          eq(entries.status, "open"),
-          buildStaleEntryCondition(today),
-          ...commonFilters,
-        ),
-      );
-
-    rows.sort(compareStaleRows);
-    return {
-      items: await serializeEntriesWithTags(db, { rows: rows.slice(0, effectiveLimit), today }),
-      nextCursor: null,
-    };
-  }
-
-  if (today === undefined) {
-    throw new Error("today is required for the today view");
-  }
-  const deadlineCutoff = addCalendarDays(today, DEADLINE_LOOKAHEAD_DAYS);
   const rows = await db
-    .select(entrySelect)
+    .select({
+      ...entrySelect,
+      cursorKey: sql<string[]>`ARRAY[${joinSql(sort.key.map(toCursorText))}]`,
+    })
     .from(entries)
     .innerJoin(areas, eq(areas.id, entries.areaId))
     .where(
       and(
         eq(entries.userId, userId),
-        or(
-          and(
-            eq(entries.status, "open"),
-            inArray(entries.type, ["task", "event"]),
-            eq(entries.datePrecision, "day"),
-            lte(entries.dateValue, today),
-          ),
-          and(
-            eq(entries.status, "open"),
-            inArray(entries.type, ["task", "event"]),
-            eq(entries.datePrecision, "month"),
-            sql`((${entries.dateValue} + interval '1 month' - interval '1 day')::date) < ${today}::date`,
-          ),
-          and(
-            eq(entries.status, "open"),
-            eq(entries.type, "note"),
-            eq(entries.datePrecision, "day"),
-            eq(entries.dateValue, today),
-          ),
-          and(inArray(entries.status, ["open", "waiting"]), lte(entries.deadline, deadlineCutoff)),
-        ),
-        ...commonFilters,
+        condition,
+        ...buildCommonFilters(db, { areaId, tagId }),
+        cursor === undefined ? undefined : buildCursorCondition(sort, cursor),
       ),
-    );
+    )
+    .orderBy(...sort.key.map(({ expression }) => sql`${expression} ${sql.raw(sort.direction)}`))
+    .limit(effectiveLimit + 1);
 
-  rows.sort(createTodayComparator(today));
+  const pageRows = rows.slice(0, effectiveLimit);
+  const lastRow = rows.length > effectiveLimit ? pageRows.at(-1) : undefined;
+
   return {
-    items: await serializeEntriesWithTags(db, { rows: rows.slice(0, effectiveLimit), today }),
-    nextCursor: null,
+    items: await serializeEntriesWithTags(db, { rows: pageRows, today }),
+    nextCursor:
+      lastRow === undefined ? null : encodeEntriesCursor({ view, key: lastRow.cursorKey }),
   };
 }
 
@@ -799,7 +690,6 @@ export async function createEntry(
         {
           ...row,
           areaName: area.name,
-          updatedAtCursor: row.updatedAt.toISOString(),
         },
         { tags: syncedTags },
       );

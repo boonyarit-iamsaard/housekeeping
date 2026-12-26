@@ -79,7 +79,7 @@ export function createResourceParamMiddleware<
   });
 }
 
-/** A malformed collection query is a generic 400 request problem. */
+/** A malformed query is a 400 naming each rejected parameter, such as `#/cursor`. */
 export function createQueryMiddleware<
   Schema extends z.ZodType,
   E extends Env = Env,
@@ -87,7 +87,10 @@ export function createQueryMiddleware<
 >(schema: Schema) {
   return validator<Schema, "query", E, P>("query", schema, (result, c) => {
     if (!result.success) {
-      return createProblemResponse(c, getProblemOptionsForStatus(400));
+      return createProblemResponse(c, {
+        ...getProblemOptionsForStatus(400),
+        errors: result.error.map(toFieldError),
+      });
     }
   });
 }
