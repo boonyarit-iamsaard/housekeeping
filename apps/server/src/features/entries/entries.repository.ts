@@ -8,7 +8,7 @@ import {
   formatEntryDate,
   STALE_DAYS_THRESHOLD,
 } from "@housekeeping/domain/entry";
-import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { EntryResponse, ListEntriesView } from "./entries.schemas.ts";
 
 export interface RawEntryRow {
@@ -143,6 +143,7 @@ export interface ListEntriesOptions {
   userId: string;
   view: ListEntriesView;
   today?: string;
+  includeClosed?: boolean;
   limit: number;
 }
 
@@ -229,9 +230,20 @@ function compareStaleRows(a: Readonly<RawEntryRow>, b: Readonly<RawEntryRow>) {
   return a.id.localeCompare(b.id);
 }
 
+async function serializeEntriesWithTags(
+  db: Database,
+  { rows, today }: Readonly<{ rows: readonly RawEntryRow[]; today?: string }>,
+): Promise<EntryResponse[]> {
+  const tagsByEntry = await loadTagsByEntryId(
+    db,
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) => serializeEntry(row, { tags: tagsByEntry.get(row.id) ?? [], today }));
+}
+
 export async function listEntriesForView(
   db: Database,
-  { userId, view, today, limit }: Readonly<ListEntriesOptions>,
+  { userId, view, today, includeClosed = false, limit }: Readonly<ListEntriesOptions>,
 ): Promise<EntryResponse[]> {
   if (view === "inbox") {
     const rows = await db
@@ -242,11 +254,7 @@ export async function listEntriesForView(
       .orderBy(sql`${entries.createdAt} DESC`, sql`${entries.id} DESC`)
       .limit(limit);
 
-    const tagsByEntry = await loadTagsByEntryId(
-      db,
-      rows.map((row) => row.id),
-    );
-    return rows.map((row) => serializeEntry(row, { tags: tagsByEntry.get(row.id) ?? [], today }));
+    return serializeEntriesWithTags(db, { rows, today });
   }
 
   if (view === "waiting" || view === "someday") {
@@ -258,11 +266,39 @@ export async function listEntriesForView(
       .orderBy(sql`${entries.createdAt} DESC`, sql`${entries.id} DESC`)
       .limit(limit);
 
-    const tagsByEntry = await loadTagsByEntryId(
-      db,
-      rows.map((row) => row.id),
-    );
-    return rows.map((row) => serializeEntry(row, { tags: tagsByEntry.get(row.id) ?? [], today }));
+    return serializeEntriesWithTags(db, { rows, today });
+  }
+
+  if (view === "future-log") {
+    if (today === undefined) {
+      throw new Error("today is required for the future-log view");
+    }
+    const currentMonthStart = `${today.slice(0, 7)}-01`;
+    const allowedStatuses = includeClosed
+      ? (["open", "waiting", "done", "dropped"] as const)
+      : (["open", "waiting"] as const);
+
+    const rows = await db
+      .select(entrySelect)
+      .from(entries)
+      .innerJoin(areas, eq(areas.id, entries.areaId))
+      .where(
+        and(
+          eq(entries.userId, userId),
+          inArray(entries.status, [...allowedStatuses]),
+          gte(entries.dateValue, currentMonthStart),
+        ),
+      )
+      .orderBy(
+        asc(entries.dateValue),
+        sql`CASE WHEN ${entries.datePrecision} = 'month' THEN 0 ELSE 1 END ASC`,
+        sql`${entries.time} ASC NULLS LAST`,
+        asc(entries.createdAt),
+        asc(entries.id),
+      )
+      .limit(limit);
+
+    return serializeEntriesWithTags(db, { rows, today });
   }
 
   if (view === "stale") {
@@ -290,12 +326,7 @@ export async function listEntriesForView(
       );
 
     rows.sort(compareStaleRows);
-    const sliced = rows.slice(0, limit);
-    const tagsByEntry = await loadTagsByEntryId(
-      db,
-      sliced.map((row) => row.id),
-    );
-    return sliced.map((row) => serializeEntry(row, { tags: tagsByEntry.get(row.id) ?? [], today }));
+    return serializeEntriesWithTags(db, { rows: rows.slice(0, limit), today });
   }
 
   if (today === undefined) {
@@ -338,12 +369,7 @@ export async function listEntriesForView(
     );
 
   rows.sort(createTodayComparator(today));
-  const sliced = rows.slice(0, limit);
-  const tagsByEntry = await loadTagsByEntryId(
-    db,
-    sliced.map((row) => row.id),
-  );
-  return sliced.map((row) => serializeEntry(row, { tags: tagsByEntry.get(row.id) ?? [], today }));
+  return serializeEntriesWithTags(db, { rows: rows.slice(0, limit), today });
 }
 
 export async function countEntries(

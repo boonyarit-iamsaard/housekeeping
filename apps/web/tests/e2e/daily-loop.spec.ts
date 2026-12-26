@@ -1,22 +1,10 @@
-import { randomUUID } from "node:crypto";
-import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-
-async function signUpToToday(page: Page) {
-  const email = `daily-${randomUUID()}@example.com`;
-  await page.goto("/sign-up");
-  await page.getByLabel("Name").fill("Daily Owner");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("correct horse battery staple");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
-}
+import { signUpToToday } from "./helpers.ts";
 
 test("desktop daily loop: capture, Inbox badge, quick re-date, detail edit, Done, delete", async ({
   page,
 }) => {
-  await signUpToToday(page);
+  await signUpToToday(page, { prefix: "daily", name: "Daily Owner" });
 
   // Inline capture in Today pre-fills today's date chip.
   const todayInput = page.getByLabel("Entry title");
@@ -75,7 +63,7 @@ test("mobile daily loop: bottom bar badge, FAB capture, and detail bottom sheet"
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await signUpToToday(page);
+  await signUpToToday(page, { prefix: "daily", name: "Daily Owner" });
 
   // Floating + button captures to Inbox and updates the mobile bottom bar badge.
   await page.getByRole("button", { name: "Capture entry" }).click();

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   addCalendarDays,
+  addCalendarMonths,
+  buildFutureLogMonths,
   computeOverdueSignals,
   diffCalendarDays,
   endOfMonth,
   formatEntryDate,
+  FUTURE_LOG_HORIZON_MONTHS,
   isClosedEntryStatus,
   isValidIsoDate,
   isValidIsoMonth,
@@ -82,6 +85,54 @@ describe("calendar date helpers", () => {
     expect(isClosedEntryStatus("open")).toBe(false);
     expect(isClosedEntryStatus("waiting")).toBe(false);
     expect(isClosedEntryStatus("someday")).toBe(false);
+  });
+
+  it("adds calendar months across year boundaries and accepts ISO dates", () => {
+    expect(addCalendarMonths("2026-12", 1)).toBe("2027-01");
+    expect(addCalendarMonths("2026-04", 12)).toBe("2027-04");
+    expect(addCalendarMonths("2026-01", -1)).toBe("2025-12");
+    expect(addCalendarMonths("2026-04-15", 2)).toBe("2026-06");
+    expect(addCalendarMonths("2026-04-15", 0)).toBe("2026-04");
+  });
+
+  it("builds future log months for current month + 12 months plus later entry months", () => {
+    expect(FUTURE_LOG_HORIZON_MONTHS).toBe(12);
+
+    const months = buildFutureLogMonths({
+      today: "2026-04-15",
+      entryDates: [
+        null,
+        "2026-03-31",
+        "2026-03",
+        "2026-04-01",
+        "2026-05",
+        "2028-06",
+        "2028-06-15",
+        "2029-02-01",
+      ],
+    });
+
+    expect(months).toEqual([
+      "2026-04",
+      "2026-05",
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+      "2027-01",
+      "2027-02",
+      "2027-03",
+      "2027-04",
+      "2028-06",
+      "2029-02",
+    ]);
+
+    expect(buildFutureLogMonths({ today: "2026-04-15", entryDates: [], horizonMonths: 2 })).toEqual(
+      ["2026-04", "2026-05", "2026-06"],
+    );
   });
 });
 

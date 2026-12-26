@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApiClient } from "@/core/api/client";
 import {
   createEntry,
@@ -20,9 +20,16 @@ import { getLocalToday } from "./dates";
 
 export type EntryView = "today" | "inbox" | "waiting" | "someday" | "stale";
 
+export interface FutureLogQueryOptions {
+  today?: string;
+  includeClosed?: boolean;
+}
+
 export const entryKeys = {
   all: ["entries"] as const,
   view: (view: EntryView, today: string) => ["entries", "view", view, today] as const,
+  futureLog: ({ today, includeClosed }: Readonly<{ today: string; includeClosed: boolean }>) =>
+    ["entries", "view", "future-log", today, includeClosed] as const,
   counts: (today: string) => ["entries", "counts", today] as const,
   areas: ["areas"] as const,
 };
@@ -59,6 +66,28 @@ export function useEntriesQuery(view: EntryView, today = getLocalToday()) {
       const response = await listEntries({
         client: getApiClient(),
         query: view === "today" || view === "stale" ? { view, today } : { view },
+      });
+      return unwrap(response).items;
+    },
+  });
+}
+
+export function useFutureLogEntriesQuery({
+  today = getLocalToday(),
+  includeClosed = false,
+}: Readonly<FutureLogQueryOptions> = {}) {
+  return useQuery<Entry[]>({
+    queryKey: entryKeys.futureLog({ today, includeClosed }),
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const response = await listEntries({
+        client: getApiClient(),
+        query: {
+          view: "future-log",
+          today,
+          limit: 500,
+          ...(includeClosed ? { includeClosed: "true" as const } : {}),
+        },
       });
       return unwrap(response).items;
     },

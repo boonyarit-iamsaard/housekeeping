@@ -88,7 +88,21 @@ describe("API contract integration", () => {
     const viewParam = listEntriesOp.parameters?.find(
       (param) => param.in === "query" && param.name === "view",
     );
-    expect(viewParam?.schema?.enum).toEqual(["today", "inbox", "waiting", "someday", "stale"]);
+    expect(viewParam?.schema?.enum).toEqual([
+      "today",
+      "inbox",
+      "waiting",
+      "someday",
+      "stale",
+      "future-log",
+    ]);
+    const includeClosedParam = listEntriesOp.parameters?.find(
+      (param) => param.in === "query" && param.name === "includeClosed",
+    );
+    expect(includeClosedParam?.schema).toMatchObject({
+      type: "string",
+      enum: ["true", "false"],
+    });
 
     const unauthResponse = await app.request(`${BASE_URL}/v1/probe`);
     expect(unauthResponse.status).toBe(401);
