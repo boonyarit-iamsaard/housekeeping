@@ -48,6 +48,12 @@ describe("migrateDatabase", () => {
 });
 
 describe("freshDatabase", () => {
+  test("refuses a database that is not on this machine before connecting", async () => {
+    await expect(freshDatabase("postgresql://u:p@db.invalid:5432/housekeeping")).rejects.toThrow(
+      'Refusing to reset non-local database host "db.invalid"',
+    );
+  });
+
   test("resets the schema and reapplies migrations", migrationTestOptions, async () => {
     await withEmptyDatabase(async (url) => {
       await migrateDatabase(url);

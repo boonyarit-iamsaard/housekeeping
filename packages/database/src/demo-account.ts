@@ -13,7 +13,7 @@ export const allowOtherAccountsFlag = "--allow-other-accounts";
  */
 export async function assertNoOtherAccounts(
   pool: Pick<Pool, "query">,
-  action: string,
+  action: "reset" | "seed",
 ): Promise<void> {
   const tableCheck = await pool.query<{ exists: boolean }>(
     "SELECT to_regclass('public.users') IS NOT NULL AS exists",

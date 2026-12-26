@@ -6,9 +6,9 @@ export const localDatabaseHosts: ReadonlySet<string> = new Set(["localhost", "12
 
 // Resolve the host the way `pg` will connect, so a `?host=` query parameter
 // cannot redirect a URL whose authority names localhost.
-export function assertLocalDatabaseUrl(url: string): void {
+export function assertLocalDatabaseUrl(url: string, action: "reset" | "seed" = "reset"): void {
   const host = parse(url).host ?? "";
   if (!localDatabaseHosts.has(host)) {
-    throw new Error(`Refusing to reset non-local database host "${host}"`);
+    throw new Error(`Refusing to ${action} non-local database host "${host}"`);
   }
 }

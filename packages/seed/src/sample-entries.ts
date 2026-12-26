@@ -132,17 +132,27 @@ async function createEntries(
     };
   });
 
-  const inserted = await db.insert(entries).values(values).returning({ id: entries.id });
+  const inserted = await db
+    .insert(entries)
+    .values(values)
+    .returning({ id: entries.id, title: entries.title });
+
+  // Match returned rows by title instead of array index because PostgreSQL
+  // does not formally guarantee RETURNING order for multi-row inserts.
+  const idByTitle = new Map<string, string>();
+  for (const row of inserted) {
+    if (idByTitle.has(row.title)) {
+      throw new Error(`Sample entries contain duplicate title: ${row.title}`);
+    }
+    idByTitle.set(row.title, row.id);
+  }
 
   const links: { entryId: string; tagId: string }[] = [];
-  for (const [index, sample] of entryCases.entries()) {
-    const row = inserted[index];
-    if (!row) {
-      throw new Error(`Sample entries insert did not return row ${index}`);
-    }
+  for (const sample of entryCases) {
+    const entryId = requireId(idByTitle, sample.title);
     for (const tagName of sample.tags ?? []) {
       links.push({
-        entryId: row.id,
+        entryId,
         tagId: requireId(tagIds, tagName),
       });
     }
@@ -185,7 +195,7 @@ export async function seedSampleEntries(
   url: string,
   options: Readonly<SeedSampleEntriesOptions> = {},
 ): Promise<DemoCredentials> {
-  assertLocalDatabaseUrl(url);
+  assertLocalDatabaseUrl(url, "seed");
   const today = options.today ?? resolveToday();
   const connection = createDatabase(url);
   try {

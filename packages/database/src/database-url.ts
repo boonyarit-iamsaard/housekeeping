@@ -1,7 +1,8 @@
 import * as z from "zod";
 
 const databaseUrlSchema = z.url({
-  error: "DATABASE_URL must be a PostgreSQL URL; set it in the workspace .env",
+  error:
+    "DATABASE_URL must be a PostgreSQL URL; set it in packages/database/.env or packages/seed/.env",
 });
 
 export function parseDatabaseUrl(): string {

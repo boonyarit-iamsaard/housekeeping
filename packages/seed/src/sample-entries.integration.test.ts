@@ -6,7 +6,10 @@ import {
 import {
   addCalendarMonths,
   computeOverdueSignals,
+  diffCalendarDays,
   formatEntryDate,
+  FUTURE_LOG_HORIZON_MONTHS,
+  STALE_DAYS_THRESHOLD,
 } from "@housekeeping/domain/entry";
 import { describe, expect, test } from "vitest";
 import { seedSampleEntries } from "./sample-entries.ts";
@@ -38,7 +41,7 @@ describe("seedSampleEntries", () => {
   test("refuses a database that is not on this machine before connecting", async () => {
     await expect(
       seedSampleEntries("postgresql://u:p@db.invalid:5432/housekeeping"),
-    ).rejects.toThrow('non-local database host "db.invalid"');
+    ).rejects.toThrow('Refusing to seed non-local database host "db.invalid"');
   });
 
   test("returns credentials that sign in to the demo account", seedTestOptions, async () => {
@@ -151,20 +154,26 @@ describe("seedSampleEntries", () => {
 
         const oldNote = entries.find(
           (entry) =>
-            entry.type === "note" && entry.dateValue !== null && entry.dateValue < FIXED_TODAY,
+            entry.type === "note" &&
+            entry.status === "open" &&
+            entry.dateValue !== null &&
+            diffCalendarDays(FIXED_TODAY, entry.dateValue) > STALE_DAYS_THRESHOLD,
         );
         expect(oldNote).toBeDefined();
+        if (oldNote === undefined) {
+          throw new Error("Expected an open note dated more than STALE_DAYS_THRESHOLD days ago");
+        }
         expect(
           computeOverdueSignals({
-            type: "note",
-            status: "open",
-            date: oldNote?.dateValue ?? null,
+            type: oldNote.type,
+            status: oldNote.status,
+            date: formatEntryDate(oldNote.dateValue, oldNote.datePrecision),
             today: FIXED_TODAY,
           }).isStale,
         ).toBe(false);
 
-        // Future Log: beyond the 12-month horizon (next year)
-        const horizonLimit = addCalendarMonths(FIXED_TODAY, 12);
+        // Future Log: beyond the horizon (next year)
+        const horizonLimit = addCalendarMonths(FIXED_TODAY, FUTURE_LOG_HORIZON_MONTHS);
         expect(
           entries.some(
             (entry) => entry.dateValue !== null && entry.dateValue.slice(0, 7) > horizonLimit,

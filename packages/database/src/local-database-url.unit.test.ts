@@ -41,4 +41,10 @@ describe("assertLocalDatabaseUrl", () => {
       `Refusing to reset non-local database host "${host}"`,
     );
   });
+
+  test("names the seed action when supplied", () => {
+    expect(() =>
+      assertLocalDatabaseUrl("postgresql://postgres:password@db.invalid:5432/housekeeping", "seed"),
+    ).toThrow('Refusing to seed non-local database host "db.invalid"');
+  });
 });
