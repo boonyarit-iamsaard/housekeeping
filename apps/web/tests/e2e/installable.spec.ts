@@ -13,6 +13,9 @@ test("the browser finds the app installable, with its own icons and no service w
     name: "Housekeeping",
     start_url: "/today",
     display: "standalone",
+    // The light --background; a manifest cannot hold a dark one.
+    theme_color: "#ffffff",
+    background_color: "#ffffff",
   });
 
   const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
@@ -29,7 +32,7 @@ test("browser colours match the page background in light and dark", async ({ pag
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     const colours = await page.evaluate(() => {
-      const toPixel = (colour: string) => {
+      function toPixel(colour: string) {
         const context = document.createElement("canvas").getContext("2d");
         if (!context) {
           throw new Error("No canvas context");
@@ -37,7 +40,7 @@ test("browser colours match the page background in light and dark", async ({ pag
         context.fillStyle = colour;
         context.fillRect(0, 0, 1, 1);
         return [...context.getImageData(0, 0, 1, 1).data];
-      };
+      }
       const meta = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].find(
         (node) => matchMedia(node.media).matches,
       );
@@ -61,7 +64,7 @@ test("controls stay inside the phone's safe areas", async ({ page }) => {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets });
 
-  const expectAllInside = async (label: string) => {
+  async function expectAllInside(label: string) {
     const outside = await page.evaluate((safe) => {
       const root = document.querySelector("dialog[open]") ?? document;
       return [...root.querySelectorAll("h1, h2, a, button, input, select, textarea")]
@@ -79,7 +82,7 @@ test("controls stay inside the phone's safe areas", async ({ page }) => {
         .map((node) => node.getAttribute("aria-label") ?? node.textContent);
     }, insets);
     expect(outside, label).toEqual([]);
-  };
+  }
 
   await expectAllInside("phone page");
   await page.getByRole("button", { name: "More" }).click();
@@ -93,13 +96,14 @@ test("controls stay inside the phone's safe areas", async ({ page }) => {
   await page.getByLabel("Entry title").press("Enter");
   await page.getByText("Water the plants").click();
   const detail = page.getByRole("dialog", { name: "Edit entry" });
-  const scrollDetail = (top: number) =>
-    detail.evaluate((node, y) => node.firstElementChild?.scrollTo(0, y), top);
-  const expectSaveInside = async (viewportHeight: number) => {
+  async function scrollDetail(top: number) {
+    await detail.evaluate((node, y) => node.firstElementChild?.scrollTo(0, y), top);
+  }
+  async function expectSaveInside(viewportHeight: number) {
     await scrollDetail(10_000);
     const save = await detail.getByRole("button", { name: "Save" }).boundingBox();
     expect(save && save.y + save.height).toBeLessThanOrEqual(viewportHeight - insets.bottom);
-  };
+  }
   await expectSaveInside(844);
 
   // A phone on its side gets the desktop layout.
