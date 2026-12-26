@@ -36,7 +36,7 @@ export function EntryDetailSheet({ entry, onClose }: Readonly<EntryDetailSheetPr
       onClose={onClose}
       ariaLabel="Edit entry"
       backdropClassName="items-end justify-end md:items-stretch"
-      panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl bg-background p-5 shadow-xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:border-l"
+      panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl bg-background p-5 pb-safe-5 shadow-xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:border-l"
     >
       {entry ? (
         <EntryDetailForm key={`${entry.id}:${entry.updatedAt}`} entry={entry} onClose={onClose} />
@@ -118,7 +118,7 @@ function EntryDetailForm({ entry, onClose }: Readonly<EntryDetailFormProps>) {
   }
 
   return (
-    <form onSubmit={handleSave} className="flex h-full flex-col gap-4">
+    <form onSubmit={handleSave} className="flex min-h-full flex-col gap-4">
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold">Entry details</h2>
         <button

@@ -66,11 +66,13 @@
 
   html {
     /* Keeps focused controls and year jumps clear of the sticky header and the capture button. */
-    scroll-padding-block: 4rem 9rem;
+    scroll-padding-block: calc(4rem + env(safe-area-inset-top))
+      calc(9rem + env(safe-area-inset-bottom));
   }
 
   body {
-    @apply bg-background text-foreground font-sans antialiased tabular-nums;
+    /* Fixed elements and dialogs repeat px-safe, as this padding does not reach them. */
+    @apply bg-background text-foreground font-sans antialiased tabular-nums px-safe;
     margin: 0;
     accent-color: var(--primary);
     caret-color: var(--primary);
@@ -88,6 +90,19 @@
   button:not(:disabled) {
     cursor: pointer;
   }
+}
+
+/* Padding that also clears the phone's safe areas: `pb-safe-8` is `pb-8` plus the bottom inset. */
+@utility pt-safe-* {
+  padding-top: calc(--spacing(--value(integer)) + env(safe-area-inset-top));
+}
+
+@utility pb-safe-* {
+  padding-bottom: calc(--spacing(--value(integer)) + env(safe-area-inset-bottom));
+}
+
+@utility px-safe {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
 @utility sheet-enter {

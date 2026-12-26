@@ -52,7 +52,7 @@ function ModalDialog({
         }
       }}
       className={cn(
-        "fixed inset-0 size-full max-h-none max-w-none overscroll-contain bg-black/40 text-foreground backdrop:bg-transparent open:flex",
+        "fixed inset-0 size-full max-h-none max-w-none overscroll-contain bg-black/40 px-safe pt-safe-0 text-foreground backdrop:bg-transparent open:flex",
         backdropClassName,
       )}
     >
