@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { useAreasQuery, useTagsQuery } from "./queries";
 
 export interface ViewFiltersProps {
@@ -23,11 +24,11 @@ export function ViewFilters({
 
   const selects = (
     <>
-      <select
+      <Select
         aria-label="Filter by area"
         value={areaId}
         onChange={(event) => onAreaChange(event.target.value)}
-        className="h-8 rounded-md border border-input bg-background px-2.5 text-base md:text-sm"
+        className="h-8 w-auto"
       >
         <option value="">All areas</option>
         {areas.map((area) => (
@@ -35,13 +36,13 @@ export function ViewFilters({
             {area.name}
           </option>
         ))}
-      </select>
+      </Select>
 
-      <select
+      <Select
         aria-label="Filter by tag"
         value={tagId}
         onChange={(event) => onTagChange(event.target.value)}
-        className="h-8 rounded-md border border-input bg-background px-2.5 text-base md:text-sm"
+        className="h-8 w-auto"
       >
         <option value="">All tags</option>
         {tags.map((tag) => (
@@ -49,7 +50,7 @@ export function ViewFilters({
             #{tag.name}
           </option>
         ))}
-      </select>
+      </Select>
     </>
   );
 

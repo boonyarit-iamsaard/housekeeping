@@ -43,7 +43,7 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
   }
 
   return (
-    <div className="relative flex items-start gap-3 border-b px-4 py-3 transition-colors hover:bg-muted/60 md:items-center md:px-6 md:py-1.5">
+    <div className="relative flex items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/60 md:items-center md:px-6 md:py-1.5">
       <button
         type="button"
         aria-label={isDone ? `Reopen ${entry.title}` : `Mark ${entry.title} done`}

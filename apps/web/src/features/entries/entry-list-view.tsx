@@ -7,6 +7,7 @@ import { useEntriesQuery } from "./queries";
 import type { QuickCaptureStatus } from "./quick-capture";
 import { QuickCapture } from "./quick-capture";
 import { ViewFilters } from "./view-filters";
+import { ViewStatus } from "./view-status";
 
 export interface EntryListQuickCaptureConfig {
   defaultDate: string | null;
@@ -77,15 +78,7 @@ export function EntryListView({
         />
       </div>
 
-      {error ? (
-        <p className="px-4 pt-4 text-sm text-destructive md:px-6">
-          {error instanceof Error ? error.message : errorFallback}
-        </p>
-      ) : null}
-
-      {isLoading ? (
-        <p className="px-4 pt-4 text-sm text-muted-foreground md:px-6">Loading...</p>
-      ) : null}
+      <ViewStatus error={error} errorFallback={errorFallback} isLoading={isLoading} />
       {!isLoading && entries.length === 0 ? (
         <p className="px-6 py-16 text-center text-sm text-muted-foreground">
           {hasActiveFilters ? "No entries match your filters." : emptyMessage}
@@ -93,7 +86,7 @@ export function EntryListView({
       ) : null}
       {!isLoading && entries.length > 0 ? (
         <div className="space-y-4 pb-4">
-          <ul aria-label={listAriaLabel}>
+          <ul className="divide-y border-b" aria-label={listAriaLabel}>
             {entries.map((entry) => (
               <li key={entry.id}>
                 <EntryRow entry={entry} onSelect={(selected) => setSelectedEntryId(selected.id)} />

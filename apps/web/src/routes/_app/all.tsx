@@ -3,6 +3,7 @@ import { Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import type { Entry, EntryType } from "@/core/api/generated/types.gen";
 import { EntryDetailSheet } from "@/features/entries/entry-detail-sheet";
 import { EntryRow } from "@/features/entries/entry-row";
@@ -10,6 +11,7 @@ import { LoadMoreButton } from "@/features/entries/load-more-button";
 import type { AllStatusFilter } from "@/features/entries/queries";
 import { useAllEntriesInfiniteQuery } from "@/features/entries/queries";
 import { ViewFilters } from "@/features/entries/view-filters";
+import { ViewStatus } from "@/features/entries/view-status";
 
 export const Route = createFileRoute("/_app/all")({
   component: AllPage,
@@ -103,7 +105,7 @@ function AllPage() {
             ))}
           </div>
 
-          <select
+          <Select
             aria-label="Filter by type"
             value={typeFilter}
             onChange={(event) => {
@@ -112,13 +114,13 @@ function AllPage() {
                 setTypeFilter(value);
               }
             }}
-            className="h-8 rounded-md border border-input bg-background px-2.5 text-base md:text-sm"
+            className="h-8 w-auto"
           >
             <option value="">All types</option>
             <option value="task">Task</option>
             <option value="event">Event</option>
             <option value="note">Note</option>
-          </select>
+          </Select>
 
           <ViewFilters
             areaId={areaId}
@@ -149,15 +151,7 @@ function AllPage() {
         </div>
       </div>
 
-      {error ? (
-        <p className="px-4 pt-4 text-sm text-destructive md:px-6">
-          {error instanceof Error ? error.message : "Could not load entries."}
-        </p>
-      ) : null}
-
-      {isLoading ? (
-        <p className="px-4 pt-4 text-sm text-muted-foreground md:px-6">Loading...</p>
-      ) : null}
+      <ViewStatus error={error} errorFallback="Could not load entries." isLoading={isLoading} />
 
       {!isLoading && entries.length === 0 ? (
         <p className="px-6 py-16 text-center text-sm text-muted-foreground">
@@ -167,7 +161,7 @@ function AllPage() {
 
       {!isLoading && entries.length > 0 ? (
         <div className="space-y-4 pb-4">
-          <ul aria-label="All entries">
+          <ul className="divide-y border-b" aria-label="All entries">
             {entries.map((entry) => (
               <li key={entry.id}>
                 <EntryRow entry={entry} onSelect={setSelectedEntry} />

@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_app")({
   component: AppLayout,
 });
 
-function badgeToneClass(tone: ResolvedNavBadge["tone"]): string {
+function filledBadgeClass(tone: ResolvedNavBadge["tone"]): string {
   return tone === "destructive"
     ? "bg-destructive text-destructive-foreground"
     : "bg-primary text-primary-foreground";
@@ -51,7 +51,7 @@ function MobileTabIcon({
           aria-label={badge.ariaLabel}
           className={cn(
             "absolute -right-2.5 -top-1.5 min-w-4 rounded-full px-1 text-center text-[10px] font-semibold leading-4",
-            badgeToneClass(badge.tone),
+            filledBadgeClass(badge.tone),
           )}
         >
           {badge.count}

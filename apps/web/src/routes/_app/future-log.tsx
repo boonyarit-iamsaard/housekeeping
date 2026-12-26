@@ -12,6 +12,7 @@ import { LoadMoreButton } from "@/features/entries/load-more-button";
 import { useFutureLogEntriesQuery } from "@/features/entries/queries";
 import { QuickCapture } from "@/features/entries/quick-capture";
 import { ViewFilters } from "@/features/entries/view-filters";
+import { ViewStatus } from "@/features/entries/view-status";
 
 export const Route = createFileRoute("/_app/future-log")({
   component: FutureLogPage,
@@ -116,15 +117,11 @@ function FutureLogPage() {
         />
       </div>
 
-      {error ? (
-        <p className="px-4 pt-4 text-sm text-destructive md:px-6">
-          {error instanceof Error ? error.message : "Could not load Future Log entries."}
-        </p>
-      ) : null}
-
-      {isLoading ? (
-        <p className="px-4 pt-4 text-sm text-muted-foreground md:px-6">Loading...</p>
-      ) : null}
+      <ViewStatus
+        error={error}
+        errorFallback="Could not load Future Log entries."
+        isLoading={isLoading}
+      />
 
       {data !== undefined ? (
         <div className="pb-4">
@@ -187,10 +184,7 @@ function FutureLogPage() {
                       ) : null}
 
                       {monthEntries.length > 0 ? (
-                        <ul
-                          className="[&>li:last-child>div]:border-b-0"
-                          aria-label={`${heading} entries`}
-                        >
+                        <ul className="divide-y" aria-label={`${heading} entries`}>
                           {monthEntries.map((entry) => (
                             <li key={entry.id}>
                               <EntryRow entry={entry} onSelect={setSelectedEntry} />
