@@ -36,7 +36,7 @@ export function EntryDetailSheet({ entry, onClose }: Readonly<EntryDetailSheetPr
       onClose={onClose}
       ariaLabel="Edit entry"
       backdropClassName="items-end justify-end md:items-stretch"
-      panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl bg-background p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:border-l"
+      panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl bg-background p-5 pb-safe-5 shadow-xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:border-l"
     >
       {entry ? (
         <EntryDetailForm key={`${entry.id}:${entry.updatedAt}`} entry={entry} onClose={onClose} />

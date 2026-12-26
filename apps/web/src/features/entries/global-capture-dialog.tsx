@@ -14,7 +14,7 @@ export function GlobalCaptureDialog({ open, onClose }: Readonly<GlobalCaptureDia
       onClose={onClose}
       ariaLabel="Capture entry"
       backdropClassName="items-end justify-center md:items-start md:pt-[18vh]"
-      panelClassName="w-full rounded-t-2xl bg-background p-4 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-xl md:w-[30rem] md:rounded-xl md:pb-4"
+      panelClassName="w-full rounded-t-2xl bg-background p-4 pb-safe-8 shadow-xl md:w-[30rem] md:rounded-xl md:pb-4"
     >
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold">Capture to Inbox</h2>

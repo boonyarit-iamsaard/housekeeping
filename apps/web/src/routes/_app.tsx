@@ -131,7 +131,7 @@ function AppLayout() {
   return (
     <div className="flex min-h-dvh">
       {/* Desktop left sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col overflow-y-auto border-r bg-card pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col overflow-y-auto border-r bg-card pb-safe-0 pt-safe-0 md:flex">
         <p className="px-5 pb-3 pt-5 text-sm font-semibold">Housekeeping</p>
 
         <nav className="flex-1 space-y-5 px-2.5 pb-4" aria-label="Main navigation">
@@ -182,7 +182,7 @@ function AppLayout() {
 
       {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="z-20 flex items-center justify-between bg-background px-4 pb-2 pt-[calc(1.25rem+env(safe-area-inset-top))] md:sticky md:top-0 md:h-[calc(3.5rem+env(safe-area-inset-top))] md:border-b md:px-6 md:pb-0 md:pt-[env(safe-area-inset-top)]">
+        <header className="z-20 flex items-center justify-between bg-background px-4 pb-2 pt-safe-5 md:sticky md:top-0 md:h-[calc(3.5rem+env(safe-area-inset-top))] md:border-b md:px-6 md:pb-0 md:pt-safe-0">
           <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight md:text-base md:font-semibold">
             {currentItem?.label}
           </h1>
@@ -197,7 +197,7 @@ function AppLayout() {
           </Button>
         </header>
 
-        <main className="flex-1 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <main className="flex-1 pb-safe-36 md:pb-safe-6">
           <Outlet />
         </main>
       </div>
@@ -215,7 +215,7 @@ function AppLayout() {
       {/* Phone bottom navigation bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-4 border-t bg-background pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-4 border-t bg-background px-safe pb-safe-0 md:hidden"
       >
         {mobileBarItems.map((item) => (
           <Link
@@ -252,7 +252,7 @@ function AppLayout() {
         onClose={() => setMoreOpen(false)}
         ariaLabel="More views"
         backdropClassName="items-end justify-center"
-        panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-3 shadow-xl"
+        panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl bg-background px-4 pb-safe-8 pt-3 shadow-xl"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold">More views</h2>
