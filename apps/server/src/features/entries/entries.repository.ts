@@ -211,7 +211,7 @@ function createTodayComparator(today: string) {
   };
 }
 
-function compareStaleRows(a: Readonly<RawEntryRow>, b: Readonly<RawEntryRow>): number {
+function compareStaleRows(a: Readonly<RawEntryRow>, b: Readonly<RawEntryRow>) {
   const aEffective = getEffectiveDate(a) ?? "";
   const bEffective = getEffectiveDate(b) ?? "";
   if (aEffective !== bEffective) {

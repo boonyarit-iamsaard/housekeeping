@@ -3,22 +3,23 @@ import type { FormEvent } from "react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { EntryStatus } from "@/core/api/generated/types.gen";
 import { formatDisplayDate } from "./dates";
 import { useCreateEntryMutation } from "./queries";
 
-function nextKey(): string {
+function nextKey() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+export type QuickCaptureStatus = "open" | "waiting" | "someday";
+
 export interface QuickCaptureProps {
   /** Pre-filled date chip (`YYYY-MM-DD`) for view-aware capture, or `null` for Inbox. */
   defaultDate: string | null;
   /** Pre-filled status chip for view-aware capture (`waiting` or `someday`), defaulting to `open`. */
-  defaultStatus?: EntryStatus;
+  defaultStatus?: QuickCaptureStatus;
   placeholder: string;
   autoFocus?: boolean;
   onCreated?: () => void;
@@ -33,33 +34,31 @@ export function QuickCapture({
 }: Readonly<QuickCaptureProps>) {
   const [title, setTitle] = useState("");
   const [activeDate, setActiveDate] = useState<string | null>(defaultDate);
-  const [activeStatus, setActiveStatus] = useState<EntryStatus>(defaultStatus);
+  const [activeStatus, setActiveStatus] = useState<QuickCaptureStatus>(defaultStatus);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const draftKeyRef = useRef<string>(nextKey());
   const createMutation = useCreateEntryMutation();
 
-  function handleTitleChange(value: string) {
-    setTitle(value);
+  function clearError() {
     if (errorMessage !== null) {
       draftKeyRef.current = nextKey();
       setErrorMessage(null);
     }
+  }
+
+  function handleTitleChange(value: string) {
+    setTitle(value);
+    clearError();
   }
 
   function handleClearDate() {
     setActiveDate(null);
-    if (errorMessage !== null) {
-      draftKeyRef.current = nextKey();
-      setErrorMessage(null);
-    }
+    clearError();
   }
 
   function handleClearStatus() {
     setActiveStatus("open");
-    if (errorMessage !== null) {
-      draftKeyRef.current = nextKey();
-      setErrorMessage(null);
-    }
+    clearError();
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

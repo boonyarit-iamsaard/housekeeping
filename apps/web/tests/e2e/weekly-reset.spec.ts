@@ -3,7 +3,7 @@ import { addCalendarDays } from "@housekeeping/domain/entry";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-function localToday(): string {
+function localToday() {
   const now = new Date();
   const year = String(now.getFullYear()).padStart(4, "0");
   const month = String(now.getMonth() + 1).padStart(2, "0");
@@ -68,8 +68,10 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   await expect(page.getByLabel("Custom time")).toHaveCount(0);
   await expect(page.getByLabel("Custom month")).toBeVisible();
 
-  // Apply Next month preset to clear the entry from Stale and decrement the badge.
-  await page.getByRole("menuitem", { name: "Next month" }).click();
+  // Apply a future month via the Month precision control to clear the entry from Stale.
+  const nextYearMonth = `${Number(localToday().slice(0, 4)) + 1}-01`;
+  await page.getByLabel("Custom month").fill(nextYearMonth);
+  await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByText("Renew passport")).toBeHidden();
   await expect(mainNav.getByLabel("1 Stale")).toHaveCount(0);
 
