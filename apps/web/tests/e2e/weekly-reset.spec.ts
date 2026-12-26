@@ -122,6 +122,27 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   await expect(page.getByText("Learn woodworking")).toBeHidden();
 });
 
+test("a Waiting entry with a past date shows in Today, marked as Waiting and not overdue", async ({
+  page,
+}) => {
+  await signUpToToday(page, { prefix: "waiting", name: "Waiting Owner" });
+  await createStaleEntry(page, "Chase landlord");
+
+  const mainNav = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(mainNav.getByLabel("1 Stale")).toBeVisible();
+  await page.getByRole("button", { name: "Move Chase landlord to Waiting" }).click();
+  await expect(mainNav.getByLabel("1 Stale")).toHaveCount(0);
+
+  await page.reload();
+  const row = page
+    .getByRole("list", { name: "Today entries" })
+    .getByRole("listitem")
+    .filter({ hasText: "Chase landlord" });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText("Waiting", { exact: true })).toBeVisible();
+  await expect(row.getByText(/overdue|Stale/)).toHaveCount(0);
+});
+
 test("mobile weekly reset: More menu badge, navigation links, and 1-tap Drop", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signUpToToday(page, { prefix: "reset", name: "Reset Owner" });
