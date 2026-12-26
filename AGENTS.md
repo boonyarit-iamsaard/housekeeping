@@ -19,6 +19,10 @@ pnpm format
 pnpm lint:md
 pnpm lint
 
+# Database migrations
+pnpm check:database-migrations
+pnpm check:migration-freeze
+
 # Type-checking, tests, and builds
 pnpm types:check
 pnpm test
@@ -35,6 +39,13 @@ On a fresh clone, run `pnpm install` at the repository root.
 
 Keep API requests in the Bruno collection in `bruno/`. Never add `.http` files; git
 ignores them.
+
+## Database migrations
+
+Schema changes ship as committed forward-only Drizzle migrations. Follow the
+naming, rename-prompt, immutability, and expand-and-contract rules in
+[docs/development/database-migrations.md](docs/development/database-migrations.md).
+Merging a pull request that adds a migration authorizes it.
 
 ## Dependencies
 
