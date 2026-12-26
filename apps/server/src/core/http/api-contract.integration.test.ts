@@ -84,6 +84,12 @@ describe("API contract integration", () => {
     );
     expect(signUpResponseSchema.safeParse(await signUpResponse.json()).success).toBe(true);
 
+    const listEntriesOp = documentedOperation(document, { method: "get", path: "/v1/entries" });
+    const viewParam = listEntriesOp.parameters?.find(
+      (param) => param.in === "query" && param.name === "view",
+    );
+    expect(viewParam?.schema?.enum).toEqual(["today", "inbox", "waiting", "someday", "stale"]);
+
     const unauthResponse = await app.request(`${BASE_URL}/v1/probe`);
     expect(unauthResponse.status).toBe(401);
     expect(unauthResponse.headers.get(REQUEST_ID_HEADER)).toBeTruthy();

@@ -388,4 +388,202 @@ describe("entries and areas API integration", () => {
     });
     expect(badId.status).toBe(404);
   });
+
+  it("filters and sorts waiting, someday, and stale views with live count updates", async () => {
+    const app = createServerApp();
+    const cookie = await signUpAndGetCookie(app, "triage-views");
+    const today = "2026-04-15";
+
+    // Missing today query param on stale view -> 400 Problem Details.
+    const missingToday = await app.request(`${BASE_URL}/v1/entries?view=stale`, {
+      headers: { cookie },
+    });
+    expect(missingToday.status).toBe(400);
+    expect(missingToday.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+
+    // Waiting entries (created in order; view returns newest first).
+    const waitingOld = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "Waiting first", status: "waiting", date: "2026-03-01" },
+      })
+    ).json();
+    const waitingNew = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "Waiting second", status: "waiting" },
+      })
+    ).json();
+
+    // Someday entries (created in order; view returns newest first).
+    const somedayOld = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "Someday first", status: "someday", date: "2026-03-01" },
+      })
+    ).json();
+    const somedayNew = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "Someday second", status: "someday" },
+      })
+    ).json();
+
+    // Stale candidates and exclusions for today = 2026-04-15 (threshold > 7 days overdue):
+    // - 2026-03-20 -> 26d overdue (Stale, oldest)
+    const staleOldest = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "Oldest stale task", date: "2026-03-20" },
+      })
+    ).json();
+    // - 2026-03 (month precision, ends 2026-03-31) -> 15d overdue (Stale, second)
+    const staleMonth = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "Past month stale event", type: "event", date: "2026-03" },
+      })
+    ).json();
+    // - 2026-04-05 -> 10d overdue (Stale, third)
+    const staleDay = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "Ten day stale task", date: "2026-04-05", time: "09:30" },
+      })
+    ).json();
+    // - 2026-04-07 -> 8d overdue (Stale boundary, fourth)
+    const staleBoundary = await (
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "Eight day stale task", date: "2026-04-07" },
+      })
+    ).json();
+    // Excluded: 7d overdue (not > 7), overdue Note, Done, Dropped.
+    await createEntryRequest(app, {
+      cookie,
+      body: { title: "Seven day overdue task", date: "2026-04-08" },
+    });
+    await createEntryRequest(app, {
+      cookie,
+      body: { title: "Old overdue note", type: "note", date: "2026-03-01" },
+    });
+    await createEntryRequest(app, {
+      cookie,
+      body: { title: "Old done task", status: "done", date: "2026-03-01" },
+    });
+    await createEntryRequest(app, {
+      cookie,
+      body: { title: "Old dropped task", status: "dropped", date: "2026-03-01" },
+    });
+
+    // Verify Waiting view (newest first).
+    const waitingRes = await app.request(`${BASE_URL}/v1/entries?view=waiting`, {
+      headers: { cookie },
+    });
+    expect(waitingRes.status).toBe(200);
+    const waitingItems = (await waitingRes.json()).items;
+    expect(waitingItems.map((item: { id: string }) => item.id)).toEqual([
+      waitingNew.id,
+      waitingOld.id,
+    ]);
+
+    // Verify Someday view (newest first).
+    const somedayRes = await app.request(`${BASE_URL}/v1/entries?view=someday`, {
+      headers: { cookie },
+    });
+    expect(somedayRes.status).toBe(200);
+    const somedayItems = (await somedayRes.json()).items;
+    expect(somedayItems.map((item: { id: string }) => item.id)).toEqual([
+      somedayNew.id,
+      somedayOld.id,
+    ]);
+
+    // Verify Stale view (oldest overdue Date first).
+    const staleRes = await app.request(`${BASE_URL}/v1/entries?view=stale&today=${today}`, {
+      headers: { cookie },
+    });
+    expect(staleRes.status).toBe(200);
+    const staleItems = (await staleRes.json()).items;
+    expect(staleItems.map((item: { id: string }) => item.id)).toEqual([
+      staleOldest.id,
+      staleMonth.id,
+      staleDay.id,
+      staleBoundary.id,
+    ]);
+    expect(staleItems[0]).toMatchObject({ daysOverdue: 26, isStale: true });
+    expect(staleItems[1]).toMatchObject({ daysOverdue: 15, isStale: true, date: "2026-03" });
+    expect(staleItems[2]).toMatchObject({ daysOverdue: 10, isStale: true });
+    expect(staleItems[3]).toMatchObject({ daysOverdue: 8, isStale: true });
+
+    // Initial counts: 0 in Inbox, 4 Stale.
+    const countsBefore = await (
+      await app.request(`${BASE_URL}/v1/entries/counts?today=${today}`, {
+        headers: { cookie },
+      })
+    ).json();
+    expect(countsBefore).toEqual({ inbox: 0, stale: 4 });
+
+    // Clearing date on a timed stale entry moves it to Inbox and auto-clears time.
+    const cleared = await app.request(`${BASE_URL}/v1/entries/${staleDay.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ date: null }),
+    });
+    expect(cleared.status).toBe(200);
+    expect(await cleared.json()).toMatchObject({ date: null, time: null });
+
+    // Status transitions preserve date and update closedAt.
+    const toWaiting = await (
+      await app.request(`${BASE_URL}/v1/entries/${staleOldest.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ status: "waiting" }),
+      })
+    ).json();
+    expect(toWaiting).toMatchObject({ status: "waiting", date: "2026-03-20", closedAt: null });
+
+    const toSomeday = await (
+      await app.request(`${BASE_URL}/v1/entries/${staleMonth.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ status: "someday" }),
+      })
+    ).json();
+    expect(toSomeday).toMatchObject({ status: "someday", date: "2026-03", closedAt: null });
+
+    const toDropped = await (
+      await app.request(`${BASE_URL}/v1/entries/${staleBoundary.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ status: "dropped" }),
+      })
+    ).json();
+    expect(toDropped).toMatchObject({ status: "dropped", date: "2026-04-07" });
+    expect(toDropped.closedAt).not.toBeNull();
+
+    // Live counts reflect all triaged entries: 1 in Inbox, 0 Stale.
+    const countsAfter = await (
+      await app.request(`${BASE_URL}/v1/entries/counts?today=${today}`, {
+        headers: { cookie },
+      })
+    ).json();
+    expect(countsAfter).toEqual({ inbox: 1, stale: 0 });
+
+    // Reopening the dropped entry clears closedAt and restores Stale count to 1.
+    const reopened = await (
+      await app.request(`${BASE_URL}/v1/entries/${staleBoundary.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ status: "open" }),
+      })
+    ).json();
+    expect(reopened).toMatchObject({ status: "open", date: "2026-04-07", closedAt: null });
+
+    const countsReopened = await (
+      await app.request(`${BASE_URL}/v1/entries/counts?today=${today}`, {
+        headers: { cookie },
+      })
+    ).json();
+    expect(countsReopened).toEqual({ inbox: 1, stale: 1 });
+  });
 });

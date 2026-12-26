@@ -670,7 +670,10 @@
               "type": "string",
               "enum": [
                 "today",
-                "inbox"
+                "inbox",
+                "waiting",
+                "someday",
+                "stale"
               ]
             }
           },

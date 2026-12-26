@@ -12,8 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthRouteImport } from './routes/_auth'
+import { Route as AppAllRouteImport } from './routes/_app/all'
+import { Route as AppAreasRouteImport } from './routes/_app/areas'
 import { Route as AppInboxRouteImport } from './routes/_app/inbox'
+import { Route as AppSomedayRouteImport } from './routes/_app/someday'
+import { Route as AppStaleRouteImport } from './routes/_app/stale'
 import { Route as AppTodayRouteImport } from './routes/_app/today'
+import { Route as AppWaitingRouteImport } from './routes/_app/waiting'
 import { Route as AuthSignInRouteImport } from './routes/_auth/sign-in'
 import { Route as AuthSignUpRouteImport } from './routes/_auth/sign-up'
 
@@ -30,14 +35,39 @@ const AuthRoute = AuthRouteImport.update({
   id: '/_auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppAllRoute = AppAllRouteImport.update({
+  id: '/all',
+  path: '/all',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAreasRoute = AppAreasRouteImport.update({
+  id: '/areas',
+  path: '/areas',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppInboxRoute = AppInboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSomedayRoute = AppSomedayRouteImport.update({
+  id: '/someday',
+  path: '/someday',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppStaleRoute = AppStaleRouteImport.update({
+  id: '/stale',
+  path: '/stale',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTodayRoute = AppTodayRouteImport.update({
   id: '/today',
   path: '/today',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppWaitingRoute = AppWaitingRouteImport.update({
+  id: '/waiting',
+  path: '/waiting',
   getParentRoute: () => AppRoute,
 } as any)
 const AuthSignInRoute = AuthSignInRouteImport.update({
@@ -53,15 +83,25 @@ const AuthSignUpRoute = AuthSignUpRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/all': typeof AppAllRoute
+  '/areas': typeof AppAreasRoute
   '/inbox': typeof AppInboxRoute
+  '/someday': typeof AppSomedayRoute
+  '/stale': typeof AppStaleRoute
   '/today': typeof AppTodayRoute
+  '/waiting': typeof AppWaitingRoute
   '/sign-in': typeof AuthSignInRoute
   '/sign-up': typeof AuthSignUpRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/all': typeof AppAllRoute
+  '/areas': typeof AppAreasRoute
   '/inbox': typeof AppInboxRoute
+  '/someday': typeof AppSomedayRoute
+  '/stale': typeof AppStaleRoute
   '/today': typeof AppTodayRoute
+  '/waiting': typeof AppWaitingRoute
   '/sign-in': typeof AuthSignInRoute
   '/sign-up': typeof AuthSignUpRoute
 }
@@ -70,23 +110,53 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/_auth': typeof AuthRouteWithChildren
+  '/_app/all': typeof AppAllRoute
+  '/_app/areas': typeof AppAreasRoute
   '/_app/inbox': typeof AppInboxRoute
+  '/_app/someday': typeof AppSomedayRoute
+  '/_app/stale': typeof AppStaleRoute
   '/_app/today': typeof AppTodayRoute
+  '/_app/waiting': typeof AppWaitingRoute
   '/_auth/sign-in': typeof AuthSignInRoute
   '/_auth/sign-up': typeof AuthSignUpRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/inbox' | '/today' | '/sign-in' | '/sign-up'
+  fullPaths:
+    | '/'
+    | '/all'
+    | '/areas'
+    | '/inbox'
+    | '/someday'
+    | '/stale'
+    | '/today'
+    | '/waiting'
+    | '/sign-in'
+    | '/sign-up'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/inbox' | '/today' | '/sign-in' | '/sign-up'
+  to:
+    | '/'
+    | '/all'
+    | '/areas'
+    | '/inbox'
+    | '/someday'
+    | '/stale'
+    | '/today'
+    | '/waiting'
+    | '/sign-in'
+    | '/sign-up'
   id:
     | '__root__'
     | '/'
     | '/_app'
     | '/_auth'
+    | '/_app/all'
+    | '/_app/areas'
     | '/_app/inbox'
+    | '/_app/someday'
+    | '/_app/stale'
     | '/_app/today'
+    | '/_app/waiting'
     | '/_auth/sign-in'
     | '/_auth/sign-up'
   fileRoutesById: FileRoutesById
@@ -120,6 +190,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/all': {
+      id: '/_app/all'
+      path: '/all'
+      fullPath: '/all'
+      preLoaderRoute: typeof AppAllRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/areas': {
+      id: '/_app/areas'
+      path: '/areas'
+      fullPath: '/areas'
+      preLoaderRoute: typeof AppAreasRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/inbox': {
       id: '/_app/inbox'
       path: '/inbox'
@@ -127,11 +211,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppInboxRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/someday': {
+      id: '/_app/someday'
+      path: '/someday'
+      fullPath: '/someday'
+      preLoaderRoute: typeof AppSomedayRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/stale': {
+      id: '/_app/stale'
+      path: '/stale'
+      fullPath: '/stale'
+      preLoaderRoute: typeof AppStaleRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/today': {
       id: '/_app/today'
       path: '/today'
       fullPath: '/today'
       preLoaderRoute: typeof AppTodayRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/waiting': {
+      id: '/_app/waiting'
+      path: '/waiting'
+      fullPath: '/waiting'
+      preLoaderRoute: typeof AppWaitingRouteImport
       parentRoute: typeof AppRoute
     }
     '/_auth/sign-in': {
@@ -152,13 +257,23 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppAllRoute: typeof AppAllRoute
+  AppAreasRoute: typeof AppAreasRoute
   AppInboxRoute: typeof AppInboxRoute
+  AppSomedayRoute: typeof AppSomedayRoute
+  AppStaleRoute: typeof AppStaleRoute
   AppTodayRoute: typeof AppTodayRoute
+  AppWaitingRoute: typeof AppWaitingRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAllRoute: AppAllRoute,
+  AppAreasRoute: AppAreasRoute,
   AppInboxRoute: AppInboxRoute,
+  AppSomedayRoute: AppSomedayRoute,
+  AppStaleRoute: AppStaleRoute,
   AppTodayRoute: AppTodayRoute,
+  AppWaitingRoute: AppWaitingRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
