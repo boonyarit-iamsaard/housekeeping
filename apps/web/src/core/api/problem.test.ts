@@ -52,6 +52,16 @@ describe("parseApiProblem", () => {
   });
 });
 
+function expectApiProblem(fn: () => unknown, expected: Record<string, unknown>): void {
+  try {
+    fn();
+    expect.unreachable("Expected unwrapApiResponse to throw ApiProblemError");
+  } catch (error) {
+    expect(error).toBeInstanceOf(ApiProblemError);
+    expect((error as ApiProblemError).problem).toEqual(expected);
+  }
+}
+
 describe("unwrapApiResponse", () => {
   it("returns data for a 200 JSON response", () => {
     const response = new Response(null, { status: 200 });
@@ -77,72 +87,52 @@ describe("unwrapApiResponse", () => {
   it("throws ApiProblemError with parsed RFC 9457 details for failed responses", () => {
     const response = new Response(null, { status: 401, statusText: "Unauthorized" });
 
-    try {
-      unwrapApiResponse({
-        error: {
-          status: 401,
-          code: "unauthenticated",
-          title: "Authentication required",
-          detail: "Session expired",
-        },
-        response,
-      });
-      expect.unreachable("Expected unwrapApiResponse to throw ApiProblemError");
-    } catch (error) {
-      expect(error).toBeInstanceOf(ApiProblemError);
-      expect((error as ApiProblemError).problem).toEqual({
+    expectApiProblem(
+      () =>
+        unwrapApiResponse({
+          error: {
+            status: 401,
+            code: "unauthenticated",
+            title: "Authentication required",
+            detail: "Session expired",
+          },
+          response,
+        }),
+      {
         status: 401,
         code: "unauthenticated",
         title: "Authentication required",
         detail: "Session expired",
-      });
-    }
+      },
+    );
   });
 
   it("throws ApiProblemError with fallback problem for non-JSON errors", () => {
     const response = new Response("Bad Gateway", { status: 502, statusText: "Bad Gateway" });
 
-    try {
-      unwrapApiResponse({ error: "<html>error</html>", response });
-      expect.unreachable("Expected unwrapApiResponse to throw ApiProblemError");
-    } catch (error) {
-      expect(error).toBeInstanceOf(ApiProblemError);
-      expect((error as ApiProblemError).problem).toEqual({
-        status: 502,
-        code: "internal-error",
-        title: "Bad Gateway",
-      });
-    }
+    expectApiProblem(() => unwrapApiResponse({ error: "<html>error</html>", response }), {
+      status: 502,
+      code: "internal-error",
+      title: "Bad Gateway",
+    });
   });
 
   it("throws ApiProblemError with 500 fallback when response is missing", () => {
-    try {
-      unwrapApiResponse({ error: undefined });
-      expect.unreachable("Expected unwrapApiResponse to throw ApiProblemError");
-    } catch (error) {
-      expect(error).toBeInstanceOf(ApiProblemError);
-      expect((error as ApiProblemError).problem).toEqual({
-        status: 500,
-        code: "internal-error",
-        title: "Request failed with status 500",
-      });
-    }
+    expectApiProblem(() => unwrapApiResponse({ error: undefined }), {
+      status: 500,
+      code: "internal-error",
+      title: "Request failed with status 500",
+    });
   });
 
   it("throws ApiProblemError when a 200 OK response has undefined data", () => {
     const response = new Response(null, { status: 200, statusText: "OK" });
 
-    try {
-      unwrapApiResponse<{ id: string }>({ data: undefined, response });
-      expect.unreachable("Expected unwrapApiResponse to throw ApiProblemError");
-    } catch (error) {
-      expect(error).toBeInstanceOf(ApiProblemError);
-      expect((error as ApiProblemError).problem).toEqual({
-        status: 200,
-        code: "bad-request",
-        title: "OK",
-      });
-    }
+    expectApiProblem(() => unwrapApiResponse<{ id: string }>({ data: undefined, response }), {
+      status: 200,
+      code: "bad-request",
+      title: "OK",
+    });
   });
 });
 

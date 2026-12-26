@@ -6,7 +6,7 @@ import { authClient } from "@/core/auth/client";
 import { readSession, resetSessionCache } from "@/core/auth/session";
 import { cn } from "@/core/ui/cn";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
-import type { NavBadgeCounts, ResolvedNavBadge } from "@/core/ui/navigation";
+import type { NavBadgeCounts, NavItemSpec, ResolvedNavBadge } from "@/core/ui/navigation";
 import { getMoreSheetBadge, getNavBadge, NAV_ITEMS, NAV_SECTIONS } from "@/core/ui/navigation";
 import { GlobalCaptureDialog } from "@/features/entries/global-capture-dialog";
 import { useEntryCountsQuery } from "@/features/entries/queries";
@@ -26,6 +26,34 @@ function badgeToneClass(tone: ResolvedNavBadge["tone"]): string {
   return tone === "destructive"
     ? "bg-destructive text-destructive-foreground"
     : "bg-primary text-primary-foreground";
+}
+
+function NavRowContent({
+  item,
+  badge,
+  variant,
+}: Readonly<{
+  item: NavItemSpec;
+  badge: ResolvedNavBadge | null;
+  variant: "sidebar" | "sheet";
+}>) {
+  const Icon = item.icon;
+  return (
+    <>
+      <span className={cn("flex items-center", variant === "sheet" ? "gap-3" : "gap-2.5")}>
+        <Icon className={cn("size-4", variant === "sheet" && "text-muted-foreground")} />
+        <span>{item.label}</span>
+      </span>
+      {badge ? (
+        <span
+          aria-label={badge.ariaLabel}
+          className={cn("rounded-full px-2 py-0.5 text-xs font-medium", badgeToneClass(badge.tone))}
+        >
+          {badge.count}
+        </span>
+      ) : null}
+    </>
+  );
 }
 
 function AppLayout() {
@@ -85,46 +113,22 @@ function AppLayout() {
                   </p>
                 ) : null}
 
-                {items.map((item) => {
-                  const Icon = item.icon;
-                  const badge = getNavBadge(item, badgeCounts);
-                  return (
-                    <Link
-                      key={item.to}
-                      to={item.to}
-                      activeProps={{
-                        className: "bg-secondary text-secondary-foreground font-medium",
-                      }}
-                      className={cn(
-                        "flex items-center rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                        item.badge ? "justify-between" : "gap-2.5",
-                      )}
-                    >
-                      {item.badge ? (
-                        <span className="flex items-center gap-2.5">
-                          <Icon className="size-4" />
-                          <span>{item.label}</span>
-                        </span>
-                      ) : (
-                        <>
-                          <Icon className="size-4" />
-                          <span>{item.label}</span>
-                        </>
-                      )}
-                      {badge ? (
-                        <span
-                          aria-label={badge.ariaLabel}
-                          className={cn(
-                            "rounded-full px-2 py-0.5 text-xs font-medium",
-                            badgeToneClass(badge.tone),
-                          )}
-                        >
-                          {badge.count}
-                        </span>
-                      ) : null}
-                    </Link>
-                  );
-                })}
+                {items.map((item) => (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    activeProps={{
+                      className: "bg-secondary text-secondary-foreground font-medium",
+                    }}
+                    className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <NavRowContent
+                      item={item}
+                      badge={getNavBadge(item, badgeCounts)}
+                      variant="sidebar"
+                    />
+                  </Link>
+                ))}
               </div>
             );
           })}
@@ -257,44 +261,16 @@ function AppLayout() {
         </div>
 
         <div className="space-y-1">
-          {mobileMoreItems.map((item) => {
-            const Icon = item.icon;
-            const badge = getNavBadge(item, badgeCounts);
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                onClick={() => setMoreOpen(false)}
-                className={cn(
-                  "flex items-center rounded-md px-3 py-2.5 text-sm hover:bg-muted",
-                  item.badge ? "justify-between" : "gap-3",
-                )}
-              >
-                {item.badge ? (
-                  <span className="flex items-center gap-3">
-                    <Icon className="size-4 text-muted-foreground" />
-                    <span>{item.label}</span>
-                  </span>
-                ) : (
-                  <>
-                    <Icon className="size-4 text-muted-foreground" />
-                    <span>{item.label}</span>
-                  </>
-                )}
-                {badge ? (
-                  <span
-                    aria-label={badge.ariaLabel}
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-xs font-medium",
-                      badgeToneClass(badge.tone),
-                    )}
-                  >
-                    {badge.count}
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
+          {mobileMoreItems.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              onClick={() => setMoreOpen(false)}
+              className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm hover:bg-muted"
+            >
+              <NavRowContent item={item} badge={getNavBadge(item, badgeCounts)} variant="sheet" />
+            </Link>
+          ))}
         </div>
       </ModalOverlay>
 
