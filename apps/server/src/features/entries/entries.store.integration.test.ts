@@ -348,12 +348,10 @@ describe("entries.store integration", () => {
       const inbox1 = await createEntry(db, {
         userId,
         input: makeInput({ title: "Inbox first" }),
-        now: new Date("2026-04-15T01:00:00Z"),
       });
       const inbox2 = await createEntry(db, {
         userId,
         input: makeInput({ title: "Inbox second" }),
-        now: new Date("2026-04-15T02:00:00Z"),
       });
       expect(inbox1.ok && inbox2.ok).toBe(true);
       if (!inbox1.ok || !inbox2.ok) {

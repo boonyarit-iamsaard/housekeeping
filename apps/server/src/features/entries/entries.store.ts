@@ -273,6 +273,19 @@ async function findCreationReceipt(
   return receipt;
 }
 
+function replayOrConflict(
+  receipt: Readonly<{ requestHash: string; responseBody: unknown; location: string }>,
+  requestHash: string,
+): Result<CreatedEntryResult, EntryError> {
+  if (receipt.requestHash !== requestHash) {
+    return err({ code: "idempotency-conflict" });
+  }
+  return ok({
+    entry: entrySchema.parse(receipt.responseBody),
+    location: receipt.location,
+  });
+}
+
 function buildStaleEntryCondition(today: string): SQL | undefined {
   const staleCutoff = addCalendarDays(today, -(STALE_DAYS_THRESHOLD + 1));
   return and(
@@ -739,13 +752,7 @@ export async function createEntry(
   if (idempotencyKey !== null) {
     const existingReceipt = await findCreationReceipt(db, { userId, idempotencyKey });
     if (existingReceipt !== undefined) {
-      if (existingReceipt.requestHash !== requestHash) {
-        return err({ code: "idempotency-conflict" });
-      }
-      return ok({
-        entry: entrySchema.parse(existingReceipt.responseBody),
-        location: existingReceipt.location,
-      });
+      return replayOrConflict(existingReceipt, requestHash);
     }
   }
 
@@ -815,13 +822,7 @@ export async function createEntry(
     if (idempotencyKey !== null && isPgUniqueViolation(error)) {
       const concurrentReceipt = await findCreationReceipt(db, { userId, idempotencyKey });
       if (concurrentReceipt !== undefined) {
-        if (concurrentReceipt.requestHash !== requestHash) {
-          return err({ code: "idempotency-conflict" });
-        }
-        return ok({
-          entry: entrySchema.parse(concurrentReceipt.responseBody),
-          location: concurrentReceipt.location,
-        });
+        return replayOrConflict(concurrentReceipt, requestHash);
       }
     }
     throw error;

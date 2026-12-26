@@ -219,7 +219,7 @@ export function isDeadlineUrgent({
   return deadline <= addCalendarDays(today, DEADLINE_LOOKAHEAD_DAYS);
 }
 
-export interface EntryMergePatchCurrent {
+export interface EntryMergePatchState {
   status: EntryStatus;
   dateValue: string | null;
   datePrecision: DatePrecision | null;
@@ -234,17 +234,9 @@ export interface EntryMergePatchChanges {
 }
 
 export interface ApplyEntryMergePatchInput {
-  current: Readonly<EntryMergePatchCurrent>;
+  current: Readonly<EntryMergePatchState>;
   patch: Readonly<EntryMergePatchChanges>;
   now: Date;
-}
-
-export interface EntryMergePatchTransition {
-  status: EntryStatus;
-  dateValue: string | null;
-  datePrecision: DatePrecision | null;
-  time: string | null;
-  closedAt: Date | null;
 }
 
 export interface EntryMergePatchError {
@@ -255,7 +247,7 @@ export function applyEntryMergePatch({
   current,
   patch,
   now,
-}: Readonly<ApplyEntryMergePatchInput>): Result<EntryMergePatchTransition, EntryMergePatchError> {
+}: Readonly<ApplyEntryMergePatchInput>): Result<EntryMergePatchState, EntryMergePatchError> {
   let dateValue = current.dateValue;
   let datePrecision = current.datePrecision;
 
