@@ -76,6 +76,11 @@ checks pass. The squash commit's subject is the pull request title (with the
 number added by GitHub), and its body stays empty or holds one trailer passed
 with `--body`, such as `--body "Co-Authored-By: …"`.
 
+Before merging, tick every acceptance criterion the pull request meets on each
+issue it closes. If one stays unmet, comment why on the issue and remove its
+`Closes` line. The `Acceptance criteria` check fails until then, and ticking does
+not re-run it, so re-run the failed job.
+
 ```sh
 gh pr merge <number> --squash --delete-branch
 ```
