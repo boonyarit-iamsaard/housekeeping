@@ -1,0 +1,649 @@
+import type { Database } from "@housekeeping/database/connection";
+import { areas } from "@housekeeping/database/domain";
+import { seedDefaultAreas } from "@housekeeping/database/seed-areas";
+import { createTestUser, setupTestDatabase } from "@housekeeping/database/testing";
+import { computeOverdueSignals } from "@housekeeping/domain/entry";
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import type { CreateEntryInput } from "./entries.schemas.ts";
+import {
+  countEntries,
+  createEntry,
+  deleteEntry,
+  getEntry,
+  listEntries,
+  updateEntry,
+} from "./entries.store.ts";
+
+const { withRollback, committed } = setupTestDatabase();
+
+function makeInput(
+  overrides: Partial<CreateEntryInput> & Pick<CreateEntryInput, "title">,
+): CreateEntryInput {
+  return {
+    body: "",
+    type: "task",
+    status: "open",
+    date: null,
+    time: null,
+    deadline: null,
+    ...overrides,
+  };
+}
+
+async function setupUser(db: Database) {
+  const user = await createTestUser(db);
+  await seedDefaultAreas(db, user.id);
+  const userAreas = await db
+    .select({ id: areas.id, name: areas.name, isProtected: areas.isProtected })
+    .from(areas)
+    .where(eq(areas.userId, user.id));
+  const personal = userAreas.find((a) => a.isProtected);
+  const work = userAreas.find((a) => a.name === "Work");
+  if (personal === undefined || work === undefined) {
+    throw new Error("Expected default Personal and Work areas");
+  }
+  return { userId: user.id, personal, work };
+}
+
+describe("entries.store integration", () => {
+  it("creates entries with defaults, deduplicates tags case-insensitively, and validates area/time", async () => {
+    await withRollback(async (db) => {
+      const { userId, personal } = await setupUser(db);
+      const other = await setupUser(db);
+      const now = new Date("2026-04-15T10:00:00.000Z");
+
+      // Default creation with Personal area and trimmed/deduped tags.
+      const created = await createEntry(db, {
+        userId,
+        input: makeInput({
+          title: "Buy milk",
+          tags: ["Errands", "errands", "Home"],
+        }),
+        now,
+      });
+      expect(created.ok).toBe(true);
+      if (!created.ok) {
+        return;
+      }
+      expect(created.value.location).toBe(`/v1/entries/${created.value.entry.id}`);
+      expect(created.value.entry).toMatchObject({
+        title: "Buy milk",
+        body: "",
+        type: "task",
+        status: "open",
+        area: { id: personal.id, name: "Personal" },
+        date: null,
+        time: null,
+        deadline: null,
+        closedAt: null,
+      });
+      expect(created.value.entry.tags.map((t) => t.name)).toEqual(["Errands", "Home"]);
+      const errandsTagId = created.value.entry.tags[0]?.id;
+
+      // Second entry reusing tag in different case shares the same tag id.
+      const second = await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Pick up parcel", tags: ["ERRANDS"] }),
+        now,
+      });
+      expect(second.ok).toBe(true);
+      if (!second.ok) {
+        return;
+      }
+      expect(second.value.entry.tags).toEqual([{ id: errandsTagId, name: "Errands" }]);
+
+      // Closed initial status sets closedAt.
+      const closed = await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Already done", status: "done" }),
+        now,
+      });
+      expect(closed.ok).toBe(true);
+      if (!closed.ok) {
+        return;
+      }
+      expect(closed.value.entry.closedAt).toBe(now.toISOString());
+
+      // Rejects time on month-precision or null date.
+      const badMonthTime = await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Bad time", date: "2026-05", time: "10:00" }),
+      });
+      expect(badMonthTime).toEqual({ ok: false, error: { code: "invalid-time-date" } });
+
+      const badNullTime = await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Bad null time", time: "10:00" }),
+      });
+      expect(badNullTime).toEqual({ ok: false, error: { code: "invalid-time-date" } });
+
+      // Rejects another user's area.
+      const foreignArea = await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Foreign area", areaId: other.personal.id }),
+      });
+      expect(foreignArea).toEqual({ ok: false, error: { code: "area-not-found" } });
+    });
+  });
+
+  it("enforces idempotency replay, payload conflict, and concurrent race safety", async () => {
+    const db = committed();
+    const { userId } = await setupUser(db);
+    const key = `store-idem-${process.pid}-${Date.now()}`;
+
+    const first = await createEntry(db, {
+      userId,
+      input: makeInput({ title: "Buy milk" }),
+      idempotencyKey: key,
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) {
+      return;
+    }
+
+    const replay = await createEntry(db, {
+      userId,
+      input: makeInput({ title: "Buy milk" }),
+      idempotencyKey: key,
+    });
+    expect(replay).toEqual(first);
+
+    const conflict = await createEntry(db, {
+      userId,
+      input: makeInput({ title: "Buy bread" }),
+      idempotencyKey: key,
+    });
+    expect(conflict).toEqual({ ok: false, error: { code: "idempotency-conflict" } });
+
+    const inbox = await listEntries(db, { userId, view: "inbox" });
+    expect(inbox.items).toHaveLength(1);
+
+    // Concurrent identical requests both resolve to the same entry.
+    const concurrentKey = `store-concurrent-${process.pid}-${Date.now()}`;
+    const [c1, c2] = await Promise.all([
+      createEntry(db, {
+        userId,
+        input: makeInput({ title: "Concurrent capture" }),
+        idempotencyKey: concurrentKey,
+      }),
+      createEntry(db, {
+        userId,
+        input: makeInput({ title: "Concurrent capture" }),
+        idempotencyKey: concurrentKey,
+      }),
+    ]);
+    expect(c1.ok).toBe(true);
+    expect(c2.ok).toBe(true);
+    if (c1.ok && c2.ok) {
+      expect(c1.value.entry.id).toBe(c2.value.entry.id);
+    }
+  });
+
+  it("handles getEntry, updateEntry merge-patch rules, closedAt transitions, tag replacement, deleteEntry, and ownership", async () => {
+    await withRollback(async (db) => {
+      const { userId } = await setupUser(db);
+      const other = await setupUser(db);
+      const t1 = new Date("2026-04-15T10:00:00.000Z");
+      const t2 = new Date("2026-04-16T12:00:00.000Z");
+      const t3 = new Date("2026-04-17T14:00:00.000Z");
+
+      const created = await createEntry(db, {
+        userId,
+        input: makeInput({
+          title: "Dentist",
+          type: "event",
+          date: "2026-05-10",
+          time: "14:30",
+          tags: ["Health", "Errands"],
+        }),
+        now: t1,
+      });
+      expect(created.ok).toBe(true);
+      if (!created.ok) {
+        return;
+      }
+      const entryId = created.value.entry.id;
+
+      // Ownership isolation.
+      expect(await getEntry(db, { userId: other.userId, entryId })).toEqual({
+        ok: false,
+        error: { code: "not-found" },
+      });
+      expect(
+        await updateEntry(db, {
+          userId: other.userId,
+          entryId,
+          patch: { title: "Hijack" },
+        }),
+      ).toEqual({ ok: false, error: { code: "not-found" } });
+      expect(await deleteEntry(db, { userId: other.userId, entryId })).toEqual({
+        ok: false,
+        error: { code: "not-found" },
+      });
+
+      // getEntry computes overdue signals when today is provided.
+      const fetchedOverdue = await getEntry(db, { userId, entryId, today: "2026-05-20" });
+      expect(fetchedOverdue.ok).toBe(true);
+      if (fetchedOverdue.ok) {
+        expect(fetchedOverdue.value).toMatchObject({ daysOverdue: 10, isStale: true });
+      }
+
+      // Invalid area rejected.
+      expect(
+        await updateEntry(db, {
+          userId,
+          entryId,
+          patch: { areaId: other.personal.id },
+        }),
+      ).toEqual({ ok: false, error: { code: "area-not-found" } });
+
+      // Explicit time with month-precision date rejected.
+      expect(
+        await updateEntry(db, {
+          userId,
+          entryId,
+          patch: { date: "2026-05", time: "14:30" },
+        }),
+      ).toEqual({ ok: false, error: { code: "invalid-time-date" } });
+
+      // Switching to month precision without time auto-clears time and preserves tags.
+      const toMonth = await updateEntry(db, {
+        userId,
+        entryId,
+        patch: { date: "2026-05" },
+        now: t2,
+      });
+      expect(toMonth.ok).toBe(true);
+      if (toMonth.ok) {
+        expect(toMonth.value).toMatchObject({ date: "2026-05", time: null });
+        expect(toMonth.value.tags.map((t) => t.name)).toEqual(["Errands", "Health"]);
+      }
+
+      // Closing sets closedAt; done -> dropped preserves closedAt; reopen clears it.
+      const toDone = await updateEntry(db, {
+        userId,
+        entryId,
+        patch: { status: "done" },
+        now: t2,
+      });
+      expect(toDone.ok).toBe(true);
+      if (toDone.ok) {
+        expect(toDone.value).toMatchObject({ status: "done", closedAt: t2.toISOString() });
+      }
+
+      const toDropped = await updateEntry(db, {
+        userId,
+        entryId,
+        patch: { status: "dropped" },
+        now: t3,
+      });
+      expect(toDropped.ok).toBe(true);
+      if (toDropped.ok) {
+        expect(toDropped.value).toMatchObject({ status: "dropped", closedAt: t2.toISOString() });
+      }
+
+      const reopened = await updateEntry(db, {
+        userId,
+        entryId,
+        patch: { status: "open" },
+        now: t3,
+      });
+      expect(reopened.ok).toBe(true);
+      if (reopened.ok) {
+        expect(reopened.value).toMatchObject({ status: "open", closedAt: null });
+      }
+
+      // Tag replacement and clearing.
+      const replaced = await updateEntry(db, {
+        userId,
+        entryId,
+        patch: { tags: ["Medical"] },
+      });
+      expect(replaced.ok).toBe(true);
+      if (replaced.ok) {
+        expect(replaced.value.tags.map((t) => t.name)).toEqual(["Medical"]);
+      }
+
+      const clearedTags = await updateEntry(db, {
+        userId,
+        entryId,
+        patch: { tags: [] },
+      });
+      expect(clearedTags.ok).toBe(true);
+      if (clearedTags.ok) {
+        expect(clearedTags.value.tags).toEqual([]);
+      }
+
+      // Clearing date on a timed entry auto-clears time.
+      await updateEntry(db, {
+        userId,
+        entryId,
+        patch: { date: "2026-05-12", time: "09:00" },
+      });
+      const clearedDate = await updateEntry(db, {
+        userId,
+        entryId,
+        patch: { date: null },
+      });
+      expect(clearedDate.ok).toBe(true);
+      if (clearedDate.ok) {
+        expect(clearedDate.value).toMatchObject({ date: null, time: null });
+      }
+
+      // Delete removes entry.
+      expect(await deleteEntry(db, { userId, entryId })).toEqual({ ok: true, value: undefined });
+      expect(await getEntry(db, { userId, entryId })).toEqual({
+        ok: false,
+        error: { code: "not-found" },
+      });
+    });
+  });
+
+  it("filters and sorts today, inbox, waiting, someday, stale, and future-log views", async () => {
+    await withRollback(async (db) => {
+      const { userId } = await setupUser(db);
+      const today = "2026-04-15";
+
+      const inbox1 = await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Inbox first" }),
+        now: new Date("2026-04-15T01:00:00Z"),
+      });
+      const inbox2 = await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Inbox second" }),
+        now: new Date("2026-04-15T02:00:00Z"),
+      });
+      expect(inbox1.ok && inbox2.ok).toBe(true);
+      if (!inbox1.ok || !inbox2.ok) {
+        return;
+      }
+
+      // Urgent waiting deadline (within 7 days) surfaces first in Today.
+      await createEntry(db, {
+        userId,
+        input: makeInput({
+          title: "Waiting urgent deadline",
+          status: "waiting",
+          deadline: "2026-04-20",
+        }),
+      });
+      // Closed entries with urgent deadlines do NOT surface in Today.
+      await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Done urgent deadline", status: "done", deadline: "2026-04-16" }),
+      });
+      await createEntry(db, {
+        userId,
+        input: makeInput({
+          title: "Dropped urgent deadline",
+          status: "dropped",
+          deadline: "2026-04-16",
+        }),
+      });
+      await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Stale overdue task", date: "2026-04-05" }),
+      });
+      await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Past month task", date: "2026-03" }),
+      });
+      await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Current month task", date: "2026-04" }),
+      });
+      await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Yesterday note", type: "note", date: "2026-04-14" }),
+      });
+      await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Today note", type: "note", date: today }),
+      });
+      await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Today untimed task", date: today }),
+      });
+      await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Morning event", type: "event", date: today, time: "09:00" }),
+      });
+      await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Someday parked", status: "someday", date: "2026-06" }),
+      });
+
+      const inboxRes = await listEntries(db, { userId, view: "inbox" });
+      expect(inboxRes.items.map((i) => i.title)).toEqual(["Inbox second", "Inbox first"]);
+
+      const todayRes = await listEntries(db, { userId, view: "today", today });
+      expect(todayRes.items.map((i) => i.title)).toEqual([
+        "Waiting urgent deadline",
+        "Past month task",
+        "Stale overdue task",
+        "Morning event",
+        "Today note",
+        "Today untimed task",
+      ]);
+
+      const waitingRes = await listEntries(db, { userId, view: "waiting" });
+      expect(waitingRes.items.map((i) => i.title)).toEqual(["Waiting urgent deadline"]);
+
+      const somedayRes = await listEntries(db, { userId, view: "someday" });
+      expect(somedayRes.items.map((i) => i.title)).toEqual(["Someday parked"]);
+
+      const staleRes = await listEntries(db, { userId, view: "stale", today });
+      expect(staleRes.items.map((i) => i.title)).toEqual(["Past month task", "Stale overdue task"]);
+      expect(staleRes.items[0]).toMatchObject({ daysOverdue: 15, isStale: true, date: "2026-03" });
+      expect(staleRes.items[1]).toMatchObject({ daysOverdue: 10, isStale: true });
+
+      // Future Log: month-precision before day-precision, includeClosed toggle.
+      await createEntry(db, {
+        userId,
+        input: makeInput({ title: "May day", date: "2026-05-10" }),
+      });
+      await createEntry(db, {
+        userId,
+        input: makeInput({ title: "May month", date: "2026-05" }),
+      });
+      await createEntry(db, {
+        userId,
+        input: makeInput({ title: "May done", status: "done", date: "2026-05-05" }),
+      });
+
+      const futureDefault = await listEntries(db, { userId, view: "future-log", today });
+      expect(futureDefault.items.map((i) => i.title)).toEqual([
+        "Current month task",
+        "Stale overdue task",
+        "Yesterday note",
+        "Morning event",
+        "Today note",
+        "Today untimed task",
+        "May month",
+        "May day",
+      ]);
+
+      const futureWithClosed = await listEntries(db, {
+        userId,
+        view: "future-log",
+        today,
+        includeClosed: true,
+      });
+      expect(futureWithClosed.items.map((i) => i.title)).toEqual([
+        "Current month task",
+        "Stale overdue task",
+        "Yesterday note",
+        "Morning event",
+        "Today note",
+        "Today untimed task",
+        "May month",
+        "May done",
+        "May day",
+      ]);
+    });
+  });
+
+  it("supports view=all escaped search, filters, and cursor pagination", async () => {
+    await withRollback(async (db) => {
+      const { userId, work } = await setupUser(db);
+
+      const e1 = await createEntry(db, {
+        userId,
+        input: makeInput({
+          title: "Tax 100% filing",
+          body: "Check receipt_2026",
+          type: "task",
+          status: "open",
+          areaId: work.id,
+          tags: ["finance"],
+        }),
+      });
+      const e2 = await createEntry(db, {
+        userId,
+        input: makeInput({
+          title: "Team offsite",
+          body: "Book venue",
+          type: "event",
+          status: "waiting",
+          areaId: work.id,
+          tags: ["team"],
+        }),
+      });
+      const e3 = await createEntry(db, {
+        userId,
+        input: makeInput({
+          title: "Completed memo",
+          body: "1000 dollars approved",
+          type: "note",
+          status: "done",
+          tags: ["finance"],
+        }),
+      });
+      const e4 = await createEntry(db, {
+        userId,
+        input: makeInput({
+          title: "Old idea",
+          body: "Skip this",
+          type: "task",
+          status: "dropped",
+        }),
+      });
+      expect(e1.ok && e2.ok && e3.ok && e4.ok).toBe(true);
+      if (!e1.ok || !e2.ok || !e3.ok || !e4.ok) {
+        return;
+      }
+
+      const financeTagId = e1.value.entry.tags[0]?.id;
+      expect(financeTagId).toBeDefined();
+
+      // Escaped ILIKE search.
+      const percent = await listEntries(db, { userId, view: "all", q: "100%" });
+      expect(percent.items.map((i) => i.id)).toEqual([e1.value.entry.id]);
+
+      const underscore = await listEntries(db, { userId, view: "all", q: "receipt_" });
+      expect(underscore.items.map((i) => i.id)).toEqual([e1.value.entry.id]);
+
+      // Status, type, area, and tag filters.
+      const active = await listEntries(db, {
+        userId,
+        view: "all",
+        statuses: ["open", "waiting", "someday"],
+      });
+      expect(active.items.map((i) => i.id).sort()).toEqual(
+        [e1.value.entry.id, e2.value.entry.id].sort(),
+      );
+
+      const events = await listEntries(db, { userId, view: "all", type: "event" });
+      expect(events.items.map((i) => i.id)).toEqual([e2.value.entry.id]);
+
+      const inWork = await listEntries(db, { userId, view: "all", areaId: work.id });
+      expect(inWork.items.map((i) => i.id).sort()).toEqual(
+        [e1.value.entry.id, e2.value.entry.id].sort(),
+      );
+
+      const tagged = await listEntries(db, { userId, view: "all", tagId: financeTagId });
+      expect(tagged.items.map((i) => i.id).sort()).toEqual(
+        [e1.value.entry.id, e3.value.entry.id].sort(),
+      );
+
+      // Cursor pagination across all 4 entries with limit = 2.
+      const page1 = await listEntries(db, { userId, view: "all", limit: 2 });
+      expect(page1.items).toHaveLength(2);
+      expect(page1.nextCursor).not.toBeNull();
+      if (page1.nextCursor === null) {
+        return;
+      }
+
+      const rawCursor = JSON.parse(Buffer.from(page1.nextCursor, "base64url").toString("utf8"));
+      const page2 = await listEntries(db, { userId, view: "all", limit: 2, cursor: rawCursor });
+      expect(page2.items).toHaveLength(2);
+      expect(page2.nextCursor).toBeNull();
+
+      const combinedIds = [...page1.items.map((i) => i.id), ...page2.items.map((i) => i.id)];
+      expect(new Set(combinedIds).size).toBe(4);
+    });
+  });
+
+  it("matches SQL countEntries exactly against domain computeOverdueSignals across leap-year and boundary dates", async () => {
+    const matrix: readonly Pick<CreateEntryInput, "title" | "type" | "status" | "date">[] = [
+      // Inbox candidates
+      { title: "Undated open task", type: "task", status: "open", date: null },
+      { title: "Undated open note", type: "note", status: "open", date: null },
+      // Non-open undated (not inbox)
+      { title: "Undated waiting", type: "task", status: "waiting", date: null },
+      { title: "Undated someday", type: "task", status: "someday", date: null },
+      { title: "Undated done", type: "task", status: "done", date: null },
+      { title: "Undated dropped", type: "task", status: "dropped", date: null },
+      // Day-precision boundary around 7 vs 8 days overdue for today = 2024-03-08 (leap year Feb 29)
+      { title: "7d overdue day task", type: "task", status: "open", date: "2024-03-01" },
+      { title: "8d overdue day task", type: "task", status: "open", date: "2024-02-29" },
+      { title: "8d overdue day event", type: "event", status: "open", date: "2024-02-29" },
+      { title: "Old overdue note", type: "note", status: "open", date: "2024-01-01" },
+      { title: "Old done task", type: "task", status: "done", date: "2024-01-01" },
+      { title: "Old dropped event", type: "event", status: "dropped", date: "2024-01-01" },
+      // Month-precision leap-year and non-leap-year boundaries
+      { title: "Leap Feb 2024 month task", type: "task", status: "open", date: "2024-02" },
+      { title: "Jan 2024 month event", type: "event", status: "open", date: "2024-01" },
+      { title: "Non-leap Feb 2025 month task", type: "task", status: "open", date: "2025-02" },
+    ];
+
+    const referenceDates = ["2024-03-07", "2024-03-08", "2024-03-09", "2025-03-07", "2025-03-08"];
+
+    await withRollback(async (db) => {
+      const { userId } = await setupUser(db);
+
+      for (const spec of matrix) {
+        const res = await createEntry(db, { userId, input: makeInput(spec) });
+        expect(res.ok).toBe(true);
+      }
+
+      for (const today of referenceDates) {
+        const expectedInbox = matrix.filter(
+          (row) => row.status === "open" && row.date === null,
+        ).length;
+        const expectedStale = matrix.filter(
+          (row) =>
+            computeOverdueSignals({
+              type: row.type,
+              status: row.status,
+              date: row.date,
+              today,
+            }).isStale,
+        ).length;
+
+        const actual = await countEntries(db, { userId, today });
+        expect(actual, `counts mismatch for today=${today}`).toEqual({
+          inbox: expectedInbox,
+          stale: expectedStale,
+        });
+
+        const staleView = await listEntries(db, { userId, view: "stale", today });
+        expect(staleView.items, `stale view mismatch for today=${today}`).toHaveLength(
+          actual.stale,
+        );
+      }
+    });
+  });
+});

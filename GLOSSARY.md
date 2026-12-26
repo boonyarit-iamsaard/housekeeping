@@ -75,7 +75,7 @@ _Avoid_: Due Date, Scheduled Date
 An optional local wall-clock time of day on a day-precision **Date**, used to anchor time-specific **Event**s and **Task**s without modeling durations or ranges.
 
 **Deadline**:
-An optional date-only hard external cutoff where missing an **Entry** carries a real external cost. Urgency surfaces for **Open** and **Waiting** entries.
+An optional date-only hard external cutoff where missing an **Entry** carries a real external cost. Urgency surfaces for **Open** and **Waiting** entries within 7 calendar days (including past-due deadlines).
 _Avoid_: Due Date
 
 **Inbox**:

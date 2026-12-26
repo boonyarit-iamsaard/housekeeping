@@ -1,3 +1,6 @@
+import { err, ok } from "./result.ts";
+import type { Result } from "./result.ts";
+
 export const ENTRY_TYPES = ["task", "event", "note"] as const;
 export type EntryType = (typeof ENTRY_TYPES)[number];
 
@@ -8,6 +11,7 @@ export const DATE_PRECISIONS = ["day", "month"] as const;
 export type DatePrecision = (typeof DATE_PRECISIONS)[number];
 
 export const STALE_DAYS_THRESHOLD = 7;
+export const DEADLINE_LOOKAHEAD_DAYS = 7;
 export const FUTURE_LOG_HORIZON_MONTHS = 12;
 
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -193,4 +197,103 @@ export function computeOverdueSignals({
     daysOverdue,
     isStale: daysOverdue > STALE_DAYS_THRESHOLD,
   };
+}
+
+export interface DeadlineUrgencyInput {
+  status: EntryStatus;
+  deadline: string | null;
+  today: string;
+}
+
+export function isDeadlineUrgent({
+  status,
+  deadline,
+  today,
+}: Readonly<DeadlineUrgencyInput>): boolean {
+  if (deadline === null) {
+    return false;
+  }
+  if (status !== "open" && status !== "waiting") {
+    return false;
+  }
+  return deadline <= addCalendarDays(today, DEADLINE_LOOKAHEAD_DAYS);
+}
+
+export interface EntryMergePatchCurrent {
+  status: EntryStatus;
+  dateValue: string | null;
+  datePrecision: DatePrecision | null;
+  time: string | null;
+  closedAt: Date | null;
+}
+
+export interface EntryMergePatchChanges {
+  status?: EntryStatus;
+  date?: string | null;
+  time?: string | null;
+}
+
+export interface ApplyEntryMergePatchInput {
+  current: Readonly<EntryMergePatchCurrent>;
+  patch: Readonly<EntryMergePatchChanges>;
+  now: Date;
+}
+
+export interface EntryMergePatchTransition {
+  status: EntryStatus;
+  dateValue: string | null;
+  datePrecision: DatePrecision | null;
+  time: string | null;
+  closedAt: Date | null;
+}
+
+export interface EntryMergePatchError {
+  code: "invalid-time-date";
+}
+
+export function applyEntryMergePatch({
+  current,
+  patch,
+  now,
+}: Readonly<ApplyEntryMergePatchInput>): Result<EntryMergePatchTransition, EntryMergePatchError> {
+  let dateValue = current.dateValue;
+  let datePrecision = current.datePrecision;
+
+  if (patch.date !== undefined) {
+    if (patch.date === null) {
+      dateValue = null;
+      datePrecision = null;
+    } else {
+      const parsed = parseEntryDate(patch.date);
+      if (parsed === null) {
+        throw new Error(`Invalid entry date: ${patch.date}`);
+      }
+      dateValue = parsed.dateValue;
+      datePrecision = parsed.datePrecision;
+    }
+  }
+
+  let time = current.time;
+  if (patch.time !== undefined) {
+    if (patch.time !== null && datePrecision !== "day") {
+      return err({ code: "invalid-time-date" });
+    }
+    time = patch.time;
+  } else if (datePrecision !== "day") {
+    time = null;
+  }
+
+  const status = patch.status ?? current.status;
+  let closedAt = current.closedAt;
+  if (patch.status !== undefined) {
+    const wasClosed = isClosedEntryStatus(current.status);
+    const willBeClosed = isClosedEntryStatus(status);
+    if (!wasClosed && willBeClosed) {
+      closedAt = now;
+    } else if (wasClosed && !willBeClosed) {
+      closedAt = null;
+    }
+  }
+
+  return ok({ status, dateValue, datePrecision, time, closedAt });
 }

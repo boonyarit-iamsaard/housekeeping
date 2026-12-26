@@ -1,13 +1,9 @@
-import { createHash } from "node:crypto";
 import type { Database } from "@housekeeping/database/connection";
-import { creationReceipts, entries } from "@housekeeping/database/domain";
-import { formatEntryDate, isClosedEntryStatus, parseEntryDate } from "@housekeeping/domain/entry";
-import { and, eq } from "drizzle-orm";
+import type { Context } from "hono";
 import { Hono } from "hono";
 import { describeRoute, resolver } from "hono-openapi";
 import type { AuthenticatedEnv } from "../../core/auth/session.ts";
 import { describeProblemResponse } from "../../core/http/openapi.ts";
-import { isPgUniqueViolation } from "../../core/http/pg-errors.ts";
 import {
   createProblemResponse,
   getProblemOptionsForStatus,
@@ -17,14 +13,6 @@ import {
   createQueryMiddleware,
   createResourceParamMiddleware,
 } from "../../core/http/request-validation.ts";
-import {
-  countEntries,
-  findEntryById,
-  findUserArea,
-  listEntriesForView,
-  syncEntryTags,
-} from "./entries.repository.ts";
-import type { EntryResponse } from "./entries.schemas.ts";
 import {
   createEntryRequestSchema,
   entryCountsResponseSchema,
@@ -36,15 +24,15 @@ import {
   listEntriesQuerySchema,
   updateEntryRequestSchema,
 } from "./entries.schemas.ts";
-
-function hashCreatePayload(payload: Readonly<Record<string, unknown>>): string {
-  const keys = Object.keys(payload).sort();
-  const canonical: Record<string, unknown> = {};
-  for (const key of keys) {
-    canonical[key] = payload[key];
-  }
-  return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
-}
+import type { EntryError } from "./entries.store.ts";
+import {
+  countEntries,
+  createEntry,
+  deleteEntry,
+  getEntry,
+  listEntries,
+  updateEntry,
+} from "./entries.store.ts";
 
 type ParsedIdempotencyKey =
   | { kind: "absent" }
@@ -60,6 +48,32 @@ function parseIdempotencyKey(headerValue: string | undefined): ParsedIdempotency
     return { kind: "invalid" };
   }
   return { kind: "valid", value: trimmed };
+}
+
+function mapEntryError(c: Context<AuthenticatedEnv>, error: EntryError) {
+  switch (error.code) {
+    case "not-found":
+      return createProblemResponse(c, getProblemOptionsForStatus(404));
+    case "area-not-found":
+      return createProblemResponse(c, {
+        ...getProblemOptionsForStatus(422),
+        errors: [{ pointer: "#/areaId", code: "area-not-found" }],
+      });
+    case "invalid-time-date":
+      return createProblemResponse(c, {
+        ...getProblemOptionsForStatus(422),
+        errors: [{ pointer: "#/time", code: "invalid-time-date" }],
+      });
+    case "idempotency-conflict":
+      return createProblemResponse(c, {
+        ...getProblemOptionsForStatus(409),
+        detail: "Idempotency-Key was already used with a different request payload.",
+      });
+    default: {
+      const exhaustive: never = error;
+      throw new Error(`Unhandled EntryError: ${JSON.stringify(exhaustive)}`);
+    }
+  }
 }
 
 export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
@@ -120,7 +134,7 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
           }
           const { view, today, includeClosed, status, type, areaId, tagId, q, cursor, limit } =
             c.req.valid("query");
-          const result = await listEntriesForView(db, {
+          const result = await listEntries(db, {
             userId: c.get("session").user.id,
             view,
             today,
@@ -168,8 +182,6 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
           if (db === undefined) {
             throw new Error("Database is not configured");
           }
-          const userId = c.get("session").user.id;
-          const input = c.req.valid("json");
           const parsedKey = parseIdempotencyKey(c.req.header("Idempotency-Key"));
           if (parsedKey.kind === "invalid") {
             return createProblemResponse(c, {
@@ -177,151 +189,18 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
               detail: "Idempotency-Key header must be between 1 and 255 non-whitespace characters.",
             });
           }
-          const idempotencyKey = parsedKey.kind === "valid" ? parsedKey.value : null;
 
-          const requestHash =
-            idempotencyKey === null
-              ? ""
-              : hashCreatePayload({
-                  title: input.title,
-                  body: input.body,
-                  type: input.type,
-                  status: input.status,
-                  areaId: input.areaId ?? null,
-                  tags: input.tags ?? [],
-                  date: input.date,
-                  time: input.time,
-                  deadline: input.deadline,
-                });
-
-          async function lookupReceipt() {
-            if (db === undefined || idempotencyKey === null) {
-              return undefined;
-            }
-            const [receipt] = await db
-              .select({
-                requestHash: creationReceipts.requestHash,
-                responseBody: creationReceipts.responseBody,
-                location: creationReceipts.location,
-              })
-              .from(creationReceipts)
-              .where(
-                and(
-                  eq(creationReceipts.userId, userId),
-                  eq(creationReceipts.idempotencyKey, idempotencyKey),
-                ),
-              )
-              .limit(1);
-            return receipt;
+          const result = await createEntry(db, {
+            userId: c.get("session").user.id,
+            input: c.req.valid("json"),
+            idempotencyKey: parsedKey.kind === "valid" ? parsedKey.value : null,
+          });
+          if (!result.ok) {
+            return mapEntryError(c, result.error);
           }
 
-          if (idempotencyKey !== null) {
-            const existingReceipt = await lookupReceipt();
-            if (existingReceipt !== undefined) {
-              if (existingReceipt.requestHash !== requestHash) {
-                return createProblemResponse(c, {
-                  ...getProblemOptionsForStatus(409),
-                  detail: "Idempotency-Key was already used with a different request payload.",
-                });
-              }
-              c.header("Location", existingReceipt.location);
-              return c.json(existingReceipt.responseBody as EntryResponse, 201);
-            }
-          }
-
-          const area = await findUserArea(db, { userId, areaId: input.areaId });
-          if (area === null) {
-            return createProblemResponse(c, {
-              ...getProblemOptionsForStatus(422),
-              errors: [{ pointer: "#/areaId", code: "area-not-found" }],
-            });
-          }
-
-          const parsedDate = input.date === null ? null : parseEntryDate(input.date);
-          const closedAt = isClosedEntryStatus(input.status) ? new Date() : null;
-
-          let created: { responseBody: EntryResponse; location: string };
-          try {
-            created = await db.transaction(async (tx) => {
-              const [row] = await tx
-                .insert(entries)
-                .values({
-                  userId,
-                  title: input.title,
-                  body: input.body,
-                  type: input.type,
-                  status: input.status,
-                  areaId: area.id,
-                  dateValue: parsedDate?.dateValue ?? null,
-                  datePrecision: parsedDate?.datePrecision ?? null,
-                  time: input.time,
-                  deadline: input.deadline,
-                  closedAt,
-                })
-                .returning();
-
-              if (row === undefined) {
-                throw new Error("Failed to insert entry");
-              }
-
-              const syncedTags = await syncEntryTags(tx, {
-                userId,
-                entryId: row.id,
-                tagNames: input.tags ?? [],
-                replace: false,
-              });
-
-              const responseBody: EntryResponse = {
-                id: row.id,
-                title: row.title,
-                body: row.body,
-                type: row.type,
-                status: row.status,
-                area: { id: area.id, name: area.name },
-                tags: syncedTags,
-                date: formatEntryDate(row.dateValue, row.datePrecision),
-                time: row.time === null ? null : row.time.slice(0, 5),
-                deadline: row.deadline,
-                daysOverdue: null,
-                isStale: false,
-                closedAt: row.closedAt === null ? null : row.closedAt.toISOString(),
-                createdAt: row.createdAt.toISOString(),
-                updatedAt: row.updatedAt.toISOString(),
-              };
-
-              const location = `/v1/entries/${row.id}`;
-              if (idempotencyKey !== null) {
-                await tx.insert(creationReceipts).values({
-                  userId,
-                  idempotencyKey,
-                  requestHash,
-                  responseStatus: 201,
-                  responseBody,
-                  location,
-                });
-              }
-
-              return { responseBody, location };
-            });
-          } catch (error: unknown) {
-            if (idempotencyKey !== null && isPgUniqueViolation(error)) {
-              const concurrentReceipt = await lookupReceipt();
-              if (concurrentReceipt !== undefined) {
-                if (concurrentReceipt.requestHash !== requestHash) {
-                  return createProblemResponse(c, {
-                    ...getProblemOptionsForStatus(409),
-                    detail: "Idempotency-Key was already used with a different request payload.",
-                  });
-                }
-                c.header("Location", concurrentReceipt.location);
-                return c.json(concurrentReceipt.responseBody as EntryResponse, 201);
-              }
-            }
-            throw error;
-          }
-
-          c.header("Location", created.location);
-          return c.json(created.responseBody, 201);
+          c.header("Location", result.value.location);
+          return c.json(result.value.entry, 201);
         },
       )
       .get(
@@ -350,15 +229,15 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
           }
           const { id } = c.req.valid("param");
           const { today } = c.req.valid("query");
-          const entry = await findEntryById(db, {
+          const result = await getEntry(db, {
             userId: c.get("session").user.id,
             entryId: id,
             today,
           });
-          if (entry === null) {
-            return createProblemResponse(c, getProblemOptionsForStatus(404));
+          if (!result.ok) {
+            return mapEntryError(c, result.error);
           }
-          return c.json(entry, 200);
+          return c.json(result.value, 200);
         },
       )
       .patch(
@@ -387,103 +266,16 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
           if (db === undefined) {
             throw new Error("Database is not configured");
           }
-          const userId = c.get("session").user.id;
           const { id } = c.req.valid("param");
-          const patch = c.req.valid("json");
-
-          const [existing] = await db
-            .select()
-            .from(entries)
-            .where(and(eq(entries.id, id), eq(entries.userId, userId)))
-            .limit(1);
-
-          if (existing === undefined) {
-            return createProblemResponse(c, getProblemOptionsForStatus(404));
-          }
-
-          if (patch.areaId !== undefined) {
-            const targetArea = await findUserArea(db, { userId, areaId: patch.areaId });
-            if (targetArea === null) {
-              return createProblemResponse(c, {
-                ...getProblemOptionsForStatus(422),
-                errors: [{ pointer: "#/areaId", code: "area-not-found" }],
-              });
-            }
-          }
-
-          let nextDateValue = existing.dateValue;
-          let nextDatePrecision = existing.datePrecision;
-          if (patch.date !== undefined) {
-            if (patch.date === null) {
-              nextDateValue = null;
-              nextDatePrecision = null;
-            } else {
-              const parsed = parseEntryDate(patch.date);
-              nextDateValue = parsed?.dateValue ?? null;
-              nextDatePrecision = parsed?.datePrecision ?? null;
-            }
-          }
-
-          let nextTime = existing.time === null ? null : existing.time.slice(0, 5);
-          if (patch.time !== undefined) {
-            if (patch.time !== null && nextDatePrecision !== "day") {
-              return createProblemResponse(c, {
-                ...getProblemOptionsForStatus(422),
-                errors: [{ pointer: "#/time", code: "invalid-time-date" }],
-              });
-            }
-            nextTime = patch.time;
-          } else if (nextDatePrecision !== "day") {
-            // Clearing date or switching to month precision without explicit time auto-clears time.
-            nextTime = null;
-          }
-
-          const nextStatus = patch.status ?? existing.status;
-          let nextClosedAt = existing.closedAt;
-          if (patch.status !== undefined) {
-            const wasClosed = isClosedEntryStatus(existing.status);
-            const willBeClosed = isClosedEntryStatus(nextStatus);
-            if (!wasClosed && willBeClosed) {
-              nextClosedAt = new Date();
-            } else if (wasClosed && !willBeClosed) {
-              nextClosedAt = null;
-            }
-          }
-
-          const updated = await db.transaction(async (tx) => {
-            await tx
-              .update(entries)
-              .set({
-                title: patch.title ?? existing.title,
-                body: patch.body ?? existing.body,
-                type: patch.type ?? existing.type,
-                status: nextStatus,
-                areaId: patch.areaId ?? existing.areaId,
-                dateValue: nextDateValue,
-                datePrecision: nextDatePrecision,
-                time: nextTime,
-                deadline: patch.deadline === undefined ? existing.deadline : patch.deadline,
-                closedAt: nextClosedAt,
-                updatedAt: new Date(),
-              })
-              .where(and(eq(entries.id, id), eq(entries.userId, userId)));
-
-            if (patch.tags !== undefined) {
-              await syncEntryTags(tx, {
-                userId,
-                entryId: id,
-                tagNames: patch.tags,
-                replace: true,
-              });
-            }
-
-            return findEntryById(tx, { userId, entryId: id });
+          const result = await updateEntry(db, {
+            userId: c.get("session").user.id,
+            entryId: id,
+            patch: c.req.valid("json"),
           });
-
-          if (updated === null) {
-            return createProblemResponse(c, getProblemOptionsForStatus(404));
+          if (!result.ok) {
+            return mapEntryError(c, result.error);
           }
-          return c.json(updated, 200);
+          return c.json(result.value, 200);
         },
       )
       .delete(
@@ -505,16 +297,13 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
           if (db === undefined) {
             throw new Error("Database is not configured");
           }
-          const userId = c.get("session").user.id;
           const { id } = c.req.valid("param");
-
-          const deleted = await db
-            .delete(entries)
-            .where(and(eq(entries.id, id), eq(entries.userId, userId)))
-            .returning({ id: entries.id });
-
-          if (deleted.length === 0) {
-            return createProblemResponse(c, getProblemOptionsForStatus(404));
+          const result = await deleteEntry(db, {
+            userId: c.get("session").user.id,
+            entryId: id,
+          });
+          if (!result.ok) {
+            return mapEntryError(c, result.error);
           }
           return c.body(null, 204);
         },

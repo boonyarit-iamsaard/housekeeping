@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   addCalendarDays,
   addCalendarMonths,
+  applyEntryMergePatch,
   buildFutureLogMonths,
   computeOverdueSignals,
+  DEADLINE_LOOKAHEAD_DAYS,
   diffCalendarDays,
   endOfMonth,
   formatEntryDate,
   FUTURE_LOG_HORIZON_MONTHS,
   isClosedEntryStatus,
+  isDeadlineUrgent,
   isValidIsoDate,
   isValidIsoMonth,
   isValidWallTime,
@@ -268,5 +271,254 @@ describe("computeOverdueSignals", () => {
         today: "2026-01-08",
       }),
     ).toEqual({ daysOverdue: 8, isStale: true });
+  });
+});
+
+describe("isDeadlineUrgent", () => {
+  it("exposes a 7-day deadline lookahead window", () => {
+    expect(DEADLINE_LOOKAHEAD_DAYS).toBe(7);
+  });
+
+  it("flags open and waiting entries with deadlines past due or within 7 days", () => {
+    const today = "2026-04-15";
+
+    for (const status of ["open", "waiting"] as const) {
+      expect(isDeadlineUrgent({ status, deadline: "2026-04-10", today })).toBe(true);
+      expect(isDeadlineUrgent({ status, deadline: "2026-04-15", today })).toBe(true);
+      expect(isDeadlineUrgent({ status, deadline: "2026-04-22", today })).toBe(true);
+      expect(isDeadlineUrgent({ status, deadline: "2026-04-23", today })).toBe(false);
+    }
+  });
+
+  it("returns false for someday, done, dropped, and null deadlines", () => {
+    const today = "2026-04-15";
+
+    for (const status of ["someday", "done", "dropped"] as const) {
+      expect(isDeadlineUrgent({ status, deadline: "2026-04-10", today })).toBe(false);
+      expect(isDeadlineUrgent({ status, deadline: "2026-04-15", today })).toBe(false);
+      expect(isDeadlineUrgent({ status, deadline: "2026-04-18", today })).toBe(false);
+    }
+
+    for (const status of ["open", "waiting", "someday", "done", "dropped"] as const) {
+      expect(isDeadlineUrgent({ status, deadline: null, today })).toBe(false);
+    }
+  });
+});
+
+describe("applyEntryMergePatch", () => {
+  const now = new Date("2026-04-15T10:00:00.000Z");
+  const priorClosedAt = new Date("2026-04-10T08:00:00.000Z");
+
+  it("preserves existing fields when patch omits date, time, and status", () => {
+    const current = {
+      status: "open" as const,
+      dateValue: "2026-04-20",
+      datePrecision: "day" as const,
+      time: "09:30",
+      closedAt: null,
+    };
+
+    const result = applyEntryMergePatch({ current, patch: {}, now });
+    expect(result).toEqual({ ok: true, value: current });
+  });
+
+  it("auto-clears time when switching from day precision to month precision or clearing date", () => {
+    const current = {
+      status: "open" as const,
+      dateValue: "2026-05-10",
+      datePrecision: "day" as const,
+      time: "14:30",
+      closedAt: null,
+    };
+
+    expect(applyEntryMergePatch({ current, patch: { date: "2026-05" }, now })).toEqual({
+      ok: true,
+      value: {
+        status: "open",
+        dateValue: "2026-05-01",
+        datePrecision: "month",
+        time: null,
+        closedAt: null,
+      },
+    });
+
+    expect(applyEntryMergePatch({ current, patch: { date: null }, now })).toEqual({
+      ok: true,
+      value: {
+        status: "open",
+        dateValue: null,
+        datePrecision: null,
+        time: null,
+        closedAt: null,
+      },
+    });
+  });
+
+  it("rejects explicit non-null time without a day-precision date", () => {
+    const dayEntry = {
+      status: "open" as const,
+      dateValue: "2026-05-10",
+      datePrecision: "day" as const,
+      time: "14:30",
+      closedAt: null,
+    };
+    const monthEntry = {
+      status: "open" as const,
+      dateValue: "2026-05-01",
+      datePrecision: "month" as const,
+      time: null,
+      closedAt: null,
+    };
+    const undatedEntry = {
+      status: "open" as const,
+      dateValue: null,
+      datePrecision: null,
+      time: null,
+      closedAt: null,
+    };
+
+    expect(
+      applyEntryMergePatch({ current: dayEntry, patch: { date: "2026-05", time: "14:30" }, now }),
+    ).toEqual({ ok: false, error: { code: "invalid-time-date" } });
+
+    expect(
+      applyEntryMergePatch({ current: dayEntry, patch: { date: null, time: "14:30" }, now }),
+    ).toEqual({ ok: false, error: { code: "invalid-time-date" } });
+
+    expect(applyEntryMergePatch({ current: monthEntry, patch: { time: "09:00" }, now })).toEqual({
+      ok: false,
+      error: { code: "invalid-time-date" },
+    });
+
+    expect(applyEntryMergePatch({ current: undatedEntry, patch: { time: "09:00" }, now })).toEqual({
+      ok: false,
+      error: { code: "invalid-time-date" },
+    });
+  });
+
+  it("allows explicit null time on month or cleared dates and paired day date with time", () => {
+    const current = {
+      status: "open" as const,
+      dateValue: "2026-05-10",
+      datePrecision: "day" as const,
+      time: "14:30",
+      closedAt: null,
+    };
+
+    expect(applyEntryMergePatch({ current, patch: { date: "2026-05", time: null }, now })).toEqual({
+      ok: true,
+      value: {
+        status: "open",
+        dateValue: "2026-05-01",
+        datePrecision: "month",
+        time: null,
+        closedAt: null,
+      },
+    });
+
+    expect(applyEntryMergePatch({ current, patch: { date: null, time: null }, now })).toEqual({
+      ok: true,
+      value: {
+        status: "open",
+        dateValue: null,
+        datePrecision: null,
+        time: null,
+        closedAt: null,
+      },
+    });
+
+    const undated = {
+      status: "open" as const,
+      dateValue: null,
+      datePrecision: null,
+      time: null,
+      closedAt: null,
+    };
+    expect(
+      applyEntryMergePatch({ current: undated, patch: { date: "2026-05-12", time: "08:15" }, now }),
+    ).toEqual({
+      ok: true,
+      value: {
+        status: "open",
+        dateValue: "2026-05-12",
+        datePrecision: "day",
+        time: "08:15",
+        closedAt: null,
+      },
+    });
+  });
+
+  it("manages closedAt transitions across open, waiting, someday, done, and dropped", () => {
+    const base = {
+      dateValue: "2026-05-10",
+      datePrecision: "day" as const,
+      time: null,
+    };
+
+    for (const activeStatus of ["open", "waiting", "someday"] as const) {
+      for (const closedStatus of ["done", "dropped"] as const) {
+        expect(
+          applyEntryMergePatch({
+            current: { ...base, status: activeStatus, closedAt: null },
+            patch: { status: closedStatus },
+            now,
+          }),
+        ).toEqual({
+          ok: true,
+          value: { ...base, status: closedStatus, closedAt: now },
+        });
+      }
+    }
+
+    // Switching between closed statuses preserves existing closedAt.
+    expect(
+      applyEntryMergePatch({
+        current: { ...base, status: "done", closedAt: priorClosedAt },
+        patch: { status: "dropped" },
+        now,
+      }),
+    ).toEqual({
+      ok: true,
+      value: { ...base, status: "dropped", closedAt: priorClosedAt },
+    });
+
+    expect(
+      applyEntryMergePatch({
+        current: { ...base, status: "dropped", closedAt: priorClosedAt },
+        patch: { status: "done" },
+        now,
+      }),
+    ).toEqual({
+      ok: true,
+      value: { ...base, status: "done", closedAt: priorClosedAt },
+    });
+
+    // Reopening from any closed status clears closedAt.
+    for (const closedStatus of ["done", "dropped"] as const) {
+      for (const activeStatus of ["open", "waiting", "someday"] as const) {
+        expect(
+          applyEntryMergePatch({
+            current: { ...base, status: closedStatus, closedAt: priorClosedAt },
+            patch: { status: activeStatus },
+            now,
+          }),
+        ).toEqual({
+          ok: true,
+          value: { ...base, status: activeStatus, closedAt: null },
+        });
+      }
+    }
+
+    // Omitting status preserves closedAt.
+    expect(
+      applyEntryMergePatch({
+        current: { ...base, status: "done", closedAt: priorClosedAt },
+        patch: { date: "2026-05-11" },
+        now,
+      }),
+    ).toEqual({
+      ok: true,
+      value: { ...base, dateValue: "2026-05-11", status: "done", closedAt: priorClosedAt },
+    });
   });
 });
