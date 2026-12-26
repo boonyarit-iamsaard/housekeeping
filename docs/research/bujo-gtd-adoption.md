@@ -142,11 +142,13 @@ No schema change. The existing `future-log` API view starts at the current month
 | Tickler file              | Covered: Date, at day or month precision               | Keep      | "When you plan to look at it" is a tickler                  | None                                 |
 | Weekly Review             | Partly: lists only, no calendar                        | **Adapt** | Add last week and the weeks ahead                           | None; update the `GLOSSARY.md` entry |
 
-## Open questions
+## Resolved questions
 
-1. **Should Week be the default on desktop?** We suggest yes, because Month overlaps more with Future Log.
-2. **Should a Waiting entry reach Today on its Date?** Today it does so only through a Deadline, so a "chase this on Friday" Date appears on Calendar but not in Today. GTD's weekly check covers this if Weekly Reset happens. Changing it alters the meaning of Waiting in `GLOSSARY.md`.
-3. **What happens when a Someday entry is given a Date?** Calendar shows only Open and Waiting. This matters only if Someday entries can ever be dragged; we suggest they cannot.
+The [Calendar and app shell spec](https://github.com/boonyarit-iamsaard/housekeeping/issues/69) settled the questions this research left open.
+
+1. **Should Week be the default on desktop?** Yes. Month overlaps more with Future Log.
+2. **Should a Waiting entry reach Today on its Date?** Yes, when the Date has day precision. It stays in Today until changed, and never counts as overdue or Stale. A month-precision Date does not bring it into Today. `GLOSSARY.md` defines this under Waiting.
+3. **What happens when a Someday entry is given a Date?** It stays out of Calendar, so it can never be dragged there.
 
 ## Sources and limits
 
