@@ -46,10 +46,11 @@ Date you plan to look at something.
   API origin.
 - **Confirmed:** a calendar view is missing and wanted. This reverses the "no
   calendar grid in v1" decision in #24.
-- **Open:** whether the calendar sits beside Future Log, inside it, or replaces it.
-- **Open:** which desktop powers to add: bulk triage, keyboard triage, a sortable
-  table, a persistent detail pane, or a mix. #34 deferred the first two.
-- **Open:** whether the phone version should be installable.
+- **Confirmed:** Calendar sits beside Future Log, with Month and Week. Desktop opens on
+  Week; the phone shows the month and a day list.
+- **Confirmed:** desktop adds a sortable table, a docked detail pane, and bulk status
+  and Date changes. Keyboard triage stays out.
+- **Confirmed:** the phone version is installable, without offline use or notifications.
 
 ## Brand Commitments
 
