@@ -1,6 +1,18 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
-import { CalendarDays, Inbox, LogOut, Plus } from "lucide-react";
-import { useState } from "react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  FolderKanban,
+  Hourglass,
+  Inbox,
+  List,
+  LogOut,
+  MoreHorizontal,
+  Plus,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/core/auth/client";
 import { readSession, resetSessionCache } from "@/core/auth/session";
@@ -23,8 +35,23 @@ function AppLayout() {
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const { data: counts } = useEntryCountsQuery();
   const inboxCount = counts?.inbox ?? 0;
+  const staleCount = counts?.stale ?? 0;
+
+  useEffect(() => {
+    if (!moreOpen) {
+      return;
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMoreOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [moreOpen]);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -57,34 +84,79 @@ function AppLayout() {
           </Button>
         </div>
 
-        <nav className="flex-1 space-y-1 px-2" aria-label="Main navigation">
-          <Link
-            to="/today"
-            activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
-            className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <CalendarDays className="size-4" />
-            <span>Today</span>
-          </Link>
+        <nav className="flex-1 space-y-5 px-2" aria-label="Main navigation">
+          <div className="space-y-1">
+            <Link
+              to="/today"
+              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
+              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <CalendarDays className="size-4" />
+              <span>Today</span>
+            </Link>
 
-          <Link
-            to="/inbox"
-            activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
-            className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <span className="flex items-center gap-2.5">
-              <Inbox className="size-4" />
-              <span>Inbox</span>
-            </span>
-            {inboxCount > 0 ? (
-              <span
-                aria-label={`${inboxCount} in Inbox`}
-                className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground"
-              >
-                {inboxCount}
+            <Link
+              to="/inbox"
+              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
+              className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <span className="flex items-center gap-2.5">
+                <Inbox className="size-4" />
+                <span>Inbox</span>
               </span>
-            ) : null}
-          </Link>
+              {inboxCount > 0 ? (
+                <span
+                  aria-label={`${inboxCount} in Inbox`}
+                  className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground"
+                >
+                  {inboxCount}
+                </span>
+              ) : null}
+            </Link>
+          </div>
+
+          <div className="space-y-1">
+            <p className="px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Review
+            </p>
+
+            <Link
+              to="/waiting"
+              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
+              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Hourglass className="size-4" />
+              <span>Waiting</span>
+            </Link>
+
+            <Link
+              to="/someday"
+              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
+              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Sparkles className="size-4" />
+              <span>Someday</span>
+            </Link>
+
+            <Link
+              to="/stale"
+              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
+              className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <span className="flex items-center gap-2.5">
+                <AlertTriangle className="size-4" />
+                <span>Stale</span>
+              </span>
+              {staleCount > 0 ? (
+                <span
+                  aria-label={`${staleCount} Stale`}
+                  className="rounded-full bg-destructive px-2 py-0.5 text-xs font-medium text-destructive-foreground"
+                >
+                  {staleCount}
+                </span>
+              ) : null}
+            </Link>
+          </div>
         </nav>
 
         <div className="space-y-2 border-t border-border p-3">
@@ -159,7 +231,114 @@ function AppLayout() {
           </div>
           <span>Inbox</span>
         </Link>
+
+        <button
+          type="button"
+          aria-label="More"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen(true)}
+          className="relative flex flex-col items-center gap-1 px-4 py-1 text-xs text-muted-foreground"
+        >
+          <div className="relative">
+            <MoreHorizontal className="size-5" />
+            {staleCount > 0 ? (
+              <span
+                aria-label={`${staleCount} Stale`}
+                className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-destructive px-1 text-center text-[10px] font-medium leading-4 text-destructive-foreground"
+              >
+                {staleCount}
+              </span>
+            ) : null}
+          </div>
+          <span>More</span>
+        </button>
       </nav>
+
+      {/* Phone More menu sheet */}
+      {moreOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="More views"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setMoreOpen(false);
+            }
+          }}
+        >
+          <div className="w-full rounded-t-xl border-t border-border bg-card p-4 shadow-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold">More views</h2>
+              <button
+                type="button"
+                aria-label="Close more views"
+                onClick={() => setMoreOpen(false)}
+                className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <Link
+                to="/waiting"
+                onClick={() => setMoreOpen(false)}
+                className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm hover:bg-muted"
+              >
+                <Hourglass className="size-4 text-muted-foreground" />
+                <span>Waiting</span>
+              </Link>
+
+              <Link
+                to="/someday"
+                onClick={() => setMoreOpen(false)}
+                className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm hover:bg-muted"
+              >
+                <Sparkles className="size-4 text-muted-foreground" />
+                <span>Someday</span>
+              </Link>
+
+              <Link
+                to="/stale"
+                onClick={() => setMoreOpen(false)}
+                className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm hover:bg-muted"
+              >
+                <span className="flex items-center gap-3">
+                  <AlertTriangle className="size-4 text-muted-foreground" />
+                  <span>Stale</span>
+                </span>
+                {staleCount > 0 ? (
+                  <span
+                    aria-label={`${staleCount} Stale`}
+                    className="rounded-full bg-destructive px-2 py-0.5 text-xs font-medium text-destructive-foreground"
+                  >
+                    {staleCount}
+                  </span>
+                ) : null}
+              </Link>
+
+              <Link
+                to="/all"
+                onClick={() => setMoreOpen(false)}
+                className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm hover:bg-muted"
+              >
+                <List className="size-4 text-muted-foreground" />
+                <span>All</span>
+              </Link>
+
+              <Link
+                to="/areas"
+                onClick={() => setMoreOpen(false)}
+                className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm hover:bg-muted"
+              >
+                <FolderKanban className="size-4 text-muted-foreground" />
+                <span>Areas</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <GlobalCaptureDialog open={captureOpen} onClose={() => setCaptureOpen(false)} />
     </div>

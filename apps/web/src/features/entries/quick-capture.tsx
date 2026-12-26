@@ -1,4 +1,4 @@
-import { Calendar, Plus, X } from "lucide-react";
+import { Calendar, Hourglass, Plus, Sparkles, X } from "lucide-react";
 import type { FormEvent } from "react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -6,16 +6,20 @@ import { Input } from "@/components/ui/input";
 import { formatDisplayDate } from "./dates";
 import { useCreateEntryMutation } from "./queries";
 
-function nextKey(): string {
+function nextKey() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+export type QuickCaptureStatus = "open" | "waiting" | "someday";
+
 export interface QuickCaptureProps {
   /** Pre-filled date chip (`YYYY-MM-DD`) for view-aware capture, or `null` for Inbox. */
   defaultDate: string | null;
+  /** Pre-filled status chip for view-aware capture (`waiting` or `someday`), defaulting to `open`. */
+  defaultStatus?: QuickCaptureStatus;
   placeholder: string;
   autoFocus?: boolean;
   onCreated?: () => void;
@@ -23,30 +27,38 @@ export interface QuickCaptureProps {
 
 export function QuickCapture({
   defaultDate,
+  defaultStatus = "open",
   placeholder,
   autoFocus = false,
   onCreated,
 }: Readonly<QuickCaptureProps>) {
   const [title, setTitle] = useState("");
   const [activeDate, setActiveDate] = useState<string | null>(defaultDate);
+  const [activeStatus, setActiveStatus] = useState<QuickCaptureStatus>(defaultStatus);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const draftKeyRef = useRef<string>(nextKey());
   const createMutation = useCreateEntryMutation();
 
-  function handleTitleChange(value: string) {
-    setTitle(value);
+  function clearError() {
     if (errorMessage !== null) {
       draftKeyRef.current = nextKey();
       setErrorMessage(null);
     }
   }
 
+  function handleTitleChange(value: string) {
+    setTitle(value);
+    clearError();
+  }
+
   function handleClearDate() {
     setActiveDate(null);
-    if (errorMessage !== null) {
-      draftKeyRef.current = nextKey();
-      setErrorMessage(null);
-    }
+    clearError();
+  }
+
+  function handleClearStatus() {
+    setActiveStatus("open");
+    clearError();
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -62,16 +74,20 @@ export function QuickCapture({
         body: {
           title: trimmed,
           date: activeDate,
+          status: activeStatus,
         },
       });
       draftKeyRef.current = nextKey();
       setTitle("");
       setActiveDate(defaultDate);
+      setActiveStatus(defaultStatus);
       onCreated?.();
     } catch (error: unknown) {
       setErrorMessage(error instanceof Error ? error.message : "Could not save entry.");
     }
   }
+
+  const hasStatusChip = activeStatus === "waiting" || activeStatus === "someday";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-2">
@@ -95,11 +111,32 @@ export function QuickCapture({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        {activeDate === null ? (
+        {activeDate === null && !hasStatusChip ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground">
             Inbox
           </span>
-        ) : (
+        ) : null}
+
+        {hasStatusChip ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-secondary-foreground">
+            {activeStatus === "waiting" ? (
+              <Hourglass className="size-3" />
+            ) : (
+              <Sparkles className="size-3" />
+            )}
+            {activeStatus === "waiting" ? "Waiting" : "Someday"}
+            <button
+              type="button"
+              aria-label="Clear default status"
+              onClick={handleClearStatus}
+              className="ml-0.5 rounded-full p-0.5 hover:bg-background/60"
+            >
+              <X className="size-3" />
+            </button>
+          </span>
+        ) : null}
+
+        {activeDate !== null ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-secondary-foreground">
             <Calendar className="size-3" />
             {formatDisplayDate(activeDate)}
@@ -112,7 +149,8 @@ export function QuickCapture({
               <X className="size-3" />
             </button>
           </span>
-        )}
+        ) : null}
+
         {errorMessage ? <span className="text-destructive">{errorMessage}</span> : null}
       </div>
     </form>

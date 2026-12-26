@@ -6,6 +6,7 @@ import {
   computeOverdueSignals,
   endOfMonth,
   formatEntryDate,
+  STALE_DAYS_THRESHOLD,
 } from "@housekeeping/domain/entry";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { EntryResponse, ListEntriesView } from "./entries.schemas.ts";
@@ -210,6 +211,24 @@ function createTodayComparator(today: string) {
   };
 }
 
+function compareStaleRows(a: Readonly<RawEntryRow>, b: Readonly<RawEntryRow>) {
+  const aEffective = getEffectiveDate(a) ?? "";
+  const bEffective = getEffectiveDate(b) ?? "";
+  if (aEffective !== bEffective) {
+    return aEffective.localeCompare(bEffective);
+  }
+  const aDate = a.dateValue ?? "";
+  const bDate = b.dateValue ?? "";
+  if (aDate !== bDate) {
+    return aDate.localeCompare(bDate);
+  }
+  const createdDiff = a.createdAt.getTime() - b.createdAt.getTime();
+  if (createdDiff !== 0) {
+    return createdDiff;
+  }
+  return a.id.localeCompare(b.id);
+}
+
 export async function listEntriesForView(
   db: Database,
   { userId, view, today, limit }: Readonly<ListEntriesOptions>,
@@ -228,6 +247,55 @@ export async function listEntriesForView(
       rows.map((row) => row.id),
     );
     return rows.map((row) => serializeEntry(row, { tags: tagsByEntry.get(row.id) ?? [], today }));
+  }
+
+  if (view === "waiting" || view === "someday") {
+    const rows = await db
+      .select(entrySelect)
+      .from(entries)
+      .innerJoin(areas, eq(areas.id, entries.areaId))
+      .where(and(eq(entries.userId, userId), eq(entries.status, view)))
+      .orderBy(sql`${entries.createdAt} DESC`, sql`${entries.id} DESC`)
+      .limit(limit);
+
+    const tagsByEntry = await loadTagsByEntryId(
+      db,
+      rows.map((row) => row.id),
+    );
+    return rows.map((row) => serializeEntry(row, { tags: tagsByEntry.get(row.id) ?? [], today }));
+  }
+
+  if (view === "stale") {
+    if (today === undefined) {
+      throw new Error("today is required for the stale view");
+    }
+    const staleCutoff = addCalendarDays(today, -(STALE_DAYS_THRESHOLD + 1));
+    const rows = await db
+      .select(entrySelect)
+      .from(entries)
+      .innerJoin(areas, eq(areas.id, entries.areaId))
+      .where(
+        and(
+          eq(entries.userId, userId),
+          eq(entries.status, "open"),
+          inArray(entries.type, ["task", "event"]),
+          or(
+            and(eq(entries.datePrecision, "day"), lte(entries.dateValue, staleCutoff)),
+            and(
+              eq(entries.datePrecision, "month"),
+              sql`((${entries.dateValue} + interval '1 month' - interval '1 day')::date) <= ${staleCutoff}::date`,
+            ),
+          ),
+        ),
+      );
+
+    rows.sort(compareStaleRows);
+    const sliced = rows.slice(0, limit);
+    const tagsByEntry = await loadTagsByEntryId(
+      db,
+      sliced.map((row) => row.id),
+    );
+    return sliced.map((row) => serializeEntry(row, { tags: tagsByEntry.get(row.id) ?? [], today }));
   }
 
   if (today === undefined) {

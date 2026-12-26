@@ -9,7 +9,7 @@ export interface DocumentedMedia {
 
 export interface DocumentedOperation {
   operationId?: string;
-  parameters?: { in: string; name: string; required?: boolean }[];
+  parameters?: { in: string; name: string; required?: boolean; schema?: DocumentedSchema }[];
   requestBody?: {
     required?: boolean;
     content: { [mediaType: string]: DocumentedMedia };

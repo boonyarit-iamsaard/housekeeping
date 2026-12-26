@@ -18,7 +18,7 @@ import type {
 import { ApiProblemError, parseApiProblem } from "@/core/api/problem";
 import { getLocalToday } from "./dates";
 
-export type EntryView = "today" | "inbox";
+export type EntryView = "today" | "inbox" | "waiting" | "someday" | "stale";
 
 export const entryKeys = {
   all: ["entries"] as const,
@@ -58,7 +58,7 @@ export function useEntriesQuery(view: EntryView, today = getLocalToday()) {
     queryFn: async () => {
       const response = await listEntries({
         client: getApiClient(),
-        query: view === "today" ? { view, today } : { view },
+        query: view === "today" || view === "stale" ? { view, today } : { view },
       });
       return unwrap(response).items;
     },

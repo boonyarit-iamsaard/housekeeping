@@ -1,16 +1,19 @@
 import { addCalendarDays } from "@housekeeping/domain/entry";
-import { AlertTriangle, Calendar, Check, Clock, FileText, Hourglass, Inbox } from "lucide-react";
-import { useState } from "react";
-import type { Entry } from "@/core/api/generated/types.gen";
-import { cn } from "@/core/ui/cn";
 import {
-  formatDisplayDate,
-  getLocalNextMonth,
-  getLocalNextWeek,
-  getLocalToday,
-  getLocalTomorrow,
-} from "./dates";
+  AlertTriangle,
+  Ban,
+  Calendar,
+  Check,
+  Clock,
+  FileText,
+  Hourglass,
+  Sparkles,
+} from "lucide-react";
+import type { Entry, EntryStatus } from "@/core/api/generated/types.gen";
+import { cn } from "@/core/ui/cn";
+import { formatDisplayDate, getLocalToday } from "./dates";
 import { useUpdateEntryMutation } from "./queries";
+import { QuickDatePopover } from "./quick-date-popover";
 
 export interface EntryRowProps {
   entry: Entry;
@@ -18,23 +21,24 @@ export interface EntryRowProps {
 }
 
 export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
-  const [dateMenuOpen, setDateMenuOpen] = useState(false);
   const updateMutation = useUpdateEntryMutation();
   const today = getLocalToday();
   const isDone = entry.status === "done";
+  const isDropped = entry.status === "dropped";
+  const isWaiting = entry.status === "waiting";
+  const isSomeday = entry.status === "someday";
 
-  async function handleToggleDone() {
+  async function handleSetStatus(nextStatus: EntryStatus) {
     await updateMutation.mutateAsync({
       id: entry.id,
-      body: { status: isDone ? "open" : "done" },
+      body: { status: nextStatus },
     });
   }
 
-  async function handleQuickDate(nextDate: string | null) {
-    setDateMenuOpen(false);
+  async function handleApplyDate(patch: Readonly<{ date: string | null; time?: string | null }>) {
     await updateMutation.mutateAsync({
       id: entry.id,
-      body: { date: nextDate },
+      body: patch,
     });
   }
 
@@ -43,7 +47,7 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
       <button
         type="button"
         aria-label={isDone ? `Reopen ${entry.title}` : `Mark ${entry.title} done`}
-        onClick={handleToggleDone}
+        onClick={() => handleSetStatus(isDone ? "open" : "done")}
         disabled={updateMutation.isPending}
         className={cn(
           "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors",
@@ -63,16 +67,35 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
           {entry.type === "event" ? (
             <Calendar className="size-3.5 shrink-0 text-muted-foreground" aria-label="Event" />
           ) : null}
-          <span className={cn("truncate text-sm font-medium", isDone && "line-through opacity-60")}>
+          <span
+            className={cn(
+              "truncate text-sm font-medium",
+              (isDone || isDropped) && "line-through opacity-60",
+            )}
+          >
             {entry.title}
           </span>
         </div>
 
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-          {entry.status === "waiting" ? (
+          {isWaiting ? (
             <span className="inline-flex items-center gap-1 rounded bg-secondary px-1.5 py-0.5 text-secondary-foreground">
               <Hourglass className="size-3" />
               Waiting
+            </span>
+          ) : null}
+
+          {isSomeday ? (
+            <span className="inline-flex items-center gap-1 rounded bg-secondary px-1.5 py-0.5 text-secondary-foreground">
+              <Sparkles className="size-3" />
+              Someday
+            </span>
+          ) : null}
+
+          {isDropped ? (
+            <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-muted-foreground">
+              <Ban className="size-3" />
+              Dropped
             </span>
           ) : null}
 
@@ -115,64 +138,70 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
         </div>
       </button>
 
-      <div className="relative shrink-0">
+      <div className="flex shrink-0 items-center gap-0.5">
+        <QuickDatePopover
+          entryTitle={entry.title}
+          date={entry.date}
+          time={entry.time}
+          today={today}
+          disabled={updateMutation.isPending}
+          onApply={handleApplyDate}
+        />
+
         <button
           type="button"
-          aria-label={`Re-date ${entry.title}`}
-          onClick={() => setDateMenuOpen((prev) => !prev)}
-          className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+          title={isWaiting ? "Reopen from Waiting" : "Waiting"}
+          aria-label={
+            isWaiting ? `Reopen ${entry.title} from Waiting` : `Move ${entry.title} to Waiting`
+          }
+          aria-pressed={isWaiting}
+          disabled={updateMutation.isPending}
+          onClick={() => handleSetStatus(isWaiting ? "open" : "waiting")}
+          className={cn(
+            "rounded-md p-1.5 transition-colors disabled:opacity-50",
+            isWaiting
+              ? "bg-secondary text-secondary-foreground"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
         >
-          <Calendar className="size-4" />
+          <Hourglass className="size-4" />
         </button>
 
-        {dateMenuOpen ? (
-          <div
-            className="absolute right-0 top-9 z-30 w-44 rounded-lg border border-border bg-card p-1 shadow-lg"
-            role="menu"
-          >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => handleQuickDate(today)}
-              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-muted"
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => handleQuickDate(getLocalTomorrow(today))}
-              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-muted"
-            >
-              Tomorrow
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => handleQuickDate(getLocalNextWeek(today))}
-              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-muted"
-            >
-              Next week
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => handleQuickDate(getLocalNextMonth(today))}
-              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-muted"
-            >
-              Next month
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => handleQuickDate(null)}
-              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <Inbox className="size-3.5" />
-              Clear (Inbox)
-            </button>
-          </div>
-        ) : null}
+        <button
+          type="button"
+          title={isSomeday ? "Reopen from Someday" : "Someday"}
+          aria-label={
+            isSomeday ? `Reopen ${entry.title} from Someday` : `Move ${entry.title} to Someday`
+          }
+          aria-pressed={isSomeday}
+          disabled={updateMutation.isPending}
+          onClick={() => handleSetStatus(isSomeday ? "open" : "someday")}
+          className={cn(
+            "rounded-md p-1.5 transition-colors disabled:opacity-50",
+            isSomeday
+              ? "bg-secondary text-secondary-foreground"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+        >
+          <Sparkles className="size-4" />
+        </button>
+
+        <button
+          type="button"
+          title={isDropped ? "Reopen" : "Drop"}
+          aria-label={isDropped ? `Reopen ${entry.title}` : `Drop ${entry.title}`}
+          aria-pressed={isDropped}
+          disabled={updateMutation.isPending}
+          onClick={() => handleSetStatus(isDropped ? "open" : "dropped")}
+          className={cn(
+            "rounded-md p-1.5 transition-colors disabled:opacity-50",
+            isDropped
+              ? "bg-muted text-foreground"
+              : "text-muted-foreground hover:bg-muted hover:text-destructive",
+          )}
+        >
+          <Ban className="size-4" />
+        </button>
       </div>
     </div>
   );

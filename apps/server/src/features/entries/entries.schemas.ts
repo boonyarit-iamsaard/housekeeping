@@ -84,7 +84,7 @@ const trimmedTitleSchema = z
 
 const bodySchema = z.string().max(50_000);
 
-export const listEntriesViewSchema = z.enum(["today", "inbox"]);
+export const listEntriesViewSchema = z.enum(["today", "inbox", "waiting", "someday", "stale"]);
 export type ListEntriesView = z.infer<typeof listEntriesViewSchema>;
 
 export const listEntriesQuerySchema = z
@@ -94,11 +94,11 @@ export const listEntriesQuerySchema = z
     limit: z.coerce.number().int().min(1).max(500).default(200),
   })
   .superRefine((query, ctx) => {
-    if (query.view === "today" && query.today === undefined) {
+    if ((query.view === "today" || query.view === "stale") && query.today === undefined) {
       ctx.addIssue({
         code: "custom",
         path: ["today"],
-        message: "today query parameter is required for the today view",
+        message: `today query parameter is required for the ${query.view} view`,
         params: { code: "required" },
       });
     }

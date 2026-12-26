@@ -223,7 +223,7 @@ export type ListEntriesData = {
     body?: never;
     path?: never;
     query?: {
-        view?: 'today' | 'inbox';
+        view?: 'today' | 'inbox' | 'waiting' | 'someday' | 'stale';
         today?: string;
         limit?: number;
     };
