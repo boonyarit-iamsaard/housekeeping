@@ -136,8 +136,23 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
   // Seed entries via the real API using the signed-in browser session cookie.
   await page.evaluate(async (apiOrigin) => {
     const areasRes = await fetch(`${apiOrigin}/v1/areas`, { credentials: "include" });
-    const areasData = (await areasRes.json()) as { items: { id: string; name: string }[] };
-    const workArea = areasData.items.find((a) => a.name === "Work");
+    const areasData: unknown = await areasRes.json();
+    const items =
+      typeof areasData === "object" &&
+      areasData !== null &&
+      "items" in areasData &&
+      Array.isArray(areasData.items)
+        ? areasData.items
+        : [];
+    const workArea = items.find(
+      (item): item is { id: string; name: string } =>
+        typeof item === "object" &&
+        item !== null &&
+        "id" in item &&
+        typeof item.id === "string" &&
+        "name" in item &&
+        item.name === "Work",
+    );
     if (!workArea) {
       throw new Error("Work area not found");
     }
@@ -242,6 +257,8 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
 
   await statusGroup.getByRole("button", { name: "Active" }).click();
   await expect(allList.locator("> li")).toHaveCount(50);
+  await expect(allList).not.toContainText("Team summit");
+  await expect(allList).not.toContainText("Old architecture idea");
 
   // Clear filters and check Type + Area + Tag filtering.
   await page.getByRole("button", { name: "Clear filters" }).click();

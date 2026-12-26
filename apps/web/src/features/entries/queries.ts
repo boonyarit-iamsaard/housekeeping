@@ -1,3 +1,4 @@
+import type { InfiniteData } from "@tanstack/react-query";
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -173,9 +174,16 @@ export function useAllEntriesInfiniteQuery({
   today = getLocalToday(),
   limit = 50,
 }: Readonly<AllEntriesQueryOptions> = {}) {
-  return useInfiniteQuery<EntryListResponse, ApiProblemError>({
+  const initialPageParam: string | undefined = undefined;
+  return useInfiniteQuery<
+    EntryListResponse,
+    ApiProblemError,
+    InfiniteData<EntryListResponse>,
+    ReturnType<typeof entryKeys.allView>,
+    string | undefined
+  >({
     queryKey: entryKeys.allView({ q, status, type, areaId, tagId, today, limit }),
-    initialPageParam: undefined as string | undefined,
+    initialPageParam,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     placeholderData: keepPreviousData,
     queryFn: async ({ pageParam }) => {
