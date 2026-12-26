@@ -204,7 +204,7 @@ export function useAllEntriesInfiniteQuery({
           ...(type ? { type } : {}),
           ...(areaId ? { areaId } : {}),
           ...(tagId ? { tagId } : {}),
-          ...(typeof pageParam === "string" ? { cursor: pageParam } : {}),
+          ...(pageParam === undefined ? {} : { cursor: pageParam }),
         },
       });
       return unwrapApiResponse(response);

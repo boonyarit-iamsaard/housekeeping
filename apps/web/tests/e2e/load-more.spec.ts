@@ -30,7 +30,7 @@ test("Inbox past its page size: badge shows the true total and Load more reaches
   await signUpToToday(page, { prefix: "load-more", name: "Load More Owner" });
   await seedEntries(
     page,
-    Array.from({ length: 205 }, (_, index) => ({ title: `Backlog item ${index + 1}` })),
+    Array.from({ length: 205 }, (_, index) => ({ title: `Backlog entry ${index + 1}` })),
   );
 
   await page.goto("/inbox");
@@ -39,12 +39,12 @@ test("Inbox past its page size: badge shows the true total and Load more reaches
 
   const rows = page.getByRole("list", { name: "Inbox entries" }).locator("> li");
   await expect(rows).toHaveCount(200);
-  await expect(page.getByText("Backlog item 1", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Backlog entry 1", { exact: true })).toHaveCount(0);
 
   const loadMore = page.getByRole("button", { name: "Load more" });
   await loadMore.click();
   await expect(rows).toHaveCount(205);
-  await expect(page.getByText("Backlog item 1", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("Backlog entry 1", { exact: true })).toHaveCount(1);
   await expect(loadMore).toHaveCount(0);
 });
 
