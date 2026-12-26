@@ -135,6 +135,15 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
           {entry.date !== null ? <span>{formatDisplayDate(entry.date)}</span> : null}
 
           <span className="rounded bg-muted px-1.5 py-0.5">{entry.area.name}</span>
+
+          {entry.tags.map((tag) => (
+            <span
+              key={tag.id}
+              className="rounded-full bg-secondary/70 px-1.5 py-0.5 text-secondary-foreground"
+            >
+              #{tag.name}
+            </span>
+          ))}
         </div>
       </button>
 

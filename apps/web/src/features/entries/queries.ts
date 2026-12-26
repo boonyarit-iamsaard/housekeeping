@@ -1,18 +1,35 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { InfiniteData } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { getApiClient } from "@/core/api/client";
 import {
+  createArea,
   createEntry,
+  deleteArea,
   deleteEntry,
   getEntryCounts,
   listAreas,
   listEntries,
+  listTags,
+  updateArea,
   updateEntry,
 } from "@/core/api/generated/sdk.gen";
 import type {
   Area,
+  CreateAreaRequest,
   CreateEntryRequest,
+  DeleteAreaResponse,
   Entry,
   EntryCountsResponse,
+  EntryListResponse,
+  EntryType,
+  Tag,
+  UpdateAreaRequest,
   UpdateEntryRequest,
 } from "@/core/api/generated/types.gen";
 import { ApiProblemError, parseApiProblem } from "@/core/api/problem";
@@ -20,18 +37,64 @@ import { getLocalToday } from "./dates";
 
 export type EntryView = "today" | "inbox" | "waiting" | "someday" | "stale";
 
-export interface FutureLogQueryOptions {
+export type AllStatusFilter = "active" | "done" | "dropped";
+
+export interface EntryFilterOptions {
+  areaId?: string;
+  tagId?: string;
+}
+
+export interface ViewQueryOptions extends EntryFilterOptions {
+  today?: string;
+}
+
+export interface FutureLogQueryOptions extends EntryFilterOptions {
   today?: string;
   includeClosed?: boolean;
 }
 
+export interface AllEntriesQueryOptions extends EntryFilterOptions {
+  q?: string;
+  status?: AllStatusFilter;
+  type?: EntryType;
+  today?: string;
+  limit?: number;
+}
+
 export const entryKeys = {
   all: ["entries"] as const,
-  view: (view: EntryView, today: string) => ["entries", "view", view, today] as const,
-  futureLog: ({ today, includeClosed }: Readonly<{ today: string; includeClosed: boolean }>) =>
-    ["entries", "view", "future-log", today, includeClosed] as const,
+  view: (view: EntryView, options: Readonly<ViewQueryOptions> = {}) =>
+    [
+      "entries",
+      "view",
+      view,
+      options.today ?? null,
+      options.areaId ?? null,
+      options.tagId ?? null,
+    ] as const,
+  futureLog: ({
+    today,
+    includeClosed,
+    areaId,
+    tagId,
+  }: Readonly<{ today: string; includeClosed: boolean; areaId?: string; tagId?: string }>) =>
+    ["entries", "view", "future-log", today, includeClosed, areaId ?? null, tagId ?? null] as const,
+  allView: (filters: Readonly<AllEntriesQueryOptions>) =>
+    [
+      "entries",
+      "view",
+      "all",
+      filters.q ?? "",
+      filters.status ?? null,
+      filters.type ?? null,
+      filters.areaId ?? null,
+      filters.tagId ?? null,
+      filters.today ?? null,
+      filters.limit ?? 50,
+    ] as const,
   counts: (today: string) => ["entries", "counts", today] as const,
   areas: ["areas"] as const,
+  tags: ["tags"] as const,
 };
 
 interface GeneratedResult<T> {
@@ -59,13 +122,19 @@ function generateIdempotencyKey(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function useEntriesQuery(view: EntryView, today = getLocalToday()) {
+export function useEntriesQuery(view: EntryView, options: Readonly<ViewQueryOptions> = {}) {
+  const today = options.today ?? getLocalToday();
   return useQuery<Entry[]>({
-    queryKey: entryKeys.view(view, today),
+    queryKey: entryKeys.view(view, { today, areaId: options.areaId, tagId: options.tagId }),
     queryFn: async () => {
       const response = await listEntries({
         client: getApiClient(),
-        query: view === "today" || view === "stale" ? { view, today } : { view },
+        query: {
+          view,
+          ...(view === "today" || view === "stale" ? { today } : {}),
+          ...(options.areaId ? { areaId: options.areaId } : {}),
+          ...(options.tagId ? { tagId: options.tagId } : {}),
+        },
       });
       return unwrap(response).items;
     },
@@ -75,9 +144,11 @@ export function useEntriesQuery(view: EntryView, today = getLocalToday()) {
 export function useFutureLogEntriesQuery({
   today = getLocalToday(),
   includeClosed = false,
+  areaId,
+  tagId,
 }: Readonly<FutureLogQueryOptions> = {}) {
   return useQuery<Entry[]>({
-    queryKey: entryKeys.futureLog({ today, includeClosed }),
+    queryKey: entryKeys.futureLog({ today, includeClosed, areaId, tagId }),
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const response = await listEntries({
@@ -87,9 +158,53 @@ export function useFutureLogEntriesQuery({
           today,
           limit: 500,
           ...(includeClosed ? { includeClosed: "true" as const } : {}),
+          ...(areaId ? { areaId } : {}),
+          ...(tagId ? { tagId } : {}),
         },
       });
       return unwrap(response).items;
+    },
+  });
+}
+
+export function useAllEntriesInfiniteQuery({
+  q,
+  status,
+  type,
+  areaId,
+  tagId,
+  today = getLocalToday(),
+  limit = 50,
+}: Readonly<AllEntriesQueryOptions> = {}) {
+  const initialPageParam: string | undefined = undefined;
+  return useInfiniteQuery<
+    EntryListResponse,
+    ApiProblemError,
+    InfiniteData<EntryListResponse>,
+    ReturnType<typeof entryKeys.allView>,
+    string | undefined
+  >({
+    queryKey: entryKeys.allView({ q, status, type, areaId, tagId, today, limit }),
+    initialPageParam,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ pageParam }) => {
+      const trimmedQ = q?.trim() ?? "";
+      const response = await listEntries({
+        client: getApiClient(),
+        query: {
+          view: "all",
+          today,
+          limit,
+          ...(trimmedQ.length > 0 ? { q: trimmedQ } : {}),
+          ...(status ? { status } : {}),
+          ...(type ? { type } : {}),
+          ...(areaId ? { areaId } : {}),
+          ...(tagId ? { tagId } : {}),
+          ...(typeof pageParam === "string" ? { cursor: pageParam } : {}),
+        },
+      });
+      return unwrap(response);
     },
   });
 }
@@ -118,6 +233,72 @@ export function useAreasQuery() {
   });
 }
 
+export function useTagsQuery() {
+  return useQuery<Tag[]>({
+    queryKey: entryKeys.tags,
+    queryFn: async () => {
+      const response = await listTags({ client: getApiClient() });
+      return unwrap(response).items;
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useCreateAreaMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<Area, ApiProblemError, CreateAreaRequest>({
+    mutationFn: async (body) => {
+      const response = await createArea({
+        client: getApiClient(),
+        body,
+      });
+      return unwrap(response);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: entryKeys.areas });
+    },
+  });
+}
+
+export function useUpdateAreaMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<Area, ApiProblemError, { id: string; body: UpdateAreaRequest }>({
+    mutationFn: async ({ id, body }) => {
+      const response = await updateArea({
+        client: getApiClient(),
+        path: { id },
+        body,
+      });
+      return unwrap(response);
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: entryKeys.areas }),
+        queryClient.invalidateQueries({ queryKey: entryKeys.all }),
+      ]);
+    },
+  });
+}
+
+export function useDeleteAreaMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<DeleteAreaResponse, ApiProblemError, string>({
+    mutationFn: async (id) => {
+      const response = await deleteArea({
+        client: getApiClient(),
+        path: { id },
+      });
+      return unwrap(response);
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: entryKeys.areas }),
+        queryClient.invalidateQueries({ queryKey: entryKeys.all }),
+      ]);
+    },
+  });
+}
+
 export function useCreateEntryMutation() {
   const queryClient = useQueryClient();
   return useMutation<Entry, ApiProblemError, { body: CreateEntryRequest; idempotencyKey?: string }>(
@@ -131,7 +312,10 @@ export function useCreateEntryMutation() {
         return unwrap(response);
       },
       onSuccess: async () => {
-        await queryClient.invalidateQueries({ queryKey: entryKeys.all });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: entryKeys.all }),
+          queryClient.invalidateQueries({ queryKey: entryKeys.tags }),
+        ]);
       },
     },
   );
@@ -149,7 +333,10 @@ export function useUpdateEntryMutation() {
       return unwrap(response);
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: entryKeys.all });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: entryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: entryKeys.tags }),
+      ]);
     },
   });
 }

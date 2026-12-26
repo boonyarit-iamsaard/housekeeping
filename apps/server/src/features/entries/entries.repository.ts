@@ -8,8 +8,10 @@ import {
   formatEntryDate,
   STALE_DAYS_THRESHOLD,
 } from "@housekeeping/domain/entry";
-import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import type { EntryResponse, ListEntriesView } from "./entries.schemas.ts";
+import type { SQL } from "drizzle-orm";
+import { and, asc, eq, exists, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import type { EntriesCursor, EntryResponse, ListEntriesView } from "./entries.schemas.ts";
+import { encodeEntriesCursor } from "./entries.schemas.ts";
 
 export interface RawEntryRow {
   id: string;
@@ -27,13 +29,20 @@ export interface RawEntryRow {
   closedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  updatedAtCursor: string;
 }
+
+type DbOrTx = Pick<Database, "select" | "insert" | "update" | "delete">;
 
 function normalizeWallTime(value: string | null): string | null {
   if (value === null) {
     return null;
   }
   return value.slice(0, 5);
+}
+
+function escapeLikePattern(raw: string): string {
+  return raw.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_");
 }
 
 function serializeEntry(
@@ -70,8 +79,69 @@ function serializeEntry(
   };
 }
 
+export interface SyncEntryTagsOptions {
+  userId: string;
+  entryId: string;
+  tagNames: readonly string[];
+  replace: boolean;
+}
+
+export async function syncEntryTags(
+  tx: DbOrTx,
+  { userId, entryId, tagNames, replace }: Readonly<SyncEntryTagsOptions>,
+): Promise<{ id: string; name: string }[]> {
+  if (replace) {
+    await tx.delete(entryTags).where(eq(entryTags.entryId, entryId));
+  }
+
+  const seen = new Set<string>();
+  const uniqueNames: string[] = [];
+  for (const name of tagNames) {
+    const key = name.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      uniqueNames.push(name);
+    }
+  }
+
+  if (uniqueNames.length === 0) {
+    return [];
+  }
+
+  const lowerNames = uniqueNames.map((name) => name.toLowerCase());
+  const existingRows = await tx
+    .select({ id: tags.id, name: tags.name })
+    .from(tags)
+    .where(and(eq(tags.userId, userId), inArray(sql`lower(${tags.name})`, lowerNames)));
+
+  const existingLower = new Set(existingRows.map((row) => row.name.toLowerCase()));
+  const missingNames = uniqueNames.filter((name) => !existingLower.has(name.toLowerCase()));
+
+  if (missingNames.length > 0) {
+    await tx
+      .insert(tags)
+      .values(missingNames.map((name) => ({ userId, name })))
+      .onConflictDoNothing();
+  }
+
+  const resolvedTags = await tx
+    .select({ id: tags.id, name: tags.name })
+    .from(tags)
+    .where(and(eq(tags.userId, userId), inArray(sql`lower(${tags.name})`, lowerNames)))
+    .orderBy(asc(sql`lower(${tags.name})`), asc(tags.id));
+
+  if (resolvedTags.length > 0) {
+    await tx
+      .insert(entryTags)
+      .values(resolvedTags.map((tag) => ({ entryId, tagId: tag.id })))
+      .onConflictDoNothing();
+  }
+
+  return resolvedTags;
+}
+
 async function loadTagsByEntryId(
-  db: Database,
+  db: DbOrTx,
   entryIds: readonly string[],
 ): Promise<Map<string, { id: string; name: string }[]>> {
   const byEntry = new Map<string, { id: string; name: string }[]>();
@@ -113,6 +183,7 @@ const entrySelect = {
   closedAt: entries.closedAt,
   createdAt: entries.createdAt,
   updatedAt: entries.updatedAt,
+  updatedAtCursor: sql<string>`to_char(${entries.updatedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
 };
 
 export interface FindEntryOptions {
@@ -122,7 +193,7 @@ export interface FindEntryOptions {
 }
 
 export async function findEntryById(
-  db: Database,
+  db: DbOrTx,
   { userId, entryId, today }: Readonly<FindEntryOptions>,
 ): Promise<EntryResponse | null> {
   const [row] = await db
@@ -144,7 +215,13 @@ export interface ListEntriesOptions {
   view: ListEntriesView;
   today?: string;
   includeClosed?: boolean;
-  limit: number;
+  statuses?: readonly EntryStatus[];
+  type?: EntryType;
+  areaId?: string;
+  tagId?: string;
+  q?: string;
+  cursor?: EntriesCursor;
+  limit?: number;
 }
 
 const DEADLINE_LOOKAHEAD_DAYS = 7;
@@ -241,20 +318,156 @@ async function serializeEntriesWithTags(
   return rows.map((row) => serializeEntry(row, { tags: tagsByEntry.get(row.id) ?? [], today }));
 }
 
+function buildCommonFilters(
+  db: Database,
+  { areaId, tagId }: Readonly<{ areaId?: string; tagId?: string }>,
+): SQL[] {
+  const filters: SQL[] = [];
+  if (areaId !== undefined) {
+    filters.push(eq(entries.areaId, areaId));
+  }
+  if (tagId !== undefined) {
+    filters.push(
+      exists(
+        db
+          .select({ one: sql`1` })
+          .from(entryTags)
+          .where(and(eq(entryTags.entryId, entries.id), eq(entryTags.tagId, tagId))),
+      ),
+    );
+  }
+  return filters;
+}
+
+interface ListAllEntriesOptions {
+  userId: string;
+  today?: string;
+  statuses?: readonly EntryStatus[];
+  type?: EntryType;
+  q?: string;
+  cursor?: EntriesCursor;
+  limit: number;
+  commonFilters: readonly SQL[];
+}
+
+async function listAllEntries(
+  db: Database,
+  {
+    userId,
+    today,
+    statuses,
+    type,
+    q,
+    cursor,
+    limit,
+    commonFilters,
+  }: Readonly<ListAllEntriesOptions>,
+): Promise<{ items: EntryResponse[]; nextCursor: string | null }> {
+  const predicates: (SQL | undefined)[] = [eq(entries.userId, userId), ...commonFilters];
+
+  if (statuses !== undefined && statuses.length > 0) {
+    predicates.push(inArray(entries.status, [...statuses]));
+  }
+  if (type !== undefined) {
+    predicates.push(eq(entries.type, type));
+  }
+  const trimmedQuery = q?.trim() ?? "";
+  if (trimmedQuery.length > 0) {
+    const pattern = `%${escapeLikePattern(trimmedQuery)}%`;
+    predicates.push(
+      or(
+        sql`${entries.title} ILIKE ${pattern} ESCAPE '\\'`,
+        sql`${entries.body} ILIKE ${pattern} ESCAPE '\\'`,
+      ),
+    );
+  }
+  if (cursor !== undefined) {
+    predicates.push(
+      or(
+        sql`${entries.updatedAt} < ${cursor.updatedAt}::timestamptz`,
+        and(
+          sql`${entries.updatedAt} = ${cursor.updatedAt}::timestamptz`,
+          lt(entries.id, cursor.id),
+        ),
+      ),
+    );
+  }
+
+  const rows = await db
+    .select(entrySelect)
+    .from(entries)
+    .innerJoin(areas, eq(areas.id, entries.areaId))
+    .where(and(...predicates))
+    .orderBy(sql`${entries.updatedAt} DESC`, sql`${entries.id} DESC`)
+    .limit(limit + 1);
+
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  const lastRow = hasMore ? pageRows.at(-1) : undefined;
+  const nextCursor =
+    lastRow === undefined
+      ? null
+      : encodeEntriesCursor({ updatedAt: lastRow.updatedAtCursor, id: lastRow.id });
+
+  return {
+    items: await serializeEntriesWithTags(db, { rows: pageRows, today }),
+    nextCursor,
+  };
+}
+
 export async function listEntriesForView(
   db: Database,
-  { userId, view, today, includeClosed = false, limit }: Readonly<ListEntriesOptions>,
-): Promise<EntryResponse[]> {
+  {
+    userId,
+    view,
+    today,
+    includeClosed = false,
+    statuses,
+    type,
+    areaId,
+    tagId,
+    q,
+    cursor,
+    limit,
+  }: Readonly<ListEntriesOptions>,
+): Promise<{ items: EntryResponse[]; nextCursor: string | null }> {
+  const commonFilters = buildCommonFilters(db, { areaId, tagId });
+
+  if (view === "all") {
+    return listAllEntries(db, {
+      userId,
+      today,
+      statuses,
+      type,
+      q,
+      cursor,
+      limit: limit ?? 50,
+      commonFilters,
+    });
+  }
+
+  const effectiveLimit = limit ?? 200;
+
   if (view === "inbox") {
     const rows = await db
       .select(entrySelect)
       .from(entries)
       .innerJoin(areas, eq(areas.id, entries.areaId))
-      .where(and(eq(entries.userId, userId), eq(entries.status, "open"), isNull(entries.dateValue)))
+      .where(
+        and(
+          eq(entries.userId, userId),
+          eq(entries.status, "open"),
+          isNull(entries.dateValue),
+          ...commonFilters,
+        ),
+      )
       .orderBy(sql`${entries.createdAt} DESC`, sql`${entries.id} DESC`)
-      .limit(limit);
+      .limit(effectiveLimit);
 
-    return serializeEntriesWithTags(db, { rows, today });
+    return {
+      items: await serializeEntriesWithTags(db, { rows, today }),
+      nextCursor: null,
+    };
   }
 
   if (view === "waiting" || view === "someday") {
@@ -262,11 +475,14 @@ export async function listEntriesForView(
       .select(entrySelect)
       .from(entries)
       .innerJoin(areas, eq(areas.id, entries.areaId))
-      .where(and(eq(entries.userId, userId), eq(entries.status, view)))
+      .where(and(eq(entries.userId, userId), eq(entries.status, view), ...commonFilters))
       .orderBy(sql`${entries.createdAt} DESC`, sql`${entries.id} DESC`)
-      .limit(limit);
+      .limit(effectiveLimit);
 
-    return serializeEntriesWithTags(db, { rows, today });
+    return {
+      items: await serializeEntriesWithTags(db, { rows, today }),
+      nextCursor: null,
+    };
   }
 
   if (view === "future-log") {
@@ -287,6 +503,7 @@ export async function listEntriesForView(
           eq(entries.userId, userId),
           inArray(entries.status, [...allowedStatuses]),
           gte(entries.dateValue, currentMonthStart),
+          ...commonFilters,
         ),
       )
       .orderBy(
@@ -296,9 +513,12 @@ export async function listEntriesForView(
         asc(entries.createdAt),
         asc(entries.id),
       )
-      .limit(limit);
+      .limit(effectiveLimit);
 
-    return serializeEntriesWithTags(db, { rows, today });
+    return {
+      items: await serializeEntriesWithTags(db, { rows, today }),
+      nextCursor: null,
+    };
   }
 
   if (view === "stale") {
@@ -322,11 +542,15 @@ export async function listEntriesForView(
               sql`((${entries.dateValue} + interval '1 month' - interval '1 day')::date) <= ${staleCutoff}::date`,
             ),
           ),
+          ...commonFilters,
         ),
       );
 
     rows.sort(compareStaleRows);
-    return serializeEntriesWithTags(db, { rows: rows.slice(0, limit), today });
+    return {
+      items: await serializeEntriesWithTags(db, { rows: rows.slice(0, effectiveLimit), today }),
+      nextCursor: null,
+    };
   }
 
   if (today === undefined) {
@@ -365,11 +589,15 @@ export async function listEntriesForView(
           // Open or Waiting entry with a deadline within 7 days
           and(inArray(entries.status, ["open", "waiting"]), lte(entries.deadline, deadlineCutoff)),
         ),
+        ...commonFilters,
       ),
     );
 
   rows.sort(createTodayComparator(today));
-  return serializeEntriesWithTags(db, { rows: rows.slice(0, limit), today });
+  return {
+    items: await serializeEntriesWithTags(db, { rows: rows.slice(0, effectiveLimit), today }),
+    nextCursor: null,
+  };
 }
 
 export async function countEntries(

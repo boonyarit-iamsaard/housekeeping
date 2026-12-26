@@ -41,6 +41,20 @@ export type AreaListResponse = {
     items: Array<Area>;
 };
 
+export type CreateAreaRequest = {
+    name: string;
+};
+
+export type UpdateAreaRequest = {
+    name: string;
+};
+
+export type DeleteAreaResponse = {
+    deletedId: string;
+    reassignedToAreaId: string;
+    reassignedCount: number;
+};
+
 export type EntryCountsResponse = {
     inbox: number;
     stale: number;
@@ -89,6 +103,7 @@ export type CreateEntryRequest = {
     type?: EntryType;
     status?: EntryStatus;
     areaId?: string;
+    tags?: Array<string>;
     date?: string | null;
     time?: string | null;
     deadline?: string | null;
@@ -100,9 +115,25 @@ export type UpdateEntryRequest = {
     type?: EntryType;
     status?: EntryStatus;
     areaId?: string;
+    tags?: Array<string>;
     date?: string | null;
     time?: string | null;
     deadline?: string | null;
+};
+
+export type Tag = {
+    id: string;
+    name: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type TagListResponse = {
+    items: Array<Tag>;
+};
+
+export type UpdateTagRequest = {
+    name: string;
 };
 
 export type GetHealthData = {
@@ -184,6 +215,125 @@ export type ListAreasResponses = {
 
 export type ListAreasResponse = ListAreasResponses[keyof ListAreasResponses];
 
+export type CreateAreaData = {
+    body: CreateAreaRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/areas';
+};
+
+export type CreateAreaErrors = {
+    /**
+     * Authentication required
+     */
+    401: ProblemDetails;
+    /**
+     * Resource conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Command is invalid
+     */
+    422: ProblemDetails;
+    /**
+     * Internal server error
+     */
+    500: ProblemDetails;
+};
+
+export type CreateAreaError = CreateAreaErrors[keyof CreateAreaErrors];
+
+export type CreateAreaResponses = {
+    /**
+     * Area created
+     */
+    201: Area;
+};
+
+export type CreateAreaResponse = CreateAreaResponses[keyof CreateAreaResponses];
+
+export type DeleteAreaData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/v1/areas/{id}';
+};
+
+export type DeleteAreaErrors = {
+    /**
+     * Authentication required
+     */
+    401: ProblemDetails;
+    /**
+     * Resource not found
+     */
+    404: ProblemDetails;
+    /**
+     * Resource conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Internal server error
+     */
+    500: ProblemDetails;
+};
+
+export type DeleteAreaError = DeleteAreaErrors[keyof DeleteAreaErrors];
+
+export type DeleteAreaResponses = {
+    /**
+     * Area deleted and entries reassigned to Personal
+     */
+    200: DeleteAreaResponse;
+};
+
+export type DeleteAreaResponse2 = DeleteAreaResponses[keyof DeleteAreaResponses];
+
+export type UpdateAreaData = {
+    body: UpdateAreaRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/v1/areas/{id}';
+};
+
+export type UpdateAreaErrors = {
+    /**
+     * Authentication required
+     */
+    401: ProblemDetails;
+    /**
+     * Resource not found
+     */
+    404: ProblemDetails;
+    /**
+     * Resource conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Command is invalid
+     */
+    422: ProblemDetails;
+    /**
+     * Internal server error
+     */
+    500: ProblemDetails;
+};
+
+export type UpdateAreaError = UpdateAreaErrors[keyof UpdateAreaErrors];
+
+export type UpdateAreaResponses = {
+    /**
+     * Area updated
+     */
+    200: Area;
+};
+
+export type UpdateAreaResponse = UpdateAreaResponses[keyof UpdateAreaResponses];
+
 export type GetEntryCountsData = {
     body?: never;
     path?: never;
@@ -223,9 +373,15 @@ export type ListEntriesData = {
     body?: never;
     path?: never;
     query?: {
-        view?: 'today' | 'inbox' | 'waiting' | 'someday' | 'stale' | 'future-log';
+        view?: 'today' | 'inbox' | 'waiting' | 'someday' | 'stale' | 'future-log' | 'all';
         today?: string;
         includeClosed?: 'true' | 'false';
+        status?: string;
+        type?: EntryType;
+        areaId?: string;
+        tagId?: string;
+        q?: string;
+        cursor?: string;
         limit?: number;
     };
     url: '/v1/entries';
@@ -411,3 +567,110 @@ export type UpdateEntryResponses = {
 };
 
 export type UpdateEntryResponse = UpdateEntryResponses[keyof UpdateEntryResponses];
+
+export type ListTagsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/tags';
+};
+
+export type ListTagsErrors = {
+    /**
+     * Authentication required
+     */
+    401: ProblemDetails;
+    /**
+     * Internal server error
+     */
+    500: ProblemDetails;
+};
+
+export type ListTagsError = ListTagsErrors[keyof ListTagsErrors];
+
+export type ListTagsResponses = {
+    /**
+     * List of Tags ordered alphabetically ignoring case
+     */
+    200: TagListResponse;
+};
+
+export type ListTagsResponse = ListTagsResponses[keyof ListTagsResponses];
+
+export type DeleteTagData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/v1/tags/{id}';
+};
+
+export type DeleteTagErrors = {
+    /**
+     * Authentication required
+     */
+    401: ProblemDetails;
+    /**
+     * Resource not found
+     */
+    404: ProblemDetails;
+    /**
+     * Internal server error
+     */
+    500: ProblemDetails;
+};
+
+export type DeleteTagError = DeleteTagErrors[keyof DeleteTagErrors];
+
+export type DeleteTagResponses = {
+    /**
+     * Tag deleted
+     */
+    204: void;
+};
+
+export type DeleteTagResponse = DeleteTagResponses[keyof DeleteTagResponses];
+
+export type UpdateTagData = {
+    body: UpdateTagRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/v1/tags/{id}';
+};
+
+export type UpdateTagErrors = {
+    /**
+     * Authentication required
+     */
+    401: ProblemDetails;
+    /**
+     * Resource not found
+     */
+    404: ProblemDetails;
+    /**
+     * Resource conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Command is invalid
+     */
+    422: ProblemDetails;
+    /**
+     * Internal server error
+     */
+    500: ProblemDetails;
+};
+
+export type UpdateTagError = UpdateTagErrors[keyof UpdateTagErrors];
+
+export type UpdateTagResponses = {
+    /**
+     * Tag updated
+     */
+    200: Tag;
+};
+
+export type UpdateTagResponse = UpdateTagResponses[keyof UpdateTagResponses];

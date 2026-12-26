@@ -5,7 +5,9 @@ import {
   isValidIsoMonth,
   isValidWallTime,
 } from "@housekeeping/domain/entry";
+import type { EntryStatus } from "@housekeeping/domain/entry";
 import * as z from "zod";
+import { trimmedNameSchema } from "../../core/http/common-schemas.ts";
 
 export const entryTypeSchema = z.enum(ENTRY_TYPES).meta({ id: "EntryType" });
 export const entryStatusSchema = z.enum(ENTRY_STATUSES).meta({ id: "EntryStatus" });
@@ -86,6 +88,63 @@ const bodySchema = z.string().max(50_000);
 
 const booleanQuerySchema = z.enum(["true", "false"]).transform((value) => value === "true");
 
+export interface EntriesCursor {
+  updatedAt: string;
+  id: string;
+}
+
+const cursorPayloadSchema = z.object({
+  updatedAt: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{1,6}Z$/, "Expected ISO UTC timestamp"),
+  id: z.string().uuid(),
+});
+
+export function encodeEntriesCursor(cursor: Readonly<EntriesCursor>): string {
+  return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
+}
+
+export function decodeEntriesCursor(raw: string): EntriesCursor | null {
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+    const result = cursorPayloadSchema.safeParse(parsed);
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
+
+const ACTIVE_STATUSES: readonly EntryStatus[] = ["open", "waiting", "someday"];
+const validStatusSet = new Set<string>(ENTRY_STATUSES);
+
+export function parseStatusFilter(raw: string): EntryStatus[] | null {
+  const trimmed = raw.trim().toLowerCase();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  if (trimmed === "active") {
+    return [...ACTIVE_STATUSES];
+  }
+  const tokens = trimmed.split(",").map((part) => part.trim());
+  const statuses: EntryStatus[] = [];
+  const seen = new Set<string>();
+  for (const token of tokens) {
+    if (!validStatusSet.has(token)) {
+      return null;
+    }
+    if (!seen.has(token)) {
+      seen.add(token);
+      for (const candidate of ENTRY_STATUSES) {
+        if (candidate === token) {
+          statuses.push(candidate);
+          break;
+        }
+      }
+    }
+  }
+  return statuses.length > 0 ? statuses : null;
+}
+
 export const listEntriesViewSchema = z.enum([
   "today",
   "inbox",
@@ -93,15 +152,52 @@ export const listEntriesViewSchema = z.enum([
   "someday",
   "stale",
   "future-log",
+  "all",
 ]);
 export type ListEntriesView = z.infer<typeof listEntriesViewSchema>;
 
+const statusFilterQuerySchema = z.string().transform((raw, ctx): EntryStatus[] => {
+  const parsed = parseStatusFilter(raw);
+  if (parsed === null) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Expected active or comma-separated Entry Status values",
+      params: { code: "invalid-status" },
+    });
+    return z.NEVER;
+  }
+  return parsed;
+});
+
+const cursorQuerySchema = z
+  .string()
+  .min(1)
+  .max(500)
+  .transform((raw, ctx): EntriesCursor => {
+    const parsed = decodeEntriesCursor(raw);
+    if (parsed === null) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Invalid cursor",
+        params: { code: "invalid-cursor" },
+      });
+      return z.NEVER;
+    }
+    return parsed;
+  });
+
 export const listEntriesQuerySchema = z
   .object({
-    view: listEntriesViewSchema.default("today"),
+    view: listEntriesViewSchema.default("all"),
     today: isoDateStringSchema.optional(),
     includeClosed: booleanQuerySchema.optional(),
-    limit: z.coerce.number().int().min(1).max(500).default(200),
+    status: statusFilterQuerySchema.optional(),
+    type: entryTypeSchema.optional(),
+    areaId: z.string().uuid().optional(),
+    tagId: z.string().uuid().optional(),
+    q: z.string().max(200).optional(),
+    cursor: cursorQuerySchema.optional(),
+    limit: z.coerce.number().int().min(1).max(500).optional(),
   })
   .superRefine((query, ctx) => {
     if (
@@ -113,6 +209,48 @@ export const listEntriesQuerySchema = z
         path: ["today"],
         message: `today query parameter is required for the ${query.view} view`,
         params: { code: "required" },
+      });
+    }
+    if (query.view !== "all") {
+      if (query.q !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["q"],
+          message: "q query parameter is only supported on the all view",
+          params: { code: "unsupported-for-view" },
+        });
+      }
+      if (query.status !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["status"],
+          message: "status query parameter is only supported on the all view",
+          params: { code: "unsupported-for-view" },
+        });
+      }
+      if (query.type !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["type"],
+          message: "type query parameter is only supported on the all view",
+          params: { code: "unsupported-for-view" },
+        });
+      }
+      if (query.cursor !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["cursor"],
+          message: "cursor query parameter is only supported on the all view",
+          params: { code: "unsupported-for-view" },
+        });
+      }
+    }
+    if (query.view === "all" && query.limit !== undefined && query.limit > 100) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["limit"],
+        message: "limit must be at most 100 on the all view",
+        params: { code: "max-limit" },
       });
     }
   });
@@ -132,6 +270,7 @@ export const createEntryRequestSchema = z
     type: entryTypeSchema.default("task"),
     status: entryStatusSchema.default("open"),
     areaId: z.string().uuid().optional(),
+    tags: z.array(trimmedNameSchema).max(50).optional(),
     date: entryDateStringSchema.nullable().default(null),
     time: wallTimeStringSchema.nullable().default(null),
     deadline: isoDateStringSchema.nullable().default(null),
@@ -155,6 +294,7 @@ export const updateEntryRequestSchema = z
     type: entryTypeSchema.optional(),
     status: entryStatusSchema.optional(),
     areaId: z.string().uuid().optional(),
+    tags: z.array(trimmedNameSchema).max(50).optional(),
     date: entryDateStringSchema.nullable().optional(),
     time: wallTimeStringSchema.nullable().optional(),
     deadline: isoDateStringSchema.nullable().optional(),

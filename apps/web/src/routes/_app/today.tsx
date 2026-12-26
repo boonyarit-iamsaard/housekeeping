@@ -6,6 +6,7 @@ import { EntryDetailSheet } from "@/features/entries/entry-detail-sheet";
 import { EntryRow } from "@/features/entries/entry-row";
 import { useEntriesQuery } from "@/features/entries/queries";
 import { QuickCapture } from "@/features/entries/quick-capture";
+import { ViewFilters } from "@/features/entries/view-filters";
 
 export const Route = createFileRoute("/_app/today")({
   component: TodayPage,
@@ -13,7 +14,17 @@ export const Route = createFileRoute("/_app/today")({
 
 function TodayPage() {
   const today = getLocalToday();
-  const { data: entries = [], isLoading, error } = useEntriesQuery("today", today);
+  const [areaId, setAreaId] = useState("");
+  const [tagId, setTagId] = useState("");
+  const {
+    data: entries = [],
+    isLoading,
+    error,
+  } = useEntriesQuery("today", {
+    today,
+    areaId: areaId || undefined,
+    tagId: tagId || undefined,
+  });
   const [selectedEntry, setSelectedEntry] = useState<Entry | null>(null);
 
   return (
@@ -24,6 +35,8 @@ function TodayPage() {
       </header>
 
       <QuickCapture defaultDate={today} placeholder="Add a task for today..." />
+
+      <ViewFilters areaId={areaId} tagId={tagId} onAreaChange={setAreaId} onTagChange={setTagId} />
 
       {error ? (
         <p className="text-sm text-destructive">

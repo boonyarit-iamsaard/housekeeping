@@ -45,7 +45,7 @@ test("desktop daily loop: capture, Inbox badge, quick re-date, detail edit, Done
 
   await page.reload();
   await expect(page.getByText("Read BuJo notes")).toBeVisible();
-  await expect(page.getByText("Work").first()).toBeVisible();
+  await expect(page.getByRole("list", { name: "Today entries" }).getByText("Work")).toBeVisible();
 
   // 1-tap Done removes the entry from Today.
   await page.getByRole("button", { name: "Mark Water plants done" }).click();

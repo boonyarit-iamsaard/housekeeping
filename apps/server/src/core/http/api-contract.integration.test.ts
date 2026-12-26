@@ -51,15 +51,21 @@ describe("API contract integration", () => {
     const validation = await new Validator().validate(document);
     expect(validation.valid).toBe(true);
     expect(publishedOperationIds(document).sort()).toEqual([
+      "createArea",
       "createEntry",
+      "deleteArea",
       "deleteEntry",
+      "deleteTag",
       "getEntry",
       "getEntryCounts",
       "getHealth",
       "getSignUpStatus",
       "listAreas",
       "listEntries",
+      "listTags",
+      "updateArea",
       "updateEntry",
+      "updateTag",
     ]);
 
     const healthResponse = await app.request(`${BASE_URL}/health`, {
@@ -95,7 +101,12 @@ describe("API contract integration", () => {
       "someday",
       "stale",
       "future-log",
+      "all",
     ]);
+    for (const name of ["q", "status", "type", "areaId", "tagId", "cursor", "limit"]) {
+      const param = listEntriesOp.parameters?.find((p) => p.in === "query" && p.name === name);
+      expect(param, `Expected query param ${name}`).toBeDefined();
+    }
     const includeClosedParam = listEntriesOp.parameters?.find(
       (param) => param.in === "query" && param.name === "includeClosed",
     );

@@ -6,7 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Entry, EntryStatus, EntryType } from "@/core/api/generated/types.gen";
-import { useAreasQuery, useDeleteEntryMutation, useUpdateEntryMutation } from "./queries";
+import {
+  useAreasQuery,
+  useDeleteEntryMutation,
+  useTagsQuery,
+  useUpdateEntryMutation,
+} from "./queries";
+import { TagInput } from "./tag-input";
 
 type DatePrecisionMode = "none" | "day" | "month";
 
@@ -66,6 +72,7 @@ interface EntryDetailFormProps {
 
 function EntryDetailForm({ entry, onClose }: Readonly<EntryDetailFormProps>) {
   const { data: areas = [] } = useAreasQuery();
+  const { data: availableTags = [] } = useTagsQuery();
   const updateMutation = useUpdateEntryMutation();
   const deleteMutation = useDeleteEntryMutation();
 
@@ -74,6 +81,7 @@ function EntryDetailForm({ entry, onClose }: Readonly<EntryDetailFormProps>) {
   const [type, setType] = useState<EntryType>(entry.type);
   const [status, setStatus] = useState<EntryStatus>(entry.status);
   const [areaId, setAreaId] = useState(entry.area.id);
+  const [selectedTags, setSelectedTags] = useState<string[]>(entry.tags.map((tag) => tag.name));
   const [dateMode, setDateMode] = useState<DatePrecisionMode>(initialDateMode(entry.date));
   const [dateValue, setDateValue] = useState(entry.date ?? "");
   const [time, setTime] = useState(entry.time ?? "");
@@ -116,6 +124,7 @@ function EntryDetailForm({ entry, onClose }: Readonly<EntryDetailFormProps>) {
           type,
           status,
           areaId,
+          tags: selectedTags,
           date: nextDate,
           time: nextTime,
           deadline: nextDeadline,
@@ -221,6 +230,16 @@ function EntryDetailForm({ entry, onClose }: Readonly<EntryDetailFormProps>) {
             </option>
           ))}
         </select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="entry-detail-tags">Tags</Label>
+        <TagInput
+          id="entry-detail-tags"
+          value={selectedTags}
+          onChange={setSelectedTags}
+          availableTags={availableTags}
+        />
       </div>
 
       <div className="space-y-2">

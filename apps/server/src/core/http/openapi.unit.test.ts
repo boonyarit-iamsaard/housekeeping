@@ -79,15 +79,21 @@ describe("OpenAPI document", () => {
 
     expect(listUndocumentedRoutes(app.routes, document.paths)).toEqual([]);
     expect(publishedOperationIds(document).sort()).toEqual([
+      "createArea",
       "createEntry",
+      "deleteArea",
       "deleteEntry",
+      "deleteTag",
       "getEntry",
       "getEntryCounts",
       "getHealth",
       "getSignUpStatus",
       "listAreas",
       "listEntries",
+      "listTags",
+      "updateArea",
       "updateEntry",
+      "updateTag",
     ]);
 
     const appWithUndocumented = createUnitTestApp();

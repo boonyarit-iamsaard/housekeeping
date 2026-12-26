@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateEntryData, CreateEntryErrors, CreateEntryResponses, DeleteEntryData, DeleteEntryErrors, DeleteEntryResponses, GetEntryCountsData, GetEntryCountsErrors, GetEntryCountsResponses, GetEntryData, GetEntryErrors, GetEntryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetSignUpStatusData, GetSignUpStatusErrors, GetSignUpStatusResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListEntriesData, ListEntriesErrors, ListEntriesResponses, UpdateEntryData, UpdateEntryErrors, UpdateEntryResponses } from './types.gen';
+import type { CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateEntryData, CreateEntryErrors, CreateEntryResponses, DeleteAreaData, DeleteAreaErrors, DeleteAreaResponses, DeleteEntryData, DeleteEntryErrors, DeleteEntryResponses, DeleteTagData, DeleteTagErrors, DeleteTagResponses, GetEntryCountsData, GetEntryCountsErrors, GetEntryCountsResponses, GetEntryData, GetEntryErrors, GetEntryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetSignUpStatusData, GetSignUpStatusErrors, GetSignUpStatusResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListEntriesData, ListEntriesErrors, ListEntriesResponses, ListTagsData, ListTagsErrors, ListTagsResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateEntryData, UpdateEntryErrors, UpdateEntryResponses, UpdateTagData, UpdateTagErrors, UpdateTagResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -32,6 +32,35 @@ export const getSignUpStatus = <ThrowOnError extends boolean = false>(options?: 
  * List the signed-in owner's Areas
  */
 export const listAreas = <ThrowOnError extends boolean = false>(options?: Options<ListAreasData, ThrowOnError>): RequestResult<ListAreasResponses, ListAreasErrors, ThrowOnError> => (options?.client ?? client).get<ListAreasResponses, ListAreasErrors, ThrowOnError>({ url: '/v1/areas', ...options });
+
+/**
+ * Create a custom Area
+ */
+export const createArea = <ThrowOnError extends boolean = false>(options: Options<CreateAreaData, ThrowOnError>): RequestResult<CreateAreaResponses, CreateAreaErrors, ThrowOnError> => (options.client ?? client).post<CreateAreaResponses, CreateAreaErrors, ThrowOnError>({
+    url: '/v1/areas',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a non-protected Area and reassign its entries to Personal
+ */
+export const deleteArea = <ThrowOnError extends boolean = false>(options: Options<DeleteAreaData, ThrowOnError>): RequestResult<DeleteAreaResponses, DeleteAreaErrors, ThrowOnError> => (options.client ?? client).delete<DeleteAreaResponses, DeleteAreaErrors, ThrowOnError>({ url: '/v1/areas/{id}', ...options });
+
+/**
+ * Rename a non-protected Area
+ */
+export const updateArea = <ThrowOnError extends boolean = false>(options: Options<UpdateAreaData, ThrowOnError>): RequestResult<UpdateAreaResponses, UpdateAreaErrors, ThrowOnError> => (options.client ?? client).patch<UpdateAreaResponses, UpdateAreaErrors, ThrowOnError>({
+    url: '/v1/areas/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Get live Inbox and Stale entry counts
@@ -70,6 +99,28 @@ export const getEntry = <ThrowOnError extends boolean = false>(options: Options<
  */
 export const updateEntry = <ThrowOnError extends boolean = false>(options: Options<UpdateEntryData, ThrowOnError>): RequestResult<UpdateEntryResponses, UpdateEntryErrors, ThrowOnError> => (options.client ?? client).patch<UpdateEntryResponses, UpdateEntryErrors, ThrowOnError>({
     url: '/v1/entries/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List the signed-in owner's Tags
+ */
+export const listTags = <ThrowOnError extends boolean = false>(options?: Options<ListTagsData, ThrowOnError>): RequestResult<ListTagsResponses, ListTagsErrors, ThrowOnError> => (options?.client ?? client).get<ListTagsResponses, ListTagsErrors, ThrowOnError>({ url: '/v1/tags', ...options });
+
+/**
+ * Delete a Tag and detach it from all entries
+ */
+export const deleteTag = <ThrowOnError extends boolean = false>(options: Options<DeleteTagData, ThrowOnError>): RequestResult<DeleteTagResponses, DeleteTagErrors, ThrowOnError> => (options.client ?? client).delete<DeleteTagResponses, DeleteTagErrors, ThrowOnError>({ url: '/v1/tags/{id}', ...options });
+
+/**
+ * Rename a Tag
+ */
+export const updateTag = <ThrowOnError extends boolean = false>(options: Options<UpdateTagData, ThrowOnError>): RequestResult<UpdateTagResponses, UpdateTagErrors, ThrowOnError> => (options.client ?? client).patch<UpdateTagResponses, UpdateTagErrors, ThrowOnError>({
+    url: '/v1/tags/{id}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
