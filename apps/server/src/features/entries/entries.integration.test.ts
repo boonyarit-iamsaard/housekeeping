@@ -226,6 +226,45 @@ describe("entries HTTP contract integration", () => {
       expect(res.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
     }
 
+    // A cursor works only on the view that issued it.
+    for (const title of ["Inbox one", "Inbox two"]) {
+      await createEntryRequest(app, { cookie, body: { title } });
+    }
+    const inboxPage = await parseJson(
+      await app.request(`${BASE_URL}/v1/entries?view=inbox&limit=1`, { headers: { cookie } }),
+      entryListResponseSchema,
+    );
+    const inboxCursor = inboxPage.nextCursor ?? "";
+    const nextInboxPage = await parseJson(
+      await app.request(`${BASE_URL}/v1/entries?view=inbox&limit=1&cursor=${inboxCursor}`, {
+        headers: { cookie },
+      }),
+      entryListResponseSchema,
+    );
+    expect(nextInboxPage.items.map((item) => item.title)).toEqual(["Inbox one"]);
+    expect(nextInboxPage.nextCursor).toBeNull();
+
+    // A well-formed payload holding a timestamp Postgres cannot cast is malformed too.
+    const uncastableCursors = [
+      "2026-02-30T00:00:00.000000Z",
+      `2026-02-20T00:00:00.${"1".repeat(180)}Z`,
+    ].map((timestamp) =>
+      Buffer.from(JSON.stringify({ view: "inbox", key: [timestamp, created.id] })).toString(
+        "base64url",
+      ),
+    );
+    for (const qs of [
+      `view=waiting&cursor=${inboxCursor}`,
+      `view=all&cursor=${inboxCursor}`,
+      `view=today&today=2026-04-15&cursor=${inboxCursor}`,
+      ...uncastableCursors.map((cursor) => `view=inbox&cursor=${cursor}`),
+      "view=inbox&cursor=not-valid",
+    ]) {
+      const res = await app.request(`${BASE_URL}/v1/entries?${qs}`, { headers: { cookie } });
+      expect(res.status, `Expected 400 for ${qs}`).toBe(400);
+      expect((await res.json()).errors).toEqual([{ pointer: "#/cursor", code: "invalid-cursor" }]);
+    }
+
     // GET / PATCH / DELETE 200 / 204 / 404 / 422 contracts.
     const getRes = await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
       headers: { cookie },

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { EntryDetailSheet } from "./entry-detail-sheet";
 import { EntryRow } from "./entry-row";
+import { LoadMoreButton } from "./load-more-button";
 import type { EntryView } from "./queries";
 import { useEntriesQuery } from "./queries";
 import type { QuickCaptureStatus } from "./quick-capture";
@@ -42,6 +43,9 @@ export function EntryListView({
     data: entries = [],
     isLoading,
     error,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
   } = useEntriesQuery(view, {
     today,
     areaId: areaId || undefined,
@@ -84,13 +88,19 @@ export function EntryListView({
         </p>
       ) : null}
       {!isLoading && entries.length > 0 ? (
-        <ul className="space-y-2" aria-label={listAriaLabel}>
-          {entries.map((entry) => (
-            <li key={entry.id}>
-              <EntryRow entry={entry} onSelect={(selected) => setSelectedEntryId(selected.id)} />
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-4">
+          <ul className="space-y-2" aria-label={listAriaLabel}>
+            {entries.map((entry) => (
+              <li key={entry.id}>
+                <EntryRow entry={entry} onSelect={(selected) => setSelectedEntryId(selected.id)} />
+              </li>
+            ))}
+          </ul>
+
+          {hasNextPage ? (
+            <LoadMoreButton isLoading={isFetchingNextPage} onLoadMore={() => fetchNextPage()} />
+          ) : null}
+        </div>
       ) : null}
 
       <EntryDetailSheet entry={selectedEntry} onClose={() => setSelectedEntryId(null)} />

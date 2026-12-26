@@ -1,11 +1,13 @@
 import type { Database } from "@housekeeping/database/connection";
-import { areas } from "@housekeeping/database/domain";
+import { areas, entries } from "@housekeeping/database/domain";
 import { seedDefaultAreas } from "@housekeeping/database/seed-areas";
 import { createTestUser, setupTestDatabase } from "@housekeeping/database/testing";
 import { computeOverdueSignals } from "@housekeeping/domain/entry";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import type { CreateEntryInput } from "./entries.schemas.ts";
+import { decodeEntriesCursor, listEntriesViewSchema } from "./entries.schemas.ts";
+import type { ListEntriesOptions } from "./entries.store.ts";
 import {
   countEntries,
   createEntry,
@@ -44,6 +46,21 @@ async function setupUser(db: Database) {
     throw new Error("Expected default Personal and Work areas");
   }
   return { userId: user.id, personal, work };
+}
+
+async function collectPages(db: Database, options: Readonly<ListEntriesOptions>) {
+  const pages: string[][] = [];
+  let rawCursor: string | null = null;
+  do {
+    const cursor = rawCursor === null ? undefined : decodeEntriesCursor(rawCursor);
+    if (cursor === null) {
+      throw new Error("Expected listEntries to return a decodable cursor");
+    }
+    const page = await listEntries(db, { ...options, cursor });
+    pages.push(page.items.map((item) => item.title));
+    rawCursor = page.nextCursor;
+  } while (rawCursor !== null && pages.length < 50);
+  return pages;
 }
 
 describe("entries.store integration", () => {
@@ -574,13 +591,99 @@ describe("entries.store integration", () => {
         return;
       }
 
-      const rawCursor = JSON.parse(Buffer.from(page1.nextCursor, "base64url").toString("utf8"));
-      const page2 = await listEntries(db, { userId, view: "all", limit: 2, cursor: rawCursor });
+      const cursor = decodeEntriesCursor(page1.nextCursor) ?? undefined;
+      expect(cursor).toBeDefined();
+      const page2 = await listEntries(db, { userId, view: "all", limit: 2, cursor });
       expect(page2.items).toHaveLength(2);
       expect(page2.nextCursor).toBeNull();
 
       const combinedIds = [...page1.items.map((i) => i.id), ...page2.items.map((i) => i.id)];
       expect(new Set(combinedIds).size).toBe(4);
+    });
+  });
+
+  it("pages through every view in sort order without gaps or repeats", async () => {
+    await withRollback(async (db) => {
+      const { userId } = await setupUser(db);
+      const today = "2026-04-15";
+
+      // Inserted out of order; full ties fall back to the time-ordered id.
+      const inputs: readonly CreateEntryInput[] = [
+        // A deadline past the lookahead window must not count as urgent.
+        makeInput({
+          title: "today timed late",
+          date: today,
+          time: "17:00",
+          deadline: "2026-04-23",
+        }),
+        makeInput({ title: "today untimed 1", date: today }),
+        makeInput({ title: "today untimed 2", date: today }),
+        makeInput({ title: "today timed early", type: "event", date: today, time: "09:00" }),
+        makeInput({ title: "stale day at month end", date: "2026-03-31" }),
+        makeInput({ title: "stale month", date: "2026-03" }),
+        makeInput({ title: "stale oldest", date: "2026-02-10" }),
+        makeInput({ title: "urgent undated", status: "waiting", deadline: "2026-04-20" }),
+        makeInput({ title: "urgent dated", date: "2026-06-01", deadline: "2026-04-20" }),
+        makeInput({ title: "urgent first", date: "2026-07", deadline: "2026-04-16" }),
+        makeInput({ title: "month precision", date: "2026-06" }),
+        makeInput({ title: "inbox 1" }),
+        makeInput({ title: "inbox 2" }),
+        makeInput({ title: "inbox 3" }),
+        makeInput({ title: "waiting 1", status: "waiting" }),
+        makeInput({ title: "waiting 2", status: "waiting" }),
+        makeInput({ title: "someday 1", status: "someday" }),
+        makeInput({ title: "someday 2", status: "someday" }),
+        makeInput({ title: "someday 3", status: "someday" }),
+      ];
+      for (const input of inputs) {
+        const created = await createEntry(db, { userId, input });
+        expect(created.ok).toBe(true);
+      }
+      // The database clock is constant within the transaction, so created_at
+      // ties everywhere; move one row to prove created_at outranks the id.
+      await db
+        .update(entries)
+        .set({ createdAt: new Date("2026-04-01T10:00:00.000Z") })
+        .where(and(eq(entries.userId, userId), eq(entries.title, "today untimed 2")));
+
+      const expected = {
+        today: [
+          "urgent first",
+          "urgent dated",
+          "urgent undated",
+          "stale oldest",
+          // Same effective date: Today falls through to creation order, while
+          // Stale puts the earlier stored date first.
+          "stale day at month end",
+          "stale month",
+          "today timed early",
+          "today timed late",
+          "today untimed 2",
+          "today untimed 1",
+        ],
+        inbox: ["inbox 3", "inbox 2", "inbox 1"],
+        waiting: ["waiting 2", "waiting 1", "urgent undated"],
+        someday: ["someday 3", "someday 2", "someday 1"],
+        stale: ["stale oldest", "stale month", "stale day at month end"],
+        "future-log": [
+          "today timed early",
+          "today timed late",
+          "today untimed 2",
+          "today untimed 1",
+          "month precision",
+          "urgent dated",
+          "urgent first",
+        ],
+      } as const;
+
+      for (const view of listEntriesViewSchema.exclude(["all"]).options) {
+        for (const limit of [1, 2, 3]) {
+          const pages = await collectPages(db, { userId, view, today, limit });
+          expect(pages.flat(), `${view} with limit=${limit}`).toEqual(expected[view]);
+          // An exact multiple of the limit must not produce an empty last page.
+          expect(pages).toHaveLength(Math.ceil(expected[view].length / limit));
+        }
+      }
     });
   });
 

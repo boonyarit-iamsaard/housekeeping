@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import type { Entry, EntryType } from "@/core/api/generated/types.gen";
 import { EntryDetailSheet } from "@/features/entries/entry-detail-sheet";
 import { EntryRow } from "@/features/entries/entry-row";
+import { LoadMoreButton } from "@/features/entries/load-more-button";
 import type { AllStatusFilter } from "@/features/entries/queries";
 import { useAllEntriesInfiniteQuery } from "@/features/entries/queries";
 import { ViewFilters } from "@/features/entries/view-filters";
@@ -176,16 +177,7 @@ function AllPage() {
           </ul>
 
           {hasNextPage ? (
-            <div className="flex justify-center">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
-              >
-                {isFetchingNextPage ? "Loading more..." : "Load more"}
-              </Button>
-            </div>
+            <LoadMoreButton isLoading={isFetchingNextPage} onLoadMore={() => fetchNextPage()} />
           ) : null}
         </div>
       ) : null}

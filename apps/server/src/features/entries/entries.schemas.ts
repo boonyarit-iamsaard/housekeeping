@@ -88,32 +88,6 @@ const bodySchema = z.string().max(50_000);
 
 const booleanQuerySchema = z.enum(["true", "false"]).transform((value) => value === "true");
 
-export interface EntriesCursor {
-  updatedAt: string;
-  id: string;
-}
-
-const cursorPayloadSchema = z.object({
-  updatedAt: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{1,6}Z$/, "Expected ISO UTC timestamp"),
-  id: z.string().uuid(),
-});
-
-export function encodeEntriesCursor(cursor: Readonly<EntriesCursor>): string {
-  return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
-}
-
-export function decodeEntriesCursor(raw: string): EntriesCursor | null {
-  try {
-    const parsed: unknown = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
-    const result = cursorPayloadSchema.safeParse(parsed);
-    return result.success ? result.data : null;
-  } catch {
-    return null;
-  }
-}
-
 const ACTIVE_STATUSES: readonly EntryStatus[] = ["open", "waiting", "someday"];
 const validStatusSet = new Set<string>(ENTRY_STATUSES);
 
@@ -155,6 +129,63 @@ export const listEntriesViewSchema = z.enum([
   "all",
 ]);
 export type ListEntriesView = z.infer<typeof listEntriesViewSchema>;
+
+/** Where a page of `view` ended: the last row's sort key, most significant part first. */
+export interface EntriesCursor {
+  view: ListEntriesView;
+  key: string[];
+}
+
+// Postgres has no year 0, so a year-0 value would fail its cast.
+const cursorDateSchema = z.iso.date().refine((value) => !value.startsWith("0000"));
+const cursorTimestampSchema = z.iso
+  .datetime({ precision: 6 })
+  .refine((value) => !value.startsWith("0000"));
+// "infinity" and "24:00:00" are the store's stand-ins for a missing date or time.
+const cursorOptionalDateSchema = cursorDateSchema.or(z.literal("infinity"));
+const cursorOptionalTimeSchema = z.iso.time({ precision: 0 }).or(z.literal("24:00:00"));
+const recencyKeySchema = z.tuple([cursorTimestampSchema, z.uuid()]);
+
+// Each tuple mirrors the sort key the store pages that view by.
+const cursorKeySchemas = {
+  today: z.tuple([
+    cursorOptionalDateSchema,
+    cursorOptionalDateSchema,
+    cursorOptionalTimeSchema,
+    cursorTimestampSchema,
+    z.uuid(),
+  ]),
+  inbox: recencyKeySchema,
+  waiting: recencyKeySchema,
+  someday: recencyKeySchema,
+  stale: z.tuple([cursorDateSchema, cursorDateSchema, cursorTimestampSchema, z.uuid()]),
+  "future-log": z.tuple([
+    cursorDateSchema,
+    z.enum(["0", "1"]),
+    cursorOptionalTimeSchema,
+    cursorTimestampSchema,
+    z.uuid(),
+  ]),
+  all: recencyKeySchema,
+} satisfies Record<ListEntriesView, z.ZodType<string[]>>;
+
+const cursorPayloadSchema = z
+  .object({ view: listEntriesViewSchema, key: z.array(z.string()) })
+  .refine(({ view, key }) => cursorKeySchemas[view].safeParse(key).success);
+
+export function encodeEntriesCursor(cursor: Readonly<EntriesCursor>): string {
+  return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
+}
+
+export function decodeEntriesCursor(raw: string): EntriesCursor | null {
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+    const result = cursorPayloadSchema.safeParse(parsed);
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
 
 const statusFilterQuerySchema = z.string().transform((raw, ctx): EntryStatus[] => {
   const parsed = parseStatusFilter(raw);
@@ -236,14 +267,14 @@ export const listEntriesQuerySchema = z
           params: { code: "unsupported-for-view" },
         });
       }
-      if (query.cursor !== undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["cursor"],
-          message: "cursor query parameter is only supported on the all view",
-          params: { code: "unsupported-for-view" },
-        });
-      }
+    }
+    if (query.cursor !== undefined && query.cursor.view !== query.view) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["cursor"],
+        message: "cursor was issued for a different view",
+        params: { code: "invalid-cursor" },
+      });
     }
     if (query.view === "all" && query.limit !== undefined && query.limit > 100) {
       ctx.addIssue({
