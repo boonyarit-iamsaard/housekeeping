@@ -85,6 +85,7 @@ export function useFutureLogEntriesQuery({
         query: {
           view: "future-log",
           today,
+          limit: 500,
           ...(includeClosed ? { includeClosed: "true" as const } : {}),
         },
       });

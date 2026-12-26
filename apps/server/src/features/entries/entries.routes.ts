@@ -129,7 +129,7 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
             userId: c.get("session").user.id,
             view,
             today,
-            includeClosed: includeClosed ?? false,
+            includeClosed,
             limit,
           });
           return c.json({ items, nextCursor: null }, 200);

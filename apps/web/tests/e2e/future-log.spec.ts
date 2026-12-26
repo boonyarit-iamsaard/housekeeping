@@ -1,26 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { addCalendarMonths } from "@housekeeping/domain/entry";
-import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-
-function localToday() {
-  const now = new Date();
-  const year = String(now.getFullYear()).padStart(4, "0");
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-async function signUpToToday(page: Page) {
-  const email = `future-log-${randomUUID()}@example.com`;
-  await page.goto("/sign-up");
-  await page.getByLabel("Name").fill("Future Log Owner");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("correct horse battery staple");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
-}
+import { localToday, signUpToToday } from "./helpers.ts";
 
 test("future log: 12-month horizon, inline month capture, ordering, year jump, and closed toggle", async ({
   page,
@@ -31,7 +11,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   const futureYear = String(Number(today.slice(0, 4)) + 2);
   const futureYearMonth = `${futureYear}-06`;
 
-  await signUpToToday(page);
+  await signUpToToday(page, { prefix: "future-log", name: "Future Log Owner" });
 
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
   await mainNav.getByRole("link", { name: "Future Log" }).click();
@@ -149,7 +129,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
 
 test("mobile navigation exposes Future Log in the 4-tab bottom bar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await signUpToToday(page);
+  await signUpToToday(page, { prefix: "future-log", name: "Future Log Owner" });
 
   const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
   await expect(mobileNav.getByRole("link", { name: "Today" })).toBeVisible();

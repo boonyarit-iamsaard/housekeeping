@@ -1,26 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { addCalendarDays } from "@housekeeping/domain/entry";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-
-function localToday() {
-  const now = new Date();
-  const year = String(now.getFullYear()).padStart(4, "0");
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-async function signUpToToday(page: Page) {
-  const email = `reset-${randomUUID()}@example.com`;
-  await page.goto("/sign-up");
-  await page.getByLabel("Name").fill("Reset Owner");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("correct horse battery staple");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
-}
+import { localToday, signUpToToday } from "./helpers.ts";
 
 async function createStaleEntry(page: Page, title: string) {
   const tenDaysAgo = addCalendarDays(localToday(), -10);
@@ -40,7 +21,7 @@ async function createStaleEntry(page: Page, title: string) {
 test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips, inline triage", async ({
   page,
 }) => {
-  await signUpToToday(page);
+  await signUpToToday(page, { prefix: "reset", name: "Reset Owner" });
 
   await createStaleEntry(page, "Renew passport");
 
@@ -143,7 +124,7 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
 
 test("mobile weekly reset: More menu badge, navigation links, and 1-tap Drop", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await signUpToToday(page);
+  await signUpToToday(page, { prefix: "reset", name: "Reset Owner" });
 
   await createStaleEntry(page, "Fix leaky faucet");
 
