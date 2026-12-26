@@ -432,8 +432,10 @@ function buildTodayQuery(today: string): ViewQuery {
   return {
     condition: or(
       and(
-        eq(entries.status, "open"),
-        inArray(entries.type, ["task", "event"]),
+        or(
+          eq(entries.status, "waiting"),
+          and(eq(entries.status, "open"), inArray(entries.type, ["task", "event"])),
+        ),
         eq(entries.datePrecision, "day"),
         lte(entries.dateValue, today),
       ),
@@ -448,11 +450,6 @@ function buildTodayQuery(today: string): ViewQuery {
         eq(entries.type, "note"),
         eq(entries.datePrecision, "day"),
         eq(entries.dateValue, today),
-      ),
-      and(
-        eq(entries.status, "waiting"),
-        eq(entries.datePrecision, "day"),
-        lte(entries.dateValue, today),
       ),
       and(inArray(entries.status, ["open", "waiting"]), lte(entries.deadline, deadlineCutoff)),
     ),

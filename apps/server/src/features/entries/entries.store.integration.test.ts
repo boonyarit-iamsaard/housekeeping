@@ -48,6 +48,16 @@ async function setupUser(db: Database) {
   return { userId: user.id, personal, work };
 }
 
+async function createEntries(
+  db: Database,
+  { userId, inputs }: Readonly<{ userId: string; inputs: readonly CreateEntryInput[] }>,
+) {
+  for (const input of inputs) {
+    const created = await createEntry(db, { userId, input });
+    expect(created.ok, input.title).toBe(true);
+  }
+}
+
 async function collectPages(db: Database, options: Readonly<ListEntriesOptions>) {
   const pages: string[][] = [];
   let rawCursor: string | null = null;
@@ -61,6 +71,18 @@ async function collectPages(db: Database, options: Readonly<ListEntriesOptions>)
     rawCursor = page.nextCursor;
   } while (rawCursor !== null && pages.length < 50);
   return pages;
+}
+
+async function expectPagedTitles(
+  db: Database,
+  { expected, ...options }: Readonly<ListEntriesOptions & { expected: readonly string[] }>,
+) {
+  for (const limit of [1, 2, 3]) {
+    const pages = await collectPages(db, { ...options, limit });
+    expect(pages.flat(), `${options.view} with limit=${limit}`).toEqual(expected);
+    // An exact multiple of the limit must not produce an empty last page.
+    expect(pages).toHaveLength(Math.ceil(expected.length / limit));
+  }
 }
 
 describe("entries.store integration", () => {
@@ -635,10 +657,7 @@ describe("entries.store integration", () => {
         makeInput({ title: "someday 2", status: "someday" }),
         makeInput({ title: "someday 3", status: "someday" }),
       ];
-      for (const input of inputs) {
-        const created = await createEntry(db, { userId, input });
-        expect(created.ok).toBe(true);
-      }
+      await createEntries(db, { userId, inputs });
       // The database clock is constant within the transaction, so created_at
       // ties everywhere; move one row to prove created_at outranks the id.
       await db
@@ -677,12 +696,7 @@ describe("entries.store integration", () => {
       } as const;
 
       for (const view of listEntriesViewSchema.exclude(["all"]).options) {
-        for (const limit of [1, 2, 3]) {
-          const pages = await collectPages(db, { userId, view, today, limit });
-          expect(pages.flat(), `${view} with limit=${limit}`).toEqual(expected[view]);
-          // An exact multiple of the limit must not produce an empty last page.
-          expect(pages).toHaveLength(Math.ceil(expected[view].length / limit));
-        }
+        await expectPagedTitles(db, { userId, view, today, expected: expected[view] });
       }
     });
   });
@@ -727,10 +741,7 @@ describe("entries.store integration", () => {
         makeInput({ title: "waiting undated", status: "waiting" }),
         makeInput({ title: "someday past", status: "someday", date: "2026-04-10" }),
       ];
-      for (const input of inputs) {
-        const created = await createEntry(db, { userId, input });
-        expect(created.ok).toBe(true);
-      }
+      await createEntries(db, { userId, inputs });
 
       const expected = [
         "waiting past and urgent",
@@ -742,10 +753,7 @@ describe("entries.store integration", () => {
         "waiting today",
         "open today",
       ];
-      for (const limit of [1, 2, 3, 200]) {
-        const pages = await collectPages(db, { userId, view: "today", today, limit });
-        expect(pages.flat(), `today with limit=${limit}`).toEqual(expected);
-      }
+      await expectPagedTitles(db, { userId, view: "today", today, expected });
 
       const { items } = await listEntries(db, { userId, view: "today", today });
       for (const item of items.filter(({ status }) => status === "waiting")) {
@@ -783,10 +791,7 @@ describe("entries.store integration", () => {
     await withRollback(async (db) => {
       const { userId } = await setupUser(db);
 
-      for (const spec of matrix) {
-        const res = await createEntry(db, { userId, input: makeInput(spec) });
-        expect(res.ok).toBe(true);
-      }
+      await createEntries(db, { userId, inputs: matrix.map(makeInput) });
 
       for (const today of referenceDates) {
         const expectedInbox = matrix.filter(
