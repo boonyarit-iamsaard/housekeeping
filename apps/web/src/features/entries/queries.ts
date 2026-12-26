@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApiClient } from "@/core/api/client";
 import {
   createEntry,
@@ -18,12 +18,17 @@ import type {
 import { ApiProblemError, parseApiProblem } from "@/core/api/problem";
 import { getLocalToday } from "./dates";
 
-export type EntryView = "today" | "inbox" | "waiting" | "someday" | "stale" | "future-log";
+export type EntryView = "today" | "inbox" | "waiting" | "someday" | "stale";
+
+export interface FutureLogQueryOptions {
+  today?: string;
+  includeClosed?: boolean;
+}
 
 export const entryKeys = {
   all: ["entries"] as const,
   view: (view: EntryView, today: string) => ["entries", "view", view, today] as const,
-  futureLog: (today: string, includeClosed: boolean) =>
+  futureLog: ({ today, includeClosed }: Readonly<{ today: string; includeClosed: boolean }>) =>
     ["entries", "view", "future-log", today, includeClosed] as const,
   counts: (today: string) => ["entries", "counts", today] as const,
   areas: ["areas"] as const,
@@ -60,19 +65,20 @@ export function useEntriesQuery(view: EntryView, today = getLocalToday()) {
     queryFn: async () => {
       const response = await listEntries({
         client: getApiClient(),
-        query:
-          view === "today" || view === "stale" || view === "future-log"
-            ? { view, today }
-            : { view },
+        query: view === "today" || view === "stale" ? { view, today } : { view },
       });
       return unwrap(response).items;
     },
   });
 }
 
-export function useFutureLogEntriesQuery(today = getLocalToday(), includeClosed = false) {
+export function useFutureLogEntriesQuery({
+  today = getLocalToday(),
+  includeClosed = false,
+}: Readonly<FutureLogQueryOptions> = {}) {
   return useQuery<Entry[]>({
-    queryKey: entryKeys.futureLog(today, includeClosed),
+    queryKey: entryKeys.futureLog({ today, includeClosed }),
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const response = await listEntries({
         client: getApiClient(),

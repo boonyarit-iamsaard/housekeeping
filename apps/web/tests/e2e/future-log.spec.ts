@@ -53,6 +53,16 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await targetSection.getByRole("button", { name: /Add entry to/ }).click();
   await expect(targetSection.getByRole("button", { name: "Clear default date" })).toBeVisible();
 
+  // Clearing the month chip routes the captured entry to Inbox instead of that month.
+  await targetSection.getByRole("button", { name: "Clear default date" }).click();
+  await expect(targetSection.getByText("Inbox", { exact: true })).toBeVisible();
+  await targetSection.getByLabel("Entry title").fill("Cleared future chip note");
+  await targetSection.getByLabel("Entry title").press("Enter");
+  await expect(mainNav.getByLabel("1 in Inbox")).toBeVisible();
+  await expect(targetSection.getByText("Cleared future chip note")).toHaveCount(0);
+
+  // After submit, QuickCapture resets to the month chip for adding directly into the month.
+  await expect(targetSection.getByRole("button", { name: "Clear default date" })).toBeVisible();
   await targetSection.getByLabel("Entry title").fill("Book summer flights");
   await targetSection.getByLabel("Entry title").press("Enter");
   await expect(targetSection.getByText("Book summer flights")).toBeVisible();

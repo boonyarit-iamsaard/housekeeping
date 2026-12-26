@@ -20,10 +20,14 @@ function FutureLogPage() {
   const [addingMonth, setAddingMonth] = useState<string | null>(null);
   const [selectedEntry, setSelectedEntry] = useState<Entry | null>(null);
 
-  const { data: entries = [], isLoading, error } = useFutureLogEntriesQuery(today, includeClosed);
+  const {
+    data: entries = [],
+    isLoading,
+    error,
+  } = useFutureLogEntriesQuery({ today, includeClosed });
 
   useEffect(() => {
-    if (addingMonth === null) {
+    if (addingMonth === null || selectedEntry !== null) {
       return;
     }
     function handleKeyDown(event: KeyboardEvent) {
@@ -33,7 +37,7 @@ function FutureLogPage() {
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [addingMonth]);
+  }, [addingMonth, selectedEntry]);
 
   const { entriesByMonth, yearGroups } = useMemo(() => {
     const months = buildFutureLogMonths({
@@ -120,7 +124,7 @@ function FutureLogPage() {
 
       {isLoading ? <p className="text-sm text-muted-foreground">Loading...</p> : null}
 
-      {!isLoading ? (
+      {!isLoading && !error ? (
         <div className="space-y-10">
           {yearGroups.map(({ year, months }) => (
             <div

@@ -29,13 +29,17 @@ export function getLocalNextMonth(today = getLocalToday()): string {
   return `${String(year).padStart(4, "0")}-${String(month + 1).padStart(2, "0")}`;
 }
 
+function formatIsoMonth(isoMonth: string, monthStyle: "short" | "long"): string {
+  const year = Number(isoMonth.slice(0, 4));
+  const month = Number(isoMonth.slice(5, 7));
+  return new Intl.DateTimeFormat(undefined, { month: monthStyle, year: "numeric" }).format(
+    new Date(year, month - 1, 1),
+  );
+}
+
 export function formatDisplayDate(date: string): string {
   if (isValidIsoMonth(date)) {
-    const year = Number(date.slice(0, 4));
-    const month = Number(date.slice(5, 7));
-    return new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric" }).format(
-      new Date(year, month - 1, 1),
-    );
+    return formatIsoMonth(date, "short");
   }
   const year = Number(date.slice(0, 4));
   const month = Number(date.slice(5, 7));
@@ -46,9 +50,5 @@ export function formatDisplayDate(date: string): string {
 }
 
 export function formatMonthHeading(isoMonth: string): string {
-  const year = Number(isoMonth.slice(0, 4));
-  const month = Number(isoMonth.slice(5, 7));
-  return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(
-    new Date(year, month - 1, 1),
-  );
+  return formatIsoMonth(isoMonth, "long");
 }

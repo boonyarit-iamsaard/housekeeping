@@ -99,7 +99,10 @@ describe("API contract integration", () => {
     const includeClosedParam = listEntriesOp.parameters?.find(
       (param) => param.in === "query" && param.name === "includeClosed",
     );
-    expect(includeClosedParam).toBeDefined();
+    expect(includeClosedParam?.schema).toMatchObject({
+      type: "string",
+      enum: ["true", "false"],
+    });
 
     const unauthResponse = await app.request(`${BASE_URL}/v1/probe`);
     expect(unauthResponse.status).toBe(401);
