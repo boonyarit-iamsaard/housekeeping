@@ -79,7 +79,8 @@ with `--body`, such as `--body "Co-Authored-By: …"`.
 Before merging, tick every acceptance criterion the pull request meets on each
 issue it closes. If one stays unmet, comment why on the issue and remove its
 `Closes` line. The `Acceptance criteria` check fails until then, and ticking does
-not re-run it, so re-run the failed job.
+not re-run it, so re-run the failed job. If the token cannot re-run jobs, edit the
+pull request body, which starts a new run.
 
 ```sh
 gh pr merge <number> --squash --delete-branch
