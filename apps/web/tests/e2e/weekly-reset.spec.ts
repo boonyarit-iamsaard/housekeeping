@@ -105,6 +105,27 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   await page.getByRole("button", { name: "Move Global capture from stale to Waiting" }).click();
   await expect(page.getByText("Global capture from stale")).toBeHidden();
 
+  // Day mode + Time Apply moves entry to Today with time; Clear (Inbox) clears date and time.
+  await expect(page.getByText("Cleared chip inbox note")).toBeVisible();
+  await page.getByRole("button", { name: "Re-date Cleared chip inbox note" }).click();
+  await page.getByLabel("Custom date").fill(localToday());
+  await page.getByLabel("Custom time").fill("14:30");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("Cleared chip inbox note")).toBeHidden();
+
+  await mainNav.getByRole("link", { name: "Today" }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.getByText("Cleared chip inbox note")).toBeVisible();
+  await expect(page.getByText("14:30")).toBeVisible();
+  await page.getByRole("button", { name: "Re-date Cleared chip inbox note" }).click();
+  await page.getByRole("menuitem", { name: "Clear (Inbox)" }).click();
+  await expect(page.getByText("Cleared chip inbox note")).toBeHidden();
+
+  await mainNav.getByRole("link", { name: /Inbox/ }).click();
+  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(page.getByText("Cleared chip inbox note")).toBeVisible();
+  await expect(page.getByText("14:30")).toHaveCount(0);
+
   await mainNav.getByRole("link", { name: "Waiting" }).click();
   await expect(page.getByText("Global capture from stale")).toBeVisible();
   await page.getByRole("button", { name: "Move Global capture from stale to Someday" }).click();
@@ -114,6 +135,10 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   await expect(page.getByText("Global capture from stale")).toBeVisible();
   await page.getByRole("button", { name: "Drop Global capture from stale" }).click();
   await expect(page.getByText("Global capture from stale")).toBeHidden();
+
+  // 1-tap Done inside a review view removes the entry from Someday.
+  await page.getByRole("button", { name: "Mark Learn woodworking done" }).click();
+  await expect(page.getByText("Learn woodworking")).toBeHidden();
 });
 
 test("mobile weekly reset: More menu badge, navigation links, and 1-tap Drop", async ({ page }) => {
