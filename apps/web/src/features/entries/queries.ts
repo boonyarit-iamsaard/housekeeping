@@ -37,6 +37,8 @@ import { getLocalToday } from "./dates";
 
 export type EntryView = "today" | "inbox" | "waiting" | "someday" | "stale";
 
+export type AllStatusFilter = "active" | "done" | "dropped";
+
 export interface EntryFilterOptions {
   areaId?: string;
   tagId?: string;
@@ -53,7 +55,7 @@ export interface FutureLogQueryOptions extends EntryFilterOptions {
 
 export interface AllEntriesQueryOptions extends EntryFilterOptions {
   q?: string;
-  status?: "active" | "done" | "dropped";
+  status?: AllStatusFilter;
   type?: EntryType;
   today?: string;
   limit?: number;

@@ -339,6 +339,82 @@ function buildCommonFilters(
   return filters;
 }
 
+interface ListAllEntriesOptions {
+  userId: string;
+  today?: string;
+  statuses?: readonly EntryStatus[];
+  type?: EntryType;
+  q?: string;
+  cursor?: EntriesCursor;
+  limit: number;
+  commonFilters: readonly SQL[];
+}
+
+async function listAllEntries(
+  db: Database,
+  {
+    userId,
+    today,
+    statuses,
+    type,
+    q,
+    cursor,
+    limit,
+    commonFilters,
+  }: Readonly<ListAllEntriesOptions>,
+): Promise<{ items: EntryResponse[]; nextCursor: string | null }> {
+  const predicates: (SQL | undefined)[] = [eq(entries.userId, userId), ...commonFilters];
+
+  if (statuses !== undefined && statuses.length > 0) {
+    predicates.push(inArray(entries.status, [...statuses]));
+  }
+  if (type !== undefined) {
+    predicates.push(eq(entries.type, type));
+  }
+  const trimmedQuery = q?.trim() ?? "";
+  if (trimmedQuery.length > 0) {
+    const pattern = `%${escapeLikePattern(trimmedQuery)}%`;
+    predicates.push(
+      or(
+        sql`${entries.title} ILIKE ${pattern} ESCAPE '\\'`,
+        sql`${entries.body} ILIKE ${pattern} ESCAPE '\\'`,
+      ),
+    );
+  }
+  if (cursor !== undefined) {
+    predicates.push(
+      or(
+        sql`${entries.updatedAt} < ${cursor.updatedAt}::timestamptz`,
+        and(
+          sql`${entries.updatedAt} = ${cursor.updatedAt}::timestamptz`,
+          lt(entries.id, cursor.id),
+        ),
+      ),
+    );
+  }
+
+  const rows = await db
+    .select(entrySelect)
+    .from(entries)
+    .innerJoin(areas, eq(areas.id, entries.areaId))
+    .where(and(...predicates))
+    .orderBy(sql`${entries.updatedAt} DESC`, sql`${entries.id} DESC`)
+    .limit(limit + 1);
+
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  const lastRow = hasMore ? pageRows.at(-1) : undefined;
+  const nextCursor =
+    lastRow === undefined
+      ? null
+      : encodeEntriesCursor({ updatedAt: lastRow.updatedAtCursor, id: lastRow.id });
+
+  return {
+    items: await serializeEntriesWithTags(db, { rows: pageRows, today }),
+    nextCursor,
+  };
+}
+
 export async function listEntriesForView(
   db: Database,
   {
@@ -358,57 +434,16 @@ export async function listEntriesForView(
   const commonFilters = buildCommonFilters(db, { areaId, tagId });
 
   if (view === "all") {
-    const effectiveLimit = limit ?? 50;
-    const predicates: (SQL | undefined)[] = [eq(entries.userId, userId), ...commonFilters];
-
-    if (statuses !== undefined && statuses.length > 0) {
-      predicates.push(inArray(entries.status, [...statuses]));
-    }
-    if (type !== undefined) {
-      predicates.push(eq(entries.type, type));
-    }
-    const trimmedQuery = q?.trim() ?? "";
-    if (trimmedQuery.length > 0) {
-      const pattern = `%${escapeLikePattern(trimmedQuery)}%`;
-      predicates.push(
-        or(
-          sql`${entries.title} ILIKE ${pattern} ESCAPE '\\'`,
-          sql`${entries.body} ILIKE ${pattern} ESCAPE '\\'`,
-        ),
-      );
-    }
-    if (cursor !== undefined) {
-      predicates.push(
-        or(
-          sql`${entries.updatedAt} < ${cursor.updatedAt}::timestamptz`,
-          and(
-            sql`${entries.updatedAt} = ${cursor.updatedAt}::timestamptz`,
-            lt(entries.id, cursor.id),
-          ),
-        ),
-      );
-    }
-
-    const rows = await db
-      .select(entrySelect)
-      .from(entries)
-      .innerJoin(areas, eq(areas.id, entries.areaId))
-      .where(and(...predicates))
-      .orderBy(sql`${entries.updatedAt} DESC`, sql`${entries.id} DESC`)
-      .limit(effectiveLimit + 1);
-
-    const hasMore = rows.length > effectiveLimit;
-    const pageRows = hasMore ? rows.slice(0, effectiveLimit) : rows;
-    const lastRow = hasMore ? pageRows.at(-1) : undefined;
-    const nextCursor =
-      lastRow === undefined
-        ? null
-        : encodeEntriesCursor({ updatedAt: lastRow.updatedAtCursor, id: lastRow.id });
-
-    return {
-      items: await serializeEntriesWithTags(db, { rows: pageRows, today }),
-      nextCursor,
-    };
+    return listAllEntries(db, {
+      userId,
+      today,
+      statuses,
+      type,
+      q,
+      cursor,
+      limit: limit ?? 50,
+      commonFilters,
+    });
   }
 
   const effectiveLimit = limit ?? 200;

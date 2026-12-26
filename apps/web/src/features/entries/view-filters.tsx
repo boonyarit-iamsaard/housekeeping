@@ -7,6 +7,7 @@ export interface ViewFiltersProps {
   tagId: string;
   onAreaChange: (areaId: string) => void;
   onTagChange: (tagId: string) => void;
+  showClear?: boolean;
 }
 
 export function ViewFilters({
@@ -14,13 +15,14 @@ export function ViewFilters({
   tagId,
   onAreaChange,
   onTagChange,
+  showClear = true,
 }: Readonly<ViewFiltersProps>) {
   const { data: areas = [] } = useAreasQuery();
   const { data: tags = [] } = useTagsQuery();
   const hasActiveFilters = areaId.length > 0 || tagId.length > 0;
 
-  return (
-    <div className="flex flex-wrap items-center gap-2">
+  const selects = (
+    <>
       <select
         aria-label="Filter by area"
         value={areaId}
@@ -48,6 +50,16 @@ export function ViewFilters({
           </option>
         ))}
       </select>
+    </>
+  );
+
+  if (!showClear) {
+    return selects;
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {selects}
 
       {hasActiveFilters ? (
         <Button

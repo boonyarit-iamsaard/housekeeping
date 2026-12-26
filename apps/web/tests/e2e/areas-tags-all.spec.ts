@@ -157,6 +157,22 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
       throw new Error("Work area not found");
     }
 
+    // Seed 52 bulk entries first so the 3 special entries sit at the top of page 1 (updated_at DESC).
+    for (let i = 1; i <= 52; i += 1) {
+      const res = await fetch(`${apiOrigin}/v1/entries`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title: `Archive entry ${String(i).padStart(2, "0")}`,
+          status: "open",
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Failed to seed entry ${i}: ${res.status}`);
+      }
+    }
+
     const specials = [
       {
         title: "Annual tax filing",
@@ -176,7 +192,7 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
       },
       {
         title: "Old architecture idea",
-        body: "Contains keyword zephyr",
+        body: "Contains word zephyr",
         type: "note",
         status: "dropped",
         tags: ["archive"],
@@ -194,22 +210,6 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
         throw new Error(`Failed to seed entry: ${res.status}`);
       }
     }
-
-    // Seed 52 additional entries so total is 55 (> page size 50) for cursor pagination.
-    for (let i = 1; i <= 52; i += 1) {
-      const res = await fetch(`${apiOrigin}/v1/entries`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          title: `Archive item ${String(i).padStart(2, "0")}`,
-          status: "open",
-        }),
-      });
-      if (!res.ok) {
-        throw new Error(`Failed to seed item ${i}: ${res.status}`);
-      }
-    }
   }, API_ORIGIN);
 
   // Reload so TanStack Query fetches the tags/areas created by raw seed fetches above.
@@ -224,9 +224,12 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
   // All view omits inline quick-add.
   await expect(page.getByLabel("Entry title")).toHaveCount(0);
 
-  // First page loads 50 entries and offers "Load more" for the remaining 5.
+  // First page loads 50 entries with all 3 special entries at the top, and offers "Load more" for the remaining 5.
   const allList = page.getByRole("list", { name: "All entries" });
   await expect(allList.locator("> li")).toHaveCount(50);
+  await expect(allList).toContainText("Annual tax filing");
+  await expect(allList).toContainText("Team summit");
+  await expect(allList).toContainText("Old architecture idea");
   const loadMore = page.getByRole("button", { name: "Load more" });
   await expect(loadMore).toBeVisible();
   await loadMore.click();
@@ -257,11 +260,16 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
 
   await statusGroup.getByRole("button", { name: "Active" }).click();
   await expect(allList.locator("> li")).toHaveCount(50);
+  await expect(allList).toContainText("Annual tax filing");
   await expect(allList).not.toContainText("Team summit");
   await expect(allList).not.toContainText("Old architecture idea");
 
-  // Clear filters and check Type + Area + Tag filtering.
-  await page.getByRole("button", { name: "Clear filters" }).click();
+  // Switching back to the All status preset restores Done and Dropped entries on page 1.
+  await statusGroup.getByRole("button", { name: "All", exact: true }).click();
+  await expect(allList).toContainText("Team summit");
+  await expect(allList).toContainText("Old architecture idea");
+
+  // Check Type + Area + Tag filtering.
   await page.getByLabel("Filter by type").selectOption("event");
   await expect(allList.locator("> li")).toHaveCount(1);
   await expect(allList).toContainText("Team summit");

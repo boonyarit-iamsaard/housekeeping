@@ -7,6 +7,7 @@ import {
 } from "@housekeeping/domain/entry";
 import type { EntryStatus } from "@housekeeping/domain/entry";
 import * as z from "zod";
+import { trimmedNameSchema } from "../../core/http/common-schemas.ts";
 
 export const entryTypeSchema = z.enum(ENTRY_TYPES).meta({ id: "EntryType" });
 export const entryStatusSchema = z.enum(ENTRY_STATUSES).meta({ id: "EntryStatus" });
@@ -83,11 +84,6 @@ const trimmedTitleSchema = z
   .transform((value) => value.trim())
   .pipe(z.string().min(1).max(500));
 
-const tagNameSchema = z
-  .string()
-  .transform((value) => value.trim())
-  .pipe(z.string().min(1).max(100));
-
 const bodySchema = z.string().max(50_000);
 
 const booleanQuerySchema = z.enum(["true", "false"]).transform((value) => value === "true");
@@ -160,17 +156,47 @@ export const listEntriesViewSchema = z.enum([
 ]);
 export type ListEntriesView = z.infer<typeof listEntriesViewSchema>;
 
+const statusFilterQuerySchema = z.string().transform((raw, ctx): EntryStatus[] => {
+  const parsed = parseStatusFilter(raw);
+  if (parsed === null) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Expected active or comma-separated Entry Status values",
+      params: { code: "invalid-status" },
+    });
+    return z.NEVER;
+  }
+  return parsed;
+});
+
+const cursorQuerySchema = z
+  .string()
+  .min(1)
+  .max(500)
+  .transform((raw, ctx): EntriesCursor => {
+    const parsed = decodeEntriesCursor(raw);
+    if (parsed === null) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Invalid cursor",
+        params: { code: "invalid-cursor" },
+      });
+      return z.NEVER;
+    }
+    return parsed;
+  });
+
 export const listEntriesQuerySchema = z
   .object({
     view: listEntriesViewSchema.default("all"),
     today: isoDateStringSchema.optional(),
     includeClosed: booleanQuerySchema.optional(),
-    status: z.string().optional(),
+    status: statusFilterQuerySchema.optional(),
     type: entryTypeSchema.optional(),
     areaId: z.string().uuid().optional(),
     tagId: z.string().uuid().optional(),
     q: z.string().max(200).optional(),
-    cursor: z.string().min(1).max(500).optional(),
+    cursor: cursorQuerySchema.optional(),
     limit: z.coerce.number().int().min(1).max(500).optional(),
   })
   .superRefine((query, ctx) => {
@@ -185,13 +211,39 @@ export const listEntriesQuerySchema = z
         params: { code: "required" },
       });
     }
-    if (query.status !== undefined && parseStatusFilter(query.status) === null) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["status"],
-        message: "Expected active or comma-separated Entry Status values",
-        params: { code: "invalid-status" },
-      });
+    if (query.view !== "all") {
+      if (query.q !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["q"],
+          message: "q query parameter is only supported on the all view",
+          params: { code: "unsupported-for-view" },
+        });
+      }
+      if (query.status !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["status"],
+          message: "status query parameter is only supported on the all view",
+          params: { code: "unsupported-for-view" },
+        });
+      }
+      if (query.type !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["type"],
+          message: "type query parameter is only supported on the all view",
+          params: { code: "unsupported-for-view" },
+        });
+      }
+      if (query.cursor !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["cursor"],
+          message: "cursor query parameter is only supported on the all view",
+          params: { code: "unsupported-for-view" },
+        });
+      }
     }
     if (query.view === "all" && query.limit !== undefined && query.limit > 100) {
       ctx.addIssue({
@@ -199,14 +251,6 @@ export const listEntriesQuerySchema = z
         path: ["limit"],
         message: "limit must be at most 100 on the all view",
         params: { code: "max-limit" },
-      });
-    }
-    if (query.cursor !== undefined && decodeEntriesCursor(query.cursor) === null) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["cursor"],
-        message: "Invalid cursor",
-        params: { code: "invalid-cursor" },
       });
     }
   });
@@ -226,7 +270,7 @@ export const createEntryRequestSchema = z
     type: entryTypeSchema.default("task"),
     status: entryStatusSchema.default("open"),
     areaId: z.string().uuid().optional(),
-    tags: z.array(tagNameSchema).max(50).optional(),
+    tags: z.array(trimmedNameSchema).max(50).optional(),
     date: entryDateStringSchema.nullable().default(null),
     time: wallTimeStringSchema.nullable().default(null),
     deadline: isoDateStringSchema.nullable().default(null),
@@ -250,7 +294,7 @@ export const updateEntryRequestSchema = z
     type: entryTypeSchema.optional(),
     status: entryStatusSchema.optional(),
     areaId: z.string().uuid().optional(),
-    tags: z.array(tagNameSchema).max(50).optional(),
+    tags: z.array(trimmedNameSchema).max(50).optional(),
     date: entryDateStringSchema.nullable().optional(),
     time: wallTimeStringSchema.nullable().optional(),
     deadline: isoDateStringSchema.nullable().optional(),

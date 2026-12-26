@@ -6,17 +6,15 @@ import { Input } from "@/components/ui/input";
 import type { Entry, EntryType } from "@/core/api/generated/types.gen";
 import { EntryDetailSheet } from "@/features/entries/entry-detail-sheet";
 import { EntryRow } from "@/features/entries/entry-row";
-import {
-  useAllEntriesInfiniteQuery,
-  useAreasQuery,
-  useTagsQuery,
-} from "@/features/entries/queries";
+import type { AllStatusFilter } from "@/features/entries/queries";
+import { useAllEntriesInfiniteQuery } from "@/features/entries/queries";
+import { ViewFilters } from "@/features/entries/view-filters";
 
 export const Route = createFileRoute("/_app/all")({
   component: AllPage,
 });
 
-type StatusPreset = "all" | "active" | "done" | "dropped";
+type StatusPreset = "all" | AllStatusFilter;
 
 const STATUS_PRESETS: readonly { value: StatusPreset; label: string }[] = [
   { value: "all", label: "All" },
@@ -33,9 +31,6 @@ function AllPage() {
   const [areaId, setAreaId] = useState("");
   const [tagId, setTagId] = useState("");
   const [selectedEntry, setSelectedEntry] = useState<Entry | null>(null);
-
-  const { data: areas = [] } = useAreasQuery();
-  const { data: tags = [] } = useTagsQuery();
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -127,33 +122,13 @@ function AllPage() {
             <option value="note">Note</option>
           </select>
 
-          <select
-            aria-label="Filter by area"
-            value={areaId}
-            onChange={(event) => setAreaId(event.target.value)}
-            className="h-8 rounded-md border border-input bg-card px-2.5 text-xs"
-          >
-            <option value="">All areas</option>
-            {areas.map((area) => (
-              <option key={area.id} value={area.id}>
-                {area.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filter by tag"
-            value={tagId}
-            onChange={(event) => setTagId(event.target.value)}
-            className="h-8 rounded-md border border-input bg-card px-2.5 text-xs"
-          >
-            <option value="">All tags</option>
-            {tags.map((tag) => (
-              <option key={tag.id} value={tag.id}>
-                #{tag.name}
-              </option>
-            ))}
-          </select>
+          <ViewFilters
+            areaId={areaId}
+            tagId={tagId}
+            onAreaChange={setAreaId}
+            onTagChange={setTagId}
+            showClear={false}
+          />
 
           {hasFilters ? (
             <Button

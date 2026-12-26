@@ -1,9 +1,17 @@
 import { createAuth } from "@housekeeping/auth/config";
 import { setupTestDatabase } from "@housekeeping/database/testing";
 import { describe, expect, it } from "vitest";
+import type * as z from "zod";
 import { createApp } from "../../app.ts";
 import { API_COOKIE_PREFIX, createAuthGateway } from "../../core/auth/gateway.ts";
 import { PROBLEM_MEDIA_TYPE } from "../../core/http/problem-details.ts";
+import { areaListResponseSchema, areaSummarySchema } from "../areas/areas.routes.ts";
+import { tagListResponseSchema } from "../tags/tags.routes.ts";
+import { entryListResponseSchema, entrySchema } from "./entries.schemas.ts";
+
+async function parseJson<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
+  return schema.parse(await response.json());
+}
 
 const TEST_SECRET = "test-secret-that-is-at-least-32-characters-long";
 const BASE_URL = "http://localhost:5000";
@@ -763,11 +771,7 @@ describe("entries and areas API integration", () => {
 
     const listRes = await app.request(`${BASE_URL}/v1/areas`, { headers: { cookie } });
     expect(listRes.status).toBe(200);
-    const initialAreas = (await listRes.json()).items as {
-      id: string;
-      name: string;
-      isProtected: boolean;
-    }[];
+    const initialAreas = (await parseJson(listRes, areaListResponseSchema)).items;
     const personal = initialAreas.find((a) => a.isProtected);
     expect(personal).toBeDefined();
     if (personal === undefined) {
@@ -789,11 +793,7 @@ describe("entries and areas API integration", () => {
       body: JSON.stringify({ name: "  Health  " }),
     });
     expect(createRes.status).toBe(201);
-    const health = (await createRes.json()) as {
-      id: string;
-      name: string;
-      isProtected: boolean;
-    };
+    const health = await parseJson(createRes, areaSummarySchema);
     expect(createRes.headers.get("Location")).toBe(`/v1/areas/${health.id}`);
     expect(health).toMatchObject({ name: "Health", isProtected: false });
 
@@ -918,10 +918,7 @@ describe("entries and areas API integration", () => {
       body: { title: "Buy milk", tags: ["  Errands ", "errands", "Home"] },
     });
     expect(e1Res.status).toBe(201);
-    const e1 = (await e1Res.json()) as {
-      id: string;
-      tags: { id: string; name: string }[];
-    };
+    const e1 = await parseJson(e1Res, entrySchema);
     expect(e1.tags.map((t) => t.name)).toEqual(["Errands", "Home"]);
     const errandsTagId = e1.tags[0]?.id;
     const homeTagId = e1.tags[1]?.id;
@@ -932,16 +929,13 @@ describe("entries and areas API integration", () => {
       body: { title: "Pick up parcel", tags: ["ERRANDS"] },
     });
     expect(e2Res.status).toBe(201);
-    const e2 = (await e2Res.json()) as {
-      id: string;
-      tags: { id: string; name: string }[];
-    };
+    const e2 = await parseJson(e2Res, entrySchema);
     expect(e2.tags).toEqual([{ id: errandsTagId, name: "Errands" }]);
 
     // List tags returns both tags sorted alphabetically ignoring case.
     const listTagsRes = await app.request(`${BASE_URL}/v1/tags`, { headers: { cookie } });
     expect(listTagsRes.status).toBe(200);
-    const tagsList = (await listTagsRes.json()).items as { id: string; name: string }[];
+    const tagsList = (await parseJson(listTagsRes, tagListResponseSchema)).items;
     expect(tagsList.map((t) => t.name)).toEqual(["Errands", "Home"]);
 
     // PATCH entry without tags preserves existing tags.
@@ -1017,14 +1011,14 @@ describe("entries and areas API integration", () => {
     const cookie = await signUpAndGetCookie(app, "all-view");
 
     const areasRes = await app.request(`${BASE_URL}/v1/areas`, { headers: { cookie } });
-    const areaItems = (await areasRes.json()).items as { id: string; name: string }[];
+    const areaItems = (await parseJson(areasRes, areaListResponseSchema)).items;
     const workArea = areaItems.find((a) => a.name === "Work");
     expect(workArea).toBeDefined();
     if (workArea === undefined) {
       return;
     }
 
-    const e1 = await (
+    const e1 = await parseJson(
       await createEntryRequest(app, {
         cookie,
         body: {
@@ -1035,9 +1029,10 @@ describe("entries and areas API integration", () => {
           areaId: workArea.id,
           tags: ["finance"],
         },
-      })
-    ).json();
-    const e2 = await (
+      }),
+      entrySchema,
+    );
+    const e2 = await parseJson(
       await createEntryRequest(app, {
         cookie,
         body: {
@@ -1048,9 +1043,10 @@ describe("entries and areas API integration", () => {
           areaId: workArea.id,
           tags: ["team"],
         },
-      })
-    ).json();
-    const e3 = await (
+      }),
+      entrySchema,
+    );
+    const e3 = await parseJson(
       await createEntryRequest(app, {
         cookie,
         body: {
@@ -1060,9 +1056,10 @@ describe("entries and areas API integration", () => {
           status: "done",
           tags: ["finance"],
         },
-      })
-    ).json();
-    const e4 = await (
+      }),
+      entrySchema,
+    );
+    const e4 = await parseJson(
       await createEntryRequest(app, {
         cookie,
         body: {
@@ -1071,10 +1068,16 @@ describe("entries and areas API integration", () => {
           type: "task",
           status: "dropped",
         },
-      })
-    ).json();
+      }),
+      entrySchema,
+    );
 
-    const financeTagId = e1.tags[0].id as string;
+    const financeTag = e1.tags[0];
+    expect(financeTag).toBeDefined();
+    if (financeTag === undefined) {
+      return;
+    }
+    const financeTagId = financeTag.id;
 
     // Validation errors (400) for bad status, limit > 100, and malformed cursor.
     expect(
@@ -1175,27 +1178,42 @@ describe("entries and areas API integration", () => {
     expect(inboxTagRes.items.map((i: { id: string }) => i.id)).toEqual([e1.id]);
 
     // Cursor pagination across all 4 entries with limit=2.
-    const page1 = await (
+    const page1 = await parseJson(
       await app.request(`${BASE_URL}/v1/entries?view=all&limit=2`, {
         headers: { cookie },
-      })
-    ).json();
+      }),
+      entryListResponseSchema,
+    );
     expect(page1.items).toHaveLength(2);
     expect(page1.nextCursor).toBeTruthy();
+    if (page1.nextCursor === null) {
+      return;
+    }
 
-    const page2 = await (
+    // all-only params are rejected (400) on non-all views instead of silently ignored.
+    for (const qs of [
+      "view=inbox&q=tax",
+      "view=inbox&status=open",
+      "view=inbox&type=task",
+      `view=inbox&cursor=${encodeURIComponent(page1.nextCursor)}`,
+    ]) {
+      const res = await app.request(`${BASE_URL}/v1/entries?${qs}`, {
+        headers: { cookie },
+      });
+      expect(res.status, `Expected 400 for ${qs}`).toBe(400);
+    }
+
+    const page2 = await parseJson(
       await app.request(
         `${BASE_URL}/v1/entries?view=all&limit=2&cursor=${encodeURIComponent(page1.nextCursor)}`,
         { headers: { cookie } },
-      )
-    ).json();
+      ),
+      entryListResponseSchema,
+    );
     expect(page2.items).toHaveLength(2);
     expect(page2.nextCursor).toBeNull();
 
-    const combinedIds = [
-      ...page1.items.map((i: { id: string }) => i.id),
-      ...page2.items.map((i: { id: string }) => i.id),
-    ];
+    const combinedIds = [...page1.items.map((i) => i.id), ...page2.items.map((i) => i.id)];
     expect(new Set(combinedIds).size).toBe(4);
   });
 });

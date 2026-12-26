@@ -27,7 +27,6 @@ import {
 import type { EntryResponse } from "./entries.schemas.ts";
 import {
   createEntryRequestSchema,
-  decodeEntriesCursor,
   entryCountsResponseSchema,
   entryIdParamSchema,
   entryListResponseSchema,
@@ -35,7 +34,6 @@ import {
   getEntryCountsQuerySchema,
   getEntryQuerySchema,
   listEntriesQuerySchema,
-  parseStatusFilter,
   updateEntryRequestSchema,
 } from "./entries.schemas.ts";
 
@@ -127,12 +125,12 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
             view,
             today,
             includeClosed,
-            statuses: status === undefined ? undefined : (parseStatusFilter(status) ?? undefined),
+            statuses: status,
             type,
             areaId,
             tagId,
             q,
-            cursor: cursor === undefined ? undefined : (decodeEntriesCursor(cursor) ?? undefined),
+            cursor,
             limit,
           });
           return c.json(result, 200);

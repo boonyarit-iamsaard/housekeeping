@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { describeRoute, resolver } from "hono-openapi";
 import * as z from "zod";
 import type { AuthenticatedEnv } from "../../core/auth/session.ts";
+import { trimmedNameSchema } from "../../core/http/common-schemas.ts";
 import { describeProblemResponse } from "../../core/http/openapi.ts";
 import { isPgUniqueViolation } from "../../core/http/pg-errors.ts";
 import {
@@ -36,20 +37,15 @@ export const areaIdParamSchema = z.object({
   id: z.string().uuid(),
 });
 
-const areaNameSchema = z
-  .string()
-  .transform((value) => value.trim())
-  .pipe(z.string().min(1).max(100));
-
 export const createAreaRequestSchema = z
   .object({
-    name: areaNameSchema,
+    name: trimmedNameSchema,
   })
   .meta({ id: "CreateAreaRequest" });
 
 export const updateAreaRequestSchema = z
   .object({
-    name: areaNameSchema,
+    name: trimmedNameSchema,
   })
   .meta({ id: "UpdateAreaRequest" });
 
