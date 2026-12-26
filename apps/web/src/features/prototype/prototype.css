@@ -1,0 +1,51 @@
+/* PROTOTYPE: scoped token overrides so production styles stay untouched. */
+.proto {
+  color-scheme: light dark;
+  --background: light-dark(oklch(1 0 0), oklch(0.18 0.006 220));
+  --foreground: light-dark(oklch(0.22 0.012 220), oklch(0.95 0.004 220));
+  --card: light-dark(oklch(0.975 0.004 210), oklch(0.215 0.008 220));
+  --card-foreground: var(--foreground);
+  --muted: light-dark(oklch(0.955 0.006 210), oklch(0.26 0.01 220));
+  --muted-foreground: light-dark(oklch(0.47 0.015 220), oklch(0.73 0.012 220));
+  --border: light-dark(oklch(0.915 0.007 210), oklch(0.295 0.01 220));
+  --input: light-dark(oklch(0.86 0.01 210), oklch(0.37 0.012 220));
+  --primary: light-dark(oklch(0.46 0.085 205), oklch(0.78 0.1 200));
+  --primary-foreground: light-dark(oklch(0.99 0.005 200), oklch(0.2 0.03 210));
+  --ring: var(--primary);
+  --secondary: light-dark(oklch(0.94 0.025 200), oklch(0.31 0.035 210));
+  --secondary-foreground: light-dark(oklch(0.34 0.07 208), oklch(0.9 0.05 200));
+  --destructive: light-dark(oklch(0.52 0.18 27), oklch(0.74 0.14 25));
+  accent-color: var(--primary);
+  caret-color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.proto ::selection {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+
+.proto :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.proto button:not(:disabled) {
+  cursor: pointer;
+}
+
+.proto-noscroll {
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .proto-sheet {
+    animation: proto-sheet 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes proto-sheet {
+    from {
+      transform: translateY(2rem);
+      opacity: 0.4;
+    }
+  }
+}
