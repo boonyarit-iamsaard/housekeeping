@@ -78,7 +78,17 @@ describe("OpenAPI document", () => {
     const document = await fetchDocument(app);
 
     expect(listUndocumentedRoutes(app.routes, document.paths)).toEqual([]);
-    expect(publishedOperationIds(document).sort()).toEqual(["getHealth", "getSignUpStatus"]);
+    expect(publishedOperationIds(document).sort()).toEqual([
+      "createEntry",
+      "deleteEntry",
+      "getEntry",
+      "getEntryCounts",
+      "getHealth",
+      "getSignUpStatus",
+      "listAreas",
+      "listEntries",
+      "updateEntry",
+    ]);
 
     const appWithUndocumented = createUnitTestApp();
     appWithUndocumented.get("/undocumented", (c) => c.json({ ok: true }));

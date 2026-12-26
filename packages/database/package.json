@@ -7,7 +7,9 @@
     "./auth": "./src/auth/auth.schema.ts",
     "./connection": "./src/connection.ts",
     "./database-url": "./src/database-url.ts",
+    "./domain": "./src/domain/domain.schema.ts",
     "./migrate": "./src/migrate.ts",
+    "./seed-areas": "./src/domain/seed-areas.ts",
     "./testing": "./src/testing/test-database.ts",
     "./testing/global-setup": "./src/testing/global-setup.ts",
     "./testing/start-database": "./src/testing/start-database.ts"

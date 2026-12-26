@@ -26,8 +26,9 @@ function cookieHeaderFrom(response: Response): string {
 }
 
 function createServerApp(signUpEnabled: boolean) {
+  const db = committed();
   const auth = createAuth({
-    db: committed(),
+    db,
     secret: TEST_SECRET,
     baseURL: BASE_URL,
     trustedOrigins: [CLIENT_ORIGIN],
@@ -39,6 +40,7 @@ function createServerApp(signUpEnabled: boolean) {
     auth: createAuthGateway(auth),
     clientOrigins: [CLIENT_ORIGIN],
     signUpEnabled,
+    db,
   });
   app.get("/v1/probe", (c) => c.json({ ok: true }));
   return app;

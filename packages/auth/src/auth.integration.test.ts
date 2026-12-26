@@ -1,4 +1,11 @@
+import { areas } from "@housekeeping/database/domain";
+import {
+  DEFAULT_PERSONAL_AREA_NAME,
+  DEFAULT_WORK_AREA_NAME,
+  seedDefaultAreas,
+} from "@housekeeping/database/seed-areas";
 import { setupTestDatabase } from "@housekeeping/database/testing";
+import { asc, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createAuth, DEFAULT_COOKIE_PREFIX, SESSION_EXPIRES_IN_SECONDS } from "./config.ts";
 import { resetPassword } from "./password-reset.ts";
@@ -181,5 +188,46 @@ describe("packages/auth", () => {
       }),
     );
     expect(newSignIn.status).toBe(200);
+  });
+
+  it("idempotently seeds protected Personal and Work areas on user sign-up", async () => {
+    const db = committed();
+    const auth = createAuth({
+      db,
+      secret: TEST_SECRET,
+      baseURL: BASE_URL,
+      trustedOrigins: [CLIENT_ORIGIN],
+      rateLimitEnabled: false,
+    });
+    const email = uniqueEmail("seed-areas");
+
+    const signUpResponse = await auth.handler(
+      jsonPost({
+        url: `${BASE_URL}/api/auth/sign-up/email`,
+        body: { name: "Seed Owner", email, password: PASSWORD },
+      }),
+    );
+    expect(signUpResponse.status).toBe(200);
+
+    const resolved = await resolveSession(
+      auth,
+      new Headers({ cookie: cookieHeaderFrom(signUpResponse) }),
+    );
+    expect(resolved).not.toBeNull();
+    const userId = resolved?.user.id ?? "";
+
+    // Calling the helper again must be a no-op (no duplicate rows, no error).
+    await seedDefaultAreas(db, userId);
+
+    const userAreas = await db
+      .select({ name: areas.name, isProtected: areas.isProtected })
+      .from(areas)
+      .where(eq(areas.userId, userId))
+      .orderBy(asc(areas.name));
+
+    expect(userAreas).toEqual([
+      { name: DEFAULT_PERSONAL_AREA_NAME, isProtected: true },
+      { name: DEFAULT_WORK_AREA_NAME, isProtected: false },
+    ]);
   });
 });

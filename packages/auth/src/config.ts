@@ -1,5 +1,6 @@
 import { authSchema } from "@housekeeping/database/auth";
 import type { Database } from "@housekeeping/database/connection";
+import { seedDefaultAreas } from "@housekeeping/database/seed-areas";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 
@@ -50,6 +51,15 @@ export function createAuth({
       usePlural: true,
       transaction: true,
     }),
+    databaseHooks: {
+      user: {
+        create: {
+          after: async (user) => {
+            await seedDefaultAreas(db, user.id);
+          },
+        },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       disableSignUp: signUpEnabled === false,

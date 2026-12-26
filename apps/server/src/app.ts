@@ -1,3 +1,4 @@
+import type { Database } from "@housekeeping/database/connection";
 import { Hono } from "hono";
 import type { AuthGateway } from "./core/auth/gateway.ts";
 import { registerAuthRoutes } from "./core/auth/gateway.ts";
@@ -8,6 +9,8 @@ import { registerOpenApiDocument } from "./core/http/openapi.ts";
 import { createProblemResponse, getProblemOptionsForStatus } from "./core/http/problem-details.ts";
 import type { AppEnv } from "./core/http/request-context.ts";
 import { requestContextMiddleware } from "./core/http/request-context.ts";
+import { createAreasRoutes } from "./features/areas/areas.routes.ts";
+import { createEntriesRoutes } from "./features/entries/entries.routes.ts";
 import { healthRoutes } from "./features/health/health.routes.ts";
 import { createSignUpRoutes } from "./features/sign-up/sign-up.routes.ts";
 
@@ -15,12 +18,14 @@ export interface AppOptions {
   auth: AuthGateway;
   clientOrigins: readonly string[];
   signUpEnabled: boolean;
+  db?: Database;
 }
 
 export function createApp({
   auth,
   clientOrigins,
   signUpEnabled,
+  db,
 }: Readonly<AppOptions>): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
@@ -36,6 +41,8 @@ export function createApp({
   registerAuthRoutes(app, auth);
 
   app.use("/v1/*", requireSession(auth));
+  app.route("/v1/areas", createAreasRoutes(db));
+  app.route("/v1/entries", createEntriesRoutes(db));
 
   registerOpenApiDocument(app);
 

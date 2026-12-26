@@ -29,6 +29,82 @@ export type SignUpStatus = {
     signUp: 'open' | 'closed';
 };
 
+export type Area = {
+    id: string;
+    name: string;
+    isProtected: boolean;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type AreaListResponse = {
+    items: Array<Area>;
+};
+
+export type EntryCountsResponse = {
+    inbox: number;
+    stale: number;
+};
+
+export type EntryAreaRef = {
+    id: string;
+    name: string;
+};
+
+export type EntryTagRef = {
+    id: string;
+    name: string;
+};
+
+export type Entry = {
+    id: string;
+    title: string;
+    body: string;
+    type: EntryType;
+    status: EntryStatus;
+    area: EntryAreaRef;
+    tags: Array<EntryTagRef>;
+    date: string | null;
+    time: string | null;
+    deadline: string | null;
+    daysOverdue: number | null;
+    isStale: boolean;
+    closedAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type EntryListResponse = {
+    items: Array<Entry>;
+    nextCursor: string | null;
+};
+
+export type EntryType = 'task' | 'event' | 'note';
+
+export type EntryStatus = 'open' | 'waiting' | 'someday' | 'done' | 'dropped';
+
+export type CreateEntryRequest = {
+    title: string;
+    body?: string;
+    type?: EntryType;
+    status?: EntryStatus;
+    areaId?: string;
+    date?: string | null;
+    time?: string | null;
+    deadline?: string | null;
+};
+
+export type UpdateEntryRequest = {
+    title?: string;
+    body?: string;
+    type?: EntryType;
+    status?: EntryStatus;
+    areaId?: string;
+    date?: string | null;
+    time?: string | null;
+    deadline?: string | null;
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -78,3 +154,259 @@ export type GetSignUpStatusResponses = {
 };
 
 export type GetSignUpStatusResponse = GetSignUpStatusResponses[keyof GetSignUpStatusResponses];
+
+export type ListAreasData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/areas';
+};
+
+export type ListAreasErrors = {
+    /**
+     * Authentication required
+     */
+    401: ProblemDetails;
+    /**
+     * Internal server error
+     */
+    500: ProblemDetails;
+};
+
+export type ListAreasError = ListAreasErrors[keyof ListAreasErrors];
+
+export type ListAreasResponses = {
+    /**
+     * List of Areas ordered with protected Personal first
+     */
+    200: AreaListResponse;
+};
+
+export type ListAreasResponse = ListAreasResponses[keyof ListAreasResponses];
+
+export type GetEntryCountsData = {
+    body?: never;
+    path?: never;
+    query: {
+        today: string;
+    };
+    url: '/v1/entries/counts';
+};
+
+export type GetEntryCountsErrors = {
+    /**
+     * Bad request
+     */
+    400: ProblemDetails;
+    /**
+     * Authentication required
+     */
+    401: ProblemDetails;
+    /**
+     * Internal server error
+     */
+    500: ProblemDetails;
+};
+
+export type GetEntryCountsError = GetEntryCountsErrors[keyof GetEntryCountsErrors];
+
+export type GetEntryCountsResponses = {
+    /**
+     * Live badge counts for Inbox and Stale
+     */
+    200: EntryCountsResponse;
+};
+
+export type GetEntryCountsResponse = GetEntryCountsResponses[keyof GetEntryCountsResponses];
+
+export type ListEntriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        view?: 'today' | 'inbox';
+        today?: string;
+        limit?: number;
+    };
+    url: '/v1/entries';
+};
+
+export type ListEntriesErrors = {
+    /**
+     * Bad request
+     */
+    400: ProblemDetails;
+    /**
+     * Authentication required
+     */
+    401: ProblemDetails;
+    /**
+     * Internal server error
+     */
+    500: ProblemDetails;
+};
+
+export type ListEntriesError = ListEntriesErrors[keyof ListEntriesErrors];
+
+export type ListEntriesResponses = {
+    /**
+     * Entries matching the requested view
+     */
+    200: EntryListResponse;
+};
+
+export type ListEntriesResponse = ListEntriesResponses[keyof ListEntriesResponses];
+
+export type CreateEntryData = {
+    body: CreateEntryRequest;
+    headers?: {
+        'Idempotency-Key'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/entries';
+};
+
+export type CreateEntryErrors = {
+    /**
+     * Authentication required
+     */
+    401: ProblemDetails;
+    /**
+     * Resource conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Command is invalid
+     */
+    422: ProblemDetails;
+    /**
+     * Internal server error
+     */
+    500: ProblemDetails;
+};
+
+export type CreateEntryError = CreateEntryErrors[keyof CreateEntryErrors];
+
+export type CreateEntryResponses = {
+    /**
+     * Entry created
+     */
+    201: Entry;
+};
+
+export type CreateEntryResponse = CreateEntryResponses[keyof CreateEntryResponses];
+
+export type DeleteEntryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/v1/entries/{id}';
+};
+
+export type DeleteEntryErrors = {
+    /**
+     * Authentication required
+     */
+    401: ProblemDetails;
+    /**
+     * Resource not found
+     */
+    404: ProblemDetails;
+    /**
+     * Internal server error
+     */
+    500: ProblemDetails;
+};
+
+export type DeleteEntryError = DeleteEntryErrors[keyof DeleteEntryErrors];
+
+export type DeleteEntryResponses = {
+    /**
+     * Entry deleted
+     */
+    204: void;
+};
+
+export type DeleteEntryResponse = DeleteEntryResponses[keyof DeleteEntryResponses];
+
+export type GetEntryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        today?: string;
+    };
+    url: '/v1/entries/{id}';
+};
+
+export type GetEntryErrors = {
+    /**
+     * Bad request
+     */
+    400: ProblemDetails;
+    /**
+     * Authentication required
+     */
+    401: ProblemDetails;
+    /**
+     * Resource not found
+     */
+    404: ProblemDetails;
+    /**
+     * Internal server error
+     */
+    500: ProblemDetails;
+};
+
+export type GetEntryError = GetEntryErrors[keyof GetEntryErrors];
+
+export type GetEntryResponses = {
+    /**
+     * Entry details
+     */
+    200: Entry;
+};
+
+export type GetEntryResponse = GetEntryResponses[keyof GetEntryResponses];
+
+export type UpdateEntryData = {
+    body?: UpdateEntryRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/v1/entries/{id}';
+};
+
+export type UpdateEntryErrors = {
+    /**
+     * Authentication required
+     */
+    401: ProblemDetails;
+    /**
+     * Resource not found
+     */
+    404: ProblemDetails;
+    /**
+     * Command is invalid
+     */
+    422: ProblemDetails;
+    /**
+     * Internal server error
+     */
+    500: ProblemDetails;
+};
+
+export type UpdateEntryError = UpdateEntryErrors[keyof UpdateEntryErrors];
+
+export type UpdateEntryResponses = {
+    /**
+     * Updated Entry
+     */
+    200: Entry;
+};
+
+export type UpdateEntryResponse = UpdateEntryResponses[keyof UpdateEntryResponses];

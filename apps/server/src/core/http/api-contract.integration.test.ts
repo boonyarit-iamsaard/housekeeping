@@ -22,8 +22,9 @@ const CLIENT_ORIGINS = ["http://localhost:4000", "https://app.example.com"];
 const { committed } = setupTestDatabase();
 
 function createIntegrationApp() {
+  const db = committed();
   const auth = createAuth({
-    db: committed(),
+    db,
     secret: TEST_SECRET,
     baseURL: BASE_URL,
     trustedOrigins: CLIENT_ORIGINS,
@@ -35,6 +36,7 @@ function createIntegrationApp() {
     auth: createAuthGateway(auth),
     clientOrigins: CLIENT_ORIGINS,
     signUpEnabled: true,
+    db,
   });
   app.get("/v1/probe", (c) => c.json({ ok: true }));
   return app;
@@ -48,7 +50,17 @@ describe("API contract integration", () => {
     expect(document.openapi).toBe("3.1.0");
     const validation = await new Validator().validate(document);
     expect(validation.valid).toBe(true);
-    expect(publishedOperationIds(document).sort()).toEqual(["getHealth", "getSignUpStatus"]);
+    expect(publishedOperationIds(document).sort()).toEqual([
+      "createEntry",
+      "deleteEntry",
+      "getEntry",
+      "getEntryCounts",
+      "getHealth",
+      "getSignUpStatus",
+      "listAreas",
+      "listEntries",
+      "updateEntry",
+    ]);
 
     const healthResponse = await app.request(`${BASE_URL}/health`, {
       headers: { Origin: CLIENT_ORIGINS[0] },

@@ -5,7 +5,7 @@ export const Route = createFileRoute("/_auth")({
   beforeLoad: async ({ context }) => {
     const session = await readSession(context.queryClient);
     if (session) {
-      throw redirect({ to: "/app" });
+      throw redirect({ to: "/today" });
     }
   },
   component: AuthLayout,
