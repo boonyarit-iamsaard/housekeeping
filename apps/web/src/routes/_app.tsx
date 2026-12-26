@@ -1,7 +1,14 @@
-import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  Outlet,
+  redirect,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import { LogOut, MoreHorizontal, Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/core/auth/client";
 import { readSession, resetSessionCache } from "@/core/auth/session";
@@ -23,7 +30,7 @@ export const Route = createFileRoute("/_app")({
   component: AppLayout,
 });
 
-function badgeToneClass(tone: ResolvedNavBadge["tone"]): string {
+function filledBadgeClass(tone: ResolvedNavBadge["tone"]): string {
   return tone === "destructive"
     ? "bg-destructive text-destructive-foreground"
     : "bg-primary text-primary-foreground";
@@ -38,13 +45,13 @@ function MobileTabIcon({
 }>) {
   return (
     <div className="relative">
-      <Icon className="size-5" />
+      <Icon className="size-[22px]" />
       {badge ? (
         <span
           aria-label={badge.ariaLabel}
           className={cn(
-            "absolute -right-2.5 -top-1.5 min-w-4 rounded-full px-1 text-center text-[10px] font-medium leading-4",
-            badgeToneClass(badge.tone),
+            "absolute -right-2.5 -top-1.5 min-w-4 rounded-full px-1 text-center text-[10px] font-semibold leading-4",
+            filledBadgeClass(badge.tone),
           )}
         >
           {badge.count}
@@ -67,13 +74,16 @@ function NavRowContent({
   return (
     <>
       <span className={cn("flex items-center", variant === "sheet" ? "gap-3" : "gap-2.5")}>
-        <Icon className={cn("size-4", variant === "sheet" && "text-muted-foreground")} />
+        <Icon className={variant === "sheet" ? "size-5 text-muted-foreground" : "size-4"} />
         <span>{item.label}</span>
       </span>
       {badge ? (
         <span
           aria-label={badge.ariaLabel}
-          className={cn("rounded-full px-2 py-0.5 text-xs font-medium", badgeToneClass(badge.tone))}
+          className={cn(
+            "text-xs",
+            badge.tone === "destructive" ? "font-medium text-destructive" : "text-muted-foreground",
+          )}
         >
           {badge.count}
         </span>
@@ -85,6 +95,7 @@ function NavRowContent({
 function AppLayout() {
   const { session, queryClient } = Route.useRouteContext();
   const navigate = useNavigate();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const [signingOut, setSigningOut] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -95,7 +106,16 @@ function AppLayout() {
   };
   const mobileBarItems = NAV_ITEMS.filter((item) => item.mobilePlacement === "bar");
   const mobileMoreItems = NAV_ITEMS.filter((item) => item.mobilePlacement === "more");
+  const currentItem = NAV_ITEMS.find((item) => pathname.startsWith(item.to));
   const moreBadge = getMoreSheetBadge(badgeCounts);
+
+  useEffect(() => {
+    // The sheet is phone-only, and an open modal dialog would leave the desktop layout inert.
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    const closeMore = () => setMoreOpen(false);
+    desktop.addEventListener("change", closeMore);
+    return () => desktop.removeEventListener("change", closeMore);
+  }, []);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -109,34 +129,18 @@ function AppLayout() {
   }
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="flex min-h-dvh">
       {/* Desktop left sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-card md:flex">
-        <div className="flex h-14 items-center border-b border-border px-4">
-          <span className="text-sm font-semibold tracking-tight">Housekeeping</span>
-        </div>
+      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col overflow-y-auto border-r bg-card md:flex">
+        <p className="px-5 pb-3 pt-5 text-sm font-semibold">Housekeeping</p>
 
-        <div className="p-3">
-          <Button
-            type="button"
-            className="w-full justify-start"
-            size="sm"
-            onClick={() => setCaptureOpen(true)}
-          >
-            <Plus className="size-4" />
-            New entry
-          </Button>
-        </div>
-
-        <nav className="flex-1 space-y-5 px-2" aria-label="Main navigation">
+        <nav className="flex-1 space-y-5 px-2.5 pb-4" aria-label="Main navigation">
           {NAV_SECTIONS.map((section) => {
             const items = NAV_ITEMS.filter((item) => item.section === section.id);
             return (
-              <div key={section.id} className="space-y-1">
+              <div key={section.id}>
                 {section.heading ? (
-                  <p className="px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    {section.heading}
-                  </p>
+                  <p className="px-2.5 pb-1 text-xs text-muted-foreground">{section.heading}</p>
                 ) : null}
 
                 {items.map((item) => (
@@ -144,9 +148,10 @@ function AppLayout() {
                     key={item.to}
                     to={item.to}
                     activeProps={{
-                      className: "bg-secondary text-secondary-foreground font-medium",
+                      className:
+                        "bg-secondary text-secondary-foreground font-medium hover:bg-secondary",
                     }}
-                    className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    className="flex h-8 items-center justify-between rounded-md px-2.5 text-sm transition-colors hover:bg-muted"
                   >
                     <NavRowContent
                       item={item}
@@ -160,7 +165,7 @@ function AppLayout() {
           })}
         </nav>
 
-        <div className="space-y-2 border-t border-border p-3">
+        <div className="space-y-2 border-t p-3">
           <p className="truncate px-1 text-xs text-muted-foreground">{session.user.email}</p>
           <Button
             variant="outline"
@@ -177,15 +182,22 @@ function AppLayout() {
 
       {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between border-b border-border bg-card px-4 md:hidden">
-          <span className="text-sm font-semibold tracking-tight">Housekeeping</span>
-          <Button variant="ghost" size="sm" onClick={handleSignOut} disabled={signingOut}>
-            <LogOut className="size-4" />
-            {signingOut ? "Signing out..." : "Sign out"}
+        <header className="z-20 flex items-center justify-between bg-background px-4 pb-2 pt-5 md:sticky md:top-0 md:h-14 md:border-b md:px-6 md:py-0">
+          <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight md:text-base md:font-semibold">
+            {currentItem?.label}
+          </h1>
+          <Button
+            type="button"
+            size="sm"
+            className="hidden md:inline-flex"
+            onClick={() => setCaptureOpen(true)}
+          >
+            <Plus className="size-4" />
+            New entry
           </Button>
         </header>
 
-        <main className="mx-auto w-full max-w-3xl flex-1 p-4 pb-24 md:p-6 md:pb-6">
+        <main className="flex-1 pb-36 md:pb-6">
           <Outlet />
         </main>
       </div>
@@ -195,7 +207,7 @@ function AppLayout() {
         type="button"
         aria-label="Capture entry"
         onClick={() => setCaptureOpen(true)}
-        className="fixed bottom-20 right-4 z-40 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 md:hidden"
+        className="fixed bottom-20 right-4 z-40 flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95 md:hidden"
       >
         <Plus className="size-6" />
       </button>
@@ -203,14 +215,14 @@ function AppLayout() {
       {/* Phone bottom navigation bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-border bg-card md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-4 border-t bg-background md:hidden"
       >
         {mobileBarItems.map((item) => (
           <Link
             key={item.to}
             to={item.to}
-            activeProps={{ className: "text-foreground font-medium" }}
-            className="flex flex-col items-center gap-1 px-4 py-1 text-xs text-muted-foreground"
+            activeProps={{ className: "text-primary font-semibold" }}
+            className="flex flex-col items-center justify-center gap-1 text-[11px] text-muted-foreground"
           >
             <MobileTabIcon icon={item.icon} badge={getNavBadge(item, badgeCounts)} />
             <span>{item.label}</span>
@@ -222,7 +234,12 @@ function AppLayout() {
           aria-label="More"
           aria-expanded={moreOpen}
           onClick={() => setMoreOpen(true)}
-          className="flex flex-col items-center gap-1 px-4 py-1 text-xs text-muted-foreground"
+          className={cn(
+            "flex flex-col items-center justify-center gap-1 text-[11px]",
+            currentItem?.mobilePlacement === "more"
+              ? "font-semibold text-primary"
+              : "text-muted-foreground",
+          )}
         >
           <MobileTabIcon icon={MoreHorizontal} badge={moreBadge} />
           <span>More</span>
@@ -234,32 +251,40 @@ function AppLayout() {
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
         ariaLabel="More views"
-        backdropClassName="items-end justify-center md:hidden"
-        panelClassName="w-full rounded-t-xl border-t border-border bg-card p-4 shadow-xl"
+        backdropClassName="items-end justify-center"
+        panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl bg-background px-4 pb-8 pt-3 shadow-xl"
       >
-        <div className="mb-3 flex items-center justify-between">
+        <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold">More views</h2>
           <button
             type="button"
             aria-label="Close more views"
             onClick={() => setMoreOpen(false)}
-            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X className="size-4" />
           </button>
         </div>
 
-        <div className="space-y-1">
+        <div className="divide-y">
           {mobileMoreItems.map((item) => (
             <Link
               key={item.to}
               to={item.to}
               onClick={() => setMoreOpen(false)}
-              className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm hover:bg-muted"
+              className="flex h-13 items-center justify-between text-base"
             >
               <NavRowContent item={item} badge={getNavBadge(item, badgeCounts)} variant="sheet" />
             </Link>
           ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-3 border-t pt-4">
+          <p className="truncate text-sm text-muted-foreground">{session.user.email}</p>
+          <Button variant="outline" size="sm" onClick={handleSignOut} disabled={signingOut}>
+            <LogOut className="size-4" />
+            {signingOut ? "Signing out..." : "Sign out"}
+          </Button>
         </div>
       </ModalOverlay>
 

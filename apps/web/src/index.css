@@ -20,39 +20,41 @@
 }
 
 :root {
-  --background: oklch(0.99 0.002 240);
-  --foreground: oklch(0.18 0.015 245);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.015 245);
-  --muted: oklch(0.96 0.005 240);
-  --muted-foreground: oklch(0.47 0.015 245);
-  --border: oklch(0.9 0.008 240);
-  --input: oklch(0.87 0.01 240);
-  --ring: oklch(0.45 0.08 245);
-  --primary: oklch(0.24 0.02 245);
-  --primary-foreground: oklch(0.98 0.002 240);
-  --secondary: oklch(0.94 0.008 240);
-  --secondary-foreground: oklch(0.22 0.02 245);
-  --destructive: oklch(0.54 0.2 25);
+  color-scheme: light dark;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.22 0.012 220);
+  --card: oklch(0.975 0.004 210);
+  --card-foreground: oklch(0.22 0.012 220);
+  --muted: oklch(0.955 0.006 210);
+  --muted-foreground: oklch(0.47 0.015 220);
+  --border: oklch(0.915 0.007 210);
+  /* Darker than the prototype: a control's edge needs 3:1 contrast (WCAG 1.4.11). */
+  --input: oklch(0.63 0.015 210);
+  --ring: oklch(0.46 0.085 205);
+  --primary: oklch(0.46 0.085 205);
+  --primary-foreground: oklch(0.99 0.005 200);
+  --secondary: oklch(0.94 0.025 200);
+  --secondary-foreground: oklch(0.34 0.07 208);
+  --destructive: oklch(0.52 0.18 27);
   --destructive-foreground: oklch(0.99 0.002 25);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: oklch(0.15 0.01 245);
-    --foreground: oklch(0.96 0.005 240);
-    --card: oklch(0.19 0.012 245);
-    --card-foreground: oklch(0.96 0.005 240);
-    --muted: oklch(0.24 0.012 245);
-    --muted-foreground: oklch(0.7 0.012 240);
-    --border: oklch(0.29 0.014 245);
-    --input: oklch(0.32 0.014 245);
-    --ring: oklch(0.68 0.08 240);
-    --primary: oklch(0.95 0.005 240);
-    --primary-foreground: oklch(0.18 0.015 245);
-    --secondary: oklch(0.26 0.012 245);
-    --secondary-foreground: oklch(0.94 0.005 240);
-    --destructive: oklch(0.66 0.19 25);
+    --background: oklch(0.18 0.006 220);
+    --foreground: oklch(0.95 0.004 220);
+    --card: oklch(0.215 0.008 220);
+    --card-foreground: oklch(0.95 0.004 220);
+    --muted: oklch(0.26 0.01 220);
+    --muted-foreground: oklch(0.73 0.012 220);
+    --border: oklch(0.295 0.01 220);
+    --input: oklch(0.54 0.014 220);
+    --ring: oklch(0.78 0.1 200);
+    --primary: oklch(0.78 0.1 200);
+    --primary-foreground: oklch(0.2 0.03 210);
+    --secondary: oklch(0.31 0.035 210);
+    --secondary-foreground: oklch(0.9 0.05 200);
+    --destructive: oklch(0.74 0.14 25);
     --destructive-foreground: oklch(0.16 0.02 25);
   }
 }
@@ -62,8 +64,48 @@
     @apply border-border;
   }
 
+  html {
+    /* Keeps focused controls and year jumps clear of the sticky header and the capture button. */
+    scroll-padding-block: 4rem 9rem;
+  }
+
   body {
-    @apply bg-background text-foreground font-sans antialiased;
+    @apply bg-background text-foreground font-sans antialiased tabular-nums;
     margin: 0;
+    accent-color: var(--primary);
+    caret-color: var(--primary);
+  }
+
+  ::selection {
+    @apply bg-secondary text-secondary-foreground;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@utility sheet-enter {
+  animation: sheet-enter 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes sheet-enter {
+  from {
+    transform: translateY(2rem);
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

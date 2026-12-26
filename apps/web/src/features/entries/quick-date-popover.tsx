@@ -54,8 +54,12 @@ export function QuickDatePopover({
     createInitialDraft({ date, time, today }),
   );
   const popoverRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
-  useEscapeLayer(open, () => setOpen(false));
+  useEscapeLayer(open, () => {
+    triggerRef.current?.focus();
+    setOpen(false);
+  });
 
   useEffect(() => {
     if (!open) {
@@ -105,26 +109,28 @@ export function QuickDatePopover({
   return (
     <div ref={popoverRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         title="Re-date"
         aria-label={`Re-date ${entryTitle}`}
+        aria-expanded={open}
         disabled={disabled}
         onClick={toggleMenu}
-        className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+        className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
       >
         <Calendar className="size-4" />
       </button>
 
       {open ? (
         <div
-          className="absolute right-0 top-9 z-30 w-60 rounded-lg border border-border bg-card p-1.5 shadow-lg"
+          className="absolute right-0 top-9 z-50 w-60 rounded-lg border bg-background p-1.5 shadow-lg"
           role="menu"
         >
           <button
             type="button"
             role="menuitem"
             onClick={() => handlePreset(today)}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-muted"
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
           >
             Today
           </button>
@@ -132,7 +138,7 @@ export function QuickDatePopover({
             type="button"
             role="menuitem"
             onClick={() => handlePreset(getLocalTomorrow(today))}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-muted"
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
           >
             Tomorrow
           </button>
@@ -140,7 +146,7 @@ export function QuickDatePopover({
             type="button"
             role="menuitem"
             onClick={() => handlePreset(getLocalNextWeek(today))}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-muted"
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
           >
             Next week
           </button>
@@ -148,7 +154,7 @@ export function QuickDatePopover({
             type="button"
             role="menuitem"
             onClick={() => handlePreset(getLocalNextMonth(today))}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-muted"
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
           >
             Next month
           </button>
@@ -156,7 +162,7 @@ export function QuickDatePopover({
             type="button"
             role="menuitem"
             onClick={() => handlePreset(null)}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <Inbox className="size-3.5" />
             Clear (Inbox)
@@ -197,7 +203,7 @@ export function QuickDatePopover({
                   onChange={(event) =>
                     setDraft((prev) => setEntryDateValue(prev, event.target.value))
                   }
-                  className="h-8 text-xs"
+                  className="h-8"
                 />
                 <Input
                   aria-label="Custom time"
@@ -206,7 +212,7 @@ export function QuickDatePopover({
                   onChange={(event) =>
                     setDraft((prev) => setEntryTimeValue(prev, event.target.value))
                   }
-                  className="h-8 text-xs"
+                  className="h-8"
                 />
               </div>
             ) : null}
@@ -218,7 +224,7 @@ export function QuickDatePopover({
                 onChange={(event) =>
                   setDraft((prev) => setEntryDateValue(prev, event.target.value))
                 }
-                className="h-8 text-xs"
+                className="h-8"
               />
             ) : null}
 

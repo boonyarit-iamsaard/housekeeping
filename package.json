@@ -14,6 +14,7 @@
     "test": "turbo run test test:scripts --concurrency=1",
     "test:coverage": "turbo run test:coverage --concurrency=1",
     "test:e2e": "pnpm --filter @housekeeping/web test:e2e",
+    "test:e2e:shot": "pnpm --filter @housekeeping/web test:e2e:shot",
     "test:scripts": "vitest run",
     "test:watch": "turbo run test:watch",
     "generate:api": "pnpm --filter @housekeeping/web generate:api",

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import type { Entry, EntryStatus, EntryType } from "@/core/api/generated/types.gen";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
 import type { DateDraftPrecision, EntryDateDraft } from "./date-draft";
@@ -35,7 +36,7 @@ export function EntryDetailSheet({ entry, onClose }: Readonly<EntryDetailSheetPr
       onClose={onClose}
       ariaLabel="Edit entry"
       backdropClassName="items-end justify-end md:items-stretch"
-      panelClassName="max-h-[90vh] w-full overflow-y-auto rounded-t-xl border-t border-border bg-card p-5 shadow-xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:border-l md:border-t-0"
+      panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl bg-background p-5 shadow-xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:border-l"
     >
       {entry ? (
         <EntryDetailForm key={`${entry.id}:${entry.updatedAt}`} entry={entry} onClose={onClose} />
@@ -124,7 +125,7 @@ function EntryDetailForm({ entry, onClose }: Readonly<EntryDetailFormProps>) {
           type="button"
           aria-label="Close entry details"
           onClick={onClose}
-          className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <X className="size-4" />
         </button>
@@ -150,56 +151,53 @@ function EntryDetailForm({ entry, onClose }: Readonly<EntryDetailFormProps>) {
           value={body}
           onChange={(event) => setBody(event.target.value)}
           placeholder="Optional Markdown notes..."
-          className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm"
         />
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <Label htmlFor="entry-detail-type">Type</Label>
-          <select
+          <Select
             id="entry-detail-type"
             value={type}
             onChange={(event) => setType(event.target.value as EntryType)}
-            className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm"
           >
             <option value="task">Task</option>
             <option value="event">Event</option>
             <option value="note">Note</option>
-          </select>
+          </Select>
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="entry-detail-status">Status</Label>
-          <select
+          <Select
             id="entry-detail-status"
             value={status}
             onChange={(event) => setStatus(event.target.value as EntryStatus)}
-            className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm"
           >
             <option value="open">Open</option>
             <option value="waiting">Waiting</option>
             <option value="someday">Someday</option>
             <option value="done">Done</option>
             <option value="dropped">Dropped</option>
-          </select>
+          </Select>
         </div>
       </div>
 
       <div className="space-y-1.5">
         <Label htmlFor="entry-detail-area">Area</Label>
-        <select
+        <Select
           id="entry-detail-area"
           value={areaId}
           onChange={(event) => setAreaId(event.target.value)}
-          className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm"
         >
           {areas.map((area) => (
             <option key={area.id} value={area.id}>
               {area.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       <div className="space-y-1.5">
@@ -277,7 +275,7 @@ function EntryDetailForm({ entry, onClose }: Readonly<EntryDetailFormProps>) {
         </div>
       </div>
 
-      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-4">
+      <div className="mt-auto flex items-center justify-between gap-2 border-t pt-4">
         {confirmingDelete ? (
           <div className="flex items-center gap-2">
             <Button

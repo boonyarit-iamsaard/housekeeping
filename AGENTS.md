@@ -35,6 +35,20 @@ pnpm db:stop
 
 On a fresh clone, run `pnpm install` at the repository root.
 
+## Screenshots
+
+When changing an existing screen, take screenshots before and after the edit and
+compare them. The command signs in to a seeded demo account and saves each route
+in light and dark to `apps/web/shots/`, which git ignores. `SHOT_WIDTHS`
+(default `390,768,1280`) and `SHOT_OPEN` (a button to open) are optional.
+
+```sh
+SHOT_ROUTES=today,all SHOT_DIR=shots/before pnpm test:e2e:shot
+```
+
+Only Chromium is supported; see
+[ADR 0003](docs/adr/0003-chromium-only-browser-support.md).
+
 ## API requests
 
 Keep API requests in the Bruno collection in `bruno/`. Never add `.http` files; git

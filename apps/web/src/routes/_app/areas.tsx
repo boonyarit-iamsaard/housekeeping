@@ -49,13 +49,10 @@ function AreasPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Areas</h1>
-        <p className="text-sm text-muted-foreground">
-          Manage your life domains. Deleting a custom area reassigns its entries to Personal.
-        </p>
-      </header>
+    <div className="space-y-4 px-4 pb-4 md:px-6 md:pt-4">
+      <p className="text-sm text-muted-foreground">
+        Manage your life domains. Deleting a custom area reassigns its entries to Personal.
+      </p>
 
       <form onSubmit={handleCreate} className="space-y-2">
         <div className="flex gap-2">
@@ -81,14 +78,14 @@ function AreasPage() {
       {notice ? (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-lg border border-border bg-secondary/50 px-3.5 py-2.5 text-sm text-secondary-foreground"
+          className="flex items-center justify-between gap-3 rounded-lg bg-secondary px-3.5 py-2.5 text-sm text-secondary-foreground"
         >
           <span>{notice}</span>
           <button
             type="button"
             aria-label="Dismiss notice"
             onClick={() => setNotice(null)}
-            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="rounded-md p-1 hover:bg-background/60"
           >
             <X className="size-4" />
           </button>
@@ -104,7 +101,7 @@ function AreasPage() {
       {isLoading ? <p className="text-sm text-muted-foreground">Loading...</p> : null}
 
       {!isLoading && areas.length > 0 ? (
-        <ul className="space-y-2" aria-label="Areas list">
+        <ul className="-mx-4 divide-y border-y md:-mx-6" aria-label="Areas list">
           {areas.map((area) => (
             <li key={area.id}>
               <AreaRow
@@ -162,7 +159,7 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
   }
 
   return (
-    <div className="space-y-2 rounded-lg border border-border bg-card px-4 py-3">
+    <div className="space-y-2 px-4 py-3 md:px-6 md:py-2">
       {editing ? (
         <form onSubmit={handleSaveRename} className="flex flex-wrap items-center gap-2">
           <Input

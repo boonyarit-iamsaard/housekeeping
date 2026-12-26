@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { cn } from "./cn";
 import { useEscapeLayer } from "./escape-stack";
 
-export interface ModalOverlayProps {
-  open: boolean;
+interface ModalDialogProps {
   onClose: () => void;
   ariaLabel: string;
   backdropClassName?: string;
@@ -11,37 +11,52 @@ export interface ModalOverlayProps {
   children: ReactNode;
 }
 
+export interface ModalOverlayProps extends ModalDialogProps {
+  open: boolean;
+}
+
 /**
- * In-house modal overlay handling backdrop clicks, stacked Escape dismissal,
- * and dialog ARIA semantics without third-party overlay dependencies.
+ * In-house modal overlay handling backdrop clicks and stacked Escape dismissal.
+ * The native dialog element keeps focus inside and returns it on close.
  */
-export function ModalOverlay({
-  open,
+export function ModalOverlay({ open, ...props }: Readonly<ModalOverlayProps>) {
+  useEscapeLayer(open, props.onClose);
+
+  return open ? <ModalDialog {...props} /> : null;
+}
+
+function ModalDialog({
   onClose,
   ariaLabel,
   backdropClassName,
   panelClassName,
   children,
-}: Readonly<ModalOverlayProps>) {
-  useEscapeLayer(open, onClose);
+}: Readonly<ModalDialogProps>) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  if (!open) {
-    return null;
-  }
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    // Closing before React removes the element is what returns focus to the opener.
+    return () => dialog?.close();
+  }, []);
 
   return (
-    <div
-      className={cn("fixed inset-0 z-50 flex bg-black/40", backdropClassName)}
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
       aria-label={ariaLabel}
+      onCancel={onClose}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
         }
       }}
+      className={cn(
+        "fixed inset-0 size-full max-h-none max-w-none overscroll-contain bg-black/40 text-foreground backdrop:bg-transparent open:flex",
+        backdropClassName,
+      )}
     >
-      <div className={panelClassName}>{children}</div>
-    </div>
+      <div className={cn("sheet-enter", panelClassName)}>{children}</div>
+    </dialog>
   );
 }

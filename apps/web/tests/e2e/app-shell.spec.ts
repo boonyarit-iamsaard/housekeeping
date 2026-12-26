@@ -1,0 +1,173 @@
+import { expect, test } from "@playwright/test";
+import { signUpToToday } from "./helpers.ts";
+
+const VIEWS = ["Today", "Inbox", "Future Log", "Waiting", "Someday", "Stale", "All", "Areas"];
+
+test("layout switches at 768px and quick capture opens from every view", async ({ page }) => {
+  await signUpToToday(page, { prefix: "shell" });
+  const mainNav = page.getByRole("navigation", { name: "Main navigation" });
+  const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
+  const capture = page.getByRole("dialog", { name: "Capture entry" });
+
+  await page.setViewportSize({ width: 768, height: 900 });
+  await expect(mobileNav).toBeHidden();
+  for (const view of VIEWS) {
+    await mainNav.getByRole("link", { name: view }).click();
+    await expect(page.getByRole("heading", { level: 1, name: view })).toBeVisible();
+    await page.getByRole("button", { name: "New entry" }).click();
+    await expect(capture.getByLabel("Entry title")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(capture).toBeHidden();
+  }
+
+  await page.setViewportSize({ width: 767, height: 900 });
+  await expect(mainNav).toBeHidden();
+  for (const view of VIEWS) {
+    const tab = mobileNav.getByRole("link", { name: view });
+    if ((await tab.count()) > 0) {
+      await tab.click();
+    } else {
+      await mobileNav.getByRole("button", { name: "More" }).click();
+      await page
+        .getByRole("dialog", { name: "More views" })
+        .getByRole("link", { name: view })
+        .click();
+    }
+    await expect(page.getByRole("heading", { level: 1, name: view })).toBeVisible();
+    await page.getByRole("button", { name: "Capture entry" }).click();
+    await expect(capture.getByLabel("Entry title")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(capture).toBeHidden();
+  }
+});
+
+test("phone sheets hold keyboard focus, return it on close, and offer sign out", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUpToToday(page, { prefix: "shell" });
+
+  const more = page.getByRole("button", { name: "More" });
+  const sheet = page.getByRole("dialog", { name: "More views" });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(sheet.getByRole("button", { name: "Close more views" })).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(more).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await sheet.getByRole("button", { name: "Sign out" }).press("Enter");
+  await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+test("tag suggestions and the date menu work by keyboard", async ({ page }) => {
+  await signUpToToday(page, { prefix: "shell" });
+  const title = page.getByLabel("Entry title");
+  for (const name of ["First entry", "Second entry"]) {
+    await title.fill(name);
+    await title.press("Enter");
+    await expect(page.getByText(name)).toBeVisible();
+  }
+
+  const detail = page.getByRole("dialog", { name: "Edit entry" });
+  await page.getByText("First entry").click();
+  await detail.getByLabel("Add tag").fill("errands");
+  await detail.getByLabel("Add tag").press("Enter");
+  await detail.getByRole("button", { name: "Save" }).click();
+  await expect(detail).toBeHidden();
+  await expect(page.getByRole("listitem").filter({ hasText: "#errands" })).toBeVisible();
+
+  await page.getByText("Second entry").click();
+  await detail.getByLabel("Add tag").focus();
+  await page.keyboard.press("Tab");
+  const suggestion = detail.getByRole("option", { name: "#errands" });
+  await expect(suggestion).toBeFocused();
+
+  // Escape closes only the suggestions, so the edit survives.
+  await page.keyboard.press("Escape");
+  await expect(suggestion).toBeHidden();
+  await expect(detail).toBeVisible();
+
+  await detail.getByLabel("Add tag").fill("err");
+  await page.keyboard.press("Tab");
+  await expect(suggestion).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(detail.getByRole("button", { name: "Remove tag errands" })).toBeVisible();
+  await expect(detail.getByLabel("Add tag")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(detail).toBeHidden();
+
+  const redate = page.getByRole("button", { name: "Re-date Second entry" });
+  await redate.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("menuitem", { name: "Today" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(redate).toBeFocused();
+});
+
+test("rows stay readable at 768px and reachable behind the phone capture button", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 500 });
+  await signUpToToday(page, { prefix: "shell" });
+  const title = page.getByLabel("Entry title");
+  const names = Array.from({ length: 8 }, (_, index) => `Plan quarterly review ${index + 1}`);
+  for (const name of names) {
+    await title.fill(name);
+    await title.press("Enter");
+    await expect(page.getByText(name)).toBeVisible();
+  }
+
+  await page.goto("/future-log");
+  const rowTitle = page.getByText("Plan quarterly review 1", { exact: true });
+  await expect(rowTitle).toBeVisible();
+  expect(await rowTitle.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+
+  await page.setViewportSize({ width: 390, height: 500 });
+  await page.goto("/today");
+  await page.getByRole("button", { name: `Drop ${names[0]}` }).focus();
+  for (const name of names) {
+    const drop = page.getByRole("button", { name: `Drop ${name}` });
+    await expect(drop).toBeFocused();
+    const covered = await drop.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return !node.contains(top);
+    });
+    expect(covered, `${name} is covered`).toBe(false);
+    // Next row: done, title, date, waiting, someday, drop.
+    for (let step = 0; step < 6; step += 1) {
+      await page.keyboard.press("Tab");
+    }
+  }
+});
+
+test("the More sheet closes when the window grows to the desktop layout", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUpToToday(page, { prefix: "shell" });
+  await page.getByRole("button", { name: "More" }).click();
+  const sheet = page.getByRole("dialog", { name: "More views" });
+  await expect(sheet).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(sheet).toBeHidden();
+});
+
+test("a long area name does not make phone views scroll sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUpToToday(page, { prefix: "shell" });
+  const areaName = "Community Volunteering & Neighborhood Projects";
+  await page.goto("/areas");
+  await page.getByLabel("New area name").fill(areaName);
+  await page.getByRole("button", { name: "Add area" }).click();
+  await expect(page.getByText(areaName, { exact: true })).toBeVisible();
+
+  for (const route of ["/today", "/future-log", "/all"]) {
+    await page.goto(route);
+    await expect(page.getByLabel("Filter by area").getByRole("option")).toHaveCount(4);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width, `${route} overflows`).toBe(390);
+  }
+});

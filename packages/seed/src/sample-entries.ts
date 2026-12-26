@@ -2,7 +2,11 @@ import { createAuth } from "@housekeeping/auth/config";
 import { users } from "@housekeeping/database/auth";
 import type { Database } from "@housekeeping/database/connection";
 import { createDatabase } from "@housekeeping/database/connection";
-import { assertNoOtherAccounts, demoAccountEmail } from "@housekeeping/database/demo-account";
+import {
+  assertNoOtherAccounts,
+  demoAccountEmail,
+  demoAccountPassword,
+} from "@housekeeping/database/demo-account";
 import { areas, entries, entryTags, tags } from "@housekeeping/database/domain";
 import { assertLocalDatabaseUrl } from "@housekeeping/database/local-database-url";
 import {
@@ -26,9 +30,6 @@ export interface SeedSampleEntriesOptions {
   /** Overrides the local calendar date (`YYYY-MM-DD`) relative entries anchor to. */
   today?: string;
 }
-
-// A fixed fake password: the local-only guard keeps it off any real database.
-const demoPassword = "demo-password-for-local-use";
 
 // Better Auth needs a 32-character secret to build; sign-up here issues a
 // session nobody uses, so the value protects nothing.
@@ -208,10 +209,10 @@ export async function seedSampleEntries(
       rateLimitEnabled: false,
     });
     const { user } = await auth.api.signUpEmail({
-      body: { name: "Demo", email: demoAccountEmail, password: demoPassword },
+      body: { name: "Demo", email: demoAccountEmail, password: demoAccountPassword },
     });
     await writeSampleEntries(connection.db, { userId: user.id, today });
-    return { email: demoAccountEmail, password: demoPassword };
+    return { email: demoAccountEmail, password: demoAccountPassword };
   } finally {
     await connection.close();
   }

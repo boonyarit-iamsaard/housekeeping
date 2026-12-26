@@ -3,6 +3,7 @@ import { Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import type { Entry, EntryType } from "@/core/api/generated/types.gen";
 import { EntryDetailSheet } from "@/features/entries/entry-detail-sheet";
 import { EntryRow } from "@/features/entries/entry-row";
@@ -10,6 +11,7 @@ import { LoadMoreButton } from "@/features/entries/load-more-button";
 import type { AllStatusFilter } from "@/features/entries/queries";
 import { useAllEntriesInfiniteQuery } from "@/features/entries/queries";
 import { ViewFilters } from "@/features/entries/view-filters";
+import { ViewStatus } from "@/features/entries/view-status";
 
 export const Route = createFileRoute("/_app/all")({
   component: AllPage,
@@ -58,13 +60,10 @@ function AllPage() {
     tagId.length > 0;
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">All</h1>
+    <div>
+      <div className="space-y-4 border-b px-4 pb-4 md:px-6 md:pt-4">
         <p className="text-sm text-muted-foreground">Search and browse every entry.</p>
-      </header>
 
-      <div className="space-y-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -83,7 +82,7 @@ function AllPage() {
                 setSearchInput("");
                 setDebouncedQ("");
               }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <X className="size-4" />
             </button>
@@ -106,7 +105,7 @@ function AllPage() {
             ))}
           </div>
 
-          <select
+          <Select
             aria-label="Filter by type"
             value={typeFilter}
             onChange={(event) => {
@@ -115,13 +114,13 @@ function AllPage() {
                 setTypeFilter(value);
               }
             }}
-            className="h-8 rounded-md border border-input bg-card px-2.5 text-xs"
+            className="h-8 w-auto"
           >
             <option value="">All types</option>
             <option value="task">Task</option>
             <option value="event">Event</option>
             <option value="note">Note</option>
-          </select>
+          </Select>
 
           <ViewFilters
             areaId={areaId}
@@ -152,23 +151,17 @@ function AllPage() {
         </div>
       </div>
 
-      {error ? (
-        <p className="text-sm text-destructive">
-          {error instanceof Error ? error.message : "Could not load entries."}
-        </p>
-      ) : null}
-
-      {isLoading ? <p className="text-sm text-muted-foreground">Loading...</p> : null}
+      <ViewStatus error={error} errorFallback="Could not load entries." isLoading={isLoading} />
 
       {!isLoading && entries.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+        <p className="px-6 py-16 text-center text-sm text-muted-foreground">
           {hasFilters ? "No entries match your filters." : "No entries yet."}
         </p>
       ) : null}
 
       {!isLoading && entries.length > 0 ? (
-        <div className="space-y-4">
-          <ul className="space-y-2" aria-label="All entries">
+        <div className="space-y-4 pb-4">
+          <ul className="divide-y border-b" aria-label="All entries">
             {entries.map((entry) => (
               <li key={entry.id}>
                 <EntryRow entry={entry} onSelect={setSelectedEntry} />

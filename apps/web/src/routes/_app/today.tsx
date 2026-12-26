@@ -12,7 +12,6 @@ function TodayPage() {
     <EntryListView
       view="today"
       today={today}
-      title="Today"
       subtitle={formatDisplayDate(today)}
       quickCapture={{ defaultDate: today, placeholder: "Add a task for today..." }}
       errorFallback="Could not load today's entries."
