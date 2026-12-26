@@ -54,7 +54,7 @@ The lifecycle state of an **Entry**: **Open**, **Waiting**, **Someday**, **Done*
 The default active **Status** for an **Entry** that has not been deferred, completed, or let go.
 
 **Waiting**:
-An active **Status** for an **Entry** blocked on someone or something else, keeping it out of Today while preserving **Deadline** urgency.
+An active **Status** for an **Entry** blocked on someone or something else. It stays out of Today until its day-precision **Date** arrives or its **Deadline** becomes urgent, and never accrues **Days Overdue** or becomes **Stale**.
 
 **Someday**:
 A parked **Status** for an **Entry** you might act on later, distinct from an unprocessed **Inbox** entry.
@@ -78,6 +78,14 @@ An optional local wall-clock time of day on a day-precision **Date**, used to an
 An optional date-only hard external cutoff where missing an **Entry** carries a real external cost. Urgency surfaces for **Open** and **Waiting** entries within 7 calendar days (including past-due deadlines).
 _Avoid_: Due Date
 
+**Fixed**:
+How an **Entry** sits on a day it cannot leave without a cost: an **Event** on its **Date**, an **Entry** with a **Time**, or any **Entry** on its **Deadline**.
+_Avoid_: Scheduled, Hard landscape
+
+**Planned**:
+How an **Entry** sits on its day-precision **Date** when it is not **Fixed**: an intention that can move freely to another day or back to the month.
+_Avoid_: Scheduled
+
 **Inbox**:
 The collection of **Open** entries with no **Date**, awaiting triage.
 
@@ -92,5 +100,8 @@ A passive signal for an **Open** **Task** or **Event** with more than 7 **Days O
 **Future Log**:
 The forward-looking view of entries planned for upcoming months and years, using month-precision or day-precision **Date**s.
 
+**Calendar**:
+The view of entries by day, over a week or a month, showing each on its **Date** and its **Deadline**, including past days and closed entries but never **Someday** ones. **Future Log** looks across months; **Calendar** looks within them.
+
 **Weekly Reset**:
-The recurring review rhythm for clearing **Inbox**, nudging **Waiting**, triaging **Stale**, and skimming **Someday**.
+The recurring review rhythm for clearing **Inbox**, nudging **Waiting**, triaging **Stale**, skimming **Someday**, and looking back over last week and ahead to the coming weeks in **Calendar**.
