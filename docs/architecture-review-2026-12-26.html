@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Architecture review for Housekeeping</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="module">
+      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+      mermaid.initialize({ startOnLoad: true, theme: "neutral" });
+    </script>
+    <style type="text/tailwindcss">
+      .card {
+        @apply rounded-xl border border-stone-200 bg-white p-6 space-y-5 shadow-sm;
+      }
+      .panel {
+        @apply rounded-lg border border-stone-200 bg-stone-50 p-4 min-w-0;
+      }
+      .label {
+        @apply text-xs uppercase tracking-wider text-slate-500 mb-3;
+      }
+      .badge {
+        @apply rounded-full px-2.5 py-0.5 text-xs font-medium;
+      }
+      .files {
+        @apply font-mono text-sm text-slate-600 break-words;
+      }
+      .mod {
+        @apply rounded border border-slate-400 bg-white px-3 py-2 text-sm;
+      }
+      .leak {
+        @apply rounded border-2 border-red-600 bg-red-50 px-3 py-2 text-sm;
+      }
+      .deep {
+        @apply rounded-lg border-4 border-slate-900 bg-slate-800 p-4 text-sm text-slate-100;
+      }
+      .seam {
+        @apply border-t-2 border-dashed border-slate-400 my-3;
+      }
+      .inner {
+        @apply rounded border border-slate-600 px-2 py-1 text-xs text-slate-300;
+      }
+      .wins {
+        @apply list-disc pl-5 text-sm space-y-1;
+      }
+      h2 {
+        @apply font-serif text-2xl;
+      }
+    </style>
+  </head>
+  <body class="bg-stone-50 text-slate-900 font-sans">
+    <main class="max-w-5xl mx-auto px-6 py-12 space-y-12">
+      <header class="space-y-4">
+        <h1 class="font-serif text-4xl">Housekeeping architecture review</h1>
+        <p class="text-sm text-slate-500">
+          26 December 2026 · commit 428df9c · scope: the Entry slice, where the last five features
+          landed
+        </p>
+        <div class="flex flex-wrap items-center gap-4 text-xs">
+          <span class="mod">module</span>
+          <span class="leak">leakage</span>
+          <span class="rounded border-4 border-slate-900 bg-slate-800 px-3 py-1 text-slate-100"
+            >deep module</span
+          >
+          <span class="border-b-2 border-dashed border-slate-400 px-3 py-1">seam</span>
+        </div>
+      </header>
+
+      <section id="candidates" class="space-y-10">
+        <article id="entry-write" class="card">
+          <h2>1. Move Entry writes out of the route handlers</h2>
+          <div class="flex gap-2">
+            <span class="badge bg-emerald-100 text-emerald-800">Strong</span>
+            <span class="badge bg-stone-200">local-substitutable</span>
+          </div>
+          <p class="files">
+            apps/server/src/features/entries/entries.routes.ts:185–323, 394–479<br />
+            apps/server/src/features/entries/entries.repository.ts:48<br />
+            packages/seed/src/sample-entries.ts:55
+          </p>
+          <div class="grid gap-4 md:grid-cols-2">
+            <div class="panel">
+              <p class="label">Before: PATCH, two overlapping requests</p>
+              <pre class="mermaid">
+sequenceDiagram
+  participant A as Set Status
+  participant DB as entries row
+  participant B as Set Date
+  A->>DB: read whole row
+  B->>DB: read whole row
+  A->>DB: write every column
+  B->>DB: write every column
+  Note over DB: Status change is lost
+              </pre>
+            </div>
+            <div class="panel">
+              <p class="label">After</p>
+              <div class="mod">Route handlers: HTTP in, HTTP out</div>
+              <div class="seam"></div>
+              <div class="deep space-y-2">
+                <p class="font-semibold">Entry write module</p>
+                <p class="inner">Area ownership</p>
+                <p class="inner">Date, precision and Time rules</p>
+                <p class="inner">closing and reopening</p>
+                <p class="inner">Tag sync</p>
+                <p class="inner">Idempotency-Key receipts</p>
+                <p class="inner">read and write in one transaction</p>
+              </div>
+            </div>
+          </div>
+          <p>
+            <strong>Problem.</strong> The rules for changing an Entry live inside HTTP handlers,
+            where PATCH reads outside its transaction and then rewrites every column, so an
+            overlapping change to another field can be lost.
+          </p>
+          <p>
+            <strong>Solution.</strong> Put create, update and delete in one module that owns the
+            rules and the transaction, leaving the handlers to translate HTTP.
+          </p>
+          <ul class="wins">
+            <li>Locality: lifecycle rules in one module</li>
+            <li>Overlapping edits stop losing changes</li>
+            <li>One Entry response shape, not two</li>
+            <li>Tests cross the seam without HTTP</li>
+          </ul>
+        </article>
+
+        <article id="entry-signals" class="card">
+          <h2>2. Give Today, Stale and Deadline urgency one home</h2>
+          <div class="flex gap-2">
+            <span class="badge bg-emerald-100 text-emerald-800">Strong</span>
+            <span class="badge bg-stone-200">in-process + local-substitutable</span>
+          </div>
+          <p class="files">
+            packages/domain/src/entry.ts:181<br />
+            apps/server/src/features/entries/entries.repository.ts:227–313, 528–596, 603<br />
+            apps/web/src/features/entries/entry-row.tsx:106
+          </p>
+          <div class="grid gap-4 md:grid-cols-2">
+            <div class="panel">
+              <p class="label">Before: the same rules, restated</p>
+              <pre class="mermaid">
+flowchart TD
+  S[Stale rule] --> D[domain function]
+  S --> Q1[Stale SQL]
+  U[Deadline urgency] --> Q2[Today SQL]
+  U --> C[Today comparator]
+  U -. ignores Status .-> W[web EntryRow]
+  classDef leak stroke:#dc2626,stroke-width:3px
+  class W leak
+              </pre>
+            </div>
+            <div class="panel">
+              <p class="label">After</p>
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="mod">views</div>
+                <div class="mod">counts</div>
+                <div class="mod">EntryRow</div>
+              </div>
+              <div class="seam"></div>
+              <div class="deep space-y-2">
+                <p class="font-semibold">Entry signals module</p>
+                <p class="inner">Days Overdue and Stale</p>
+                <p class="inner">Deadline urgency, including Status</p>
+                <p class="inner">thresholds and month-end handling</p>
+              </div>
+              <p class="mt-3 text-xs text-slate-500">
+                SQL still narrows the rows. Tests check that it agrees with the module.
+              </p>
+            </div>
+          </div>
+          <p>
+            <strong>Problem.</strong> Deadline urgency is written three times and the copies
+            disagree: the server limits it to Open and Waiting, as the glossary says, but EntryRow
+            also shows Done, Dropped and Someday entries in red.
+          </p>
+          <p>
+            <strong>Solution.</strong> Decide every signal in the domain module and have the server
+            views and EntryRow consume the answer.
+          </p>
+          <ul class="wins">
+            <li>Closed entries stop looking urgent</li>
+            <li>Locality: one seven-day Deadline threshold</li>
+            <li>Signal rules tested without Postgres</li>
+          </ul>
+        </article>
+
+        <article id="entry-date-editing" class="card">
+          <h2>3. Share one Entry Date editing module</h2>
+          <div class="flex gap-2">
+            <span class="badge bg-emerald-100 text-emerald-800">Strong</span>
+            <span class="badge bg-stone-200">in-process</span>
+          </div>
+          <p class="files">
+            apps/web/src/features/entries/entry-detail-sheet.tsx:92–116<br />
+            apps/web/src/features/entries/quick-date-popover.tsx:55–113
+          </p>
+          <div class="grid gap-4 md:grid-cols-2">
+            <div class="panel">
+              <p class="label">Before: switch a month Date to Day, then save</p>
+              <div class="grid grid-cols-2 gap-3 text-center">
+                <div class="space-y-2">
+                  <div class="mod">Quick date popover</div>
+                  <div>↓</div>
+                  <div class="mod">fills in today</div>
+                  <div>↓</div>
+                  <div class="mod">dated today</div>
+                </div>
+                <div class="space-y-2">
+                  <div class="mod">Entry detail sheet</div>
+                  <div>↓</div>
+                  <div class="mod">blank field</div>
+                  <div>↓</div>
+                  <div class="leak">Date erased</div>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <p class="label">After</p>
+              <div class="grid grid-cols-2 gap-2 text-center">
+                <div class="mod">popover</div>
+                <div class="mod">detail sheet</div>
+              </div>
+              <div class="seam"></div>
+              <div class="deep space-y-2">
+                <p class="font-semibold">Entry Date editing module</p>
+                <p class="inner">none, day or month</p>
+                <p class="inner">what a precision switch keeps</p>
+                <p class="inner">when Time is cleared</p>
+                <p class="inner">incomplete input is not “no Date”</p>
+              </div>
+            </div>
+          </div>
+          <p>
+            <strong>Problem.</strong> Two modules each manage Date precision and disagree: in the
+            detail sheet, choosing Day and saving with the field blank silently erases the Date,
+            which sends an Open Entry back to Inbox.
+          </p>
+          <p>
+            <strong>Solution.</strong> Keep the Date, precision and Time transitions in one module
+            that both views render.
+          </p>
+          <ul class="wins">
+            <li>No silent Date loss</li>
+            <li>Leverage: one interface, two call sites</li>
+            <li>Transitions tested without a browser</li>
+          </ul>
+        </article>
+
+        <article id="entry-list" class="card">
+          <h2>4. Collapse the repeated Entry list pages</h2>
+          <div class="flex gap-2">
+            <span class="badge bg-amber-100 text-amber-800">Worth exploring</span>
+            <span class="badge bg-stone-200">in-process</span>
+          </div>
+          <p class="files">
+            apps/web/src/routes/_app/{today,inbox,waiting,someday,stale}.tsx<br />
+            partial overlap: all.tsx, future-log.tsx
+          </p>
+          <div class="grid gap-4 md:grid-cols-2">
+            <div class="panel">
+              <p class="label">Before: five pages, about 65 lines each</p>
+              <div class="grid grid-cols-5 gap-1 text-center text-xs">
+                <div>Today</div>
+                <div>Inbox</div>
+                <div>Waiting</div>
+                <div>Someday</div>
+                <div>Stale</div>
+                <div class="h-8 bg-emerald-500"></div>
+                <div class="h-8 bg-emerald-500"></div>
+                <div class="h-8 bg-emerald-500"></div>
+                <div class="h-8 bg-emerald-500"></div>
+                <div class="h-8 bg-emerald-500"></div>
+                <div class="h-36 bg-slate-300"></div>
+                <div class="h-36 bg-slate-300"></div>
+                <div class="h-36 bg-slate-300"></div>
+                <div class="h-36 bg-slate-300"></div>
+                <div class="h-36 bg-slate-300"></div>
+              </div>
+              <p class="mt-3 text-xs text-slate-500">
+                Green: differs per view. Grey: repeated. Not to scale.
+              </p>
+            </div>
+            <div class="panel">
+              <p class="label">After</p>
+              <div class="grid grid-cols-5 gap-1">
+                <div class="h-8 bg-emerald-500"></div>
+                <div class="h-8 bg-emerald-500"></div>
+                <div class="h-8 bg-emerald-500"></div>
+                <div class="h-8 bg-emerald-500"></div>
+                <div class="h-8 bg-emerald-500"></div>
+              </div>
+              <div class="seam"></div>
+              <div class="deep space-y-2">
+                <p class="font-semibold">Entry list module</p>
+                <p class="inner">Area and Tag filters</p>
+                <p class="inner">loading, empty and error states</p>
+                <p class="inner">selection and detail sheet</p>
+              </div>
+            </div>
+          </div>
+          <p>
+            <strong>Problem.</strong> Five pages repeat the same filters, states, list and
+            selection, differing only in view name, copy and quick capture defaults. All five also
+            repeat a bug: when the first load fails, they show the error and the empty message
+            together.
+          </p>
+          <p>
+            <strong>Solution.</strong> Move the shared behaviour into one Entry list module and let
+            each route state what is different.
+          </p>
+          <ul class="wins">
+            <li>Leverage: one implementation, five views</li>
+            <li>List fixes, such as the error and empty message clash, land once</li>
+            <li>All and Future Log stay separate</li>
+          </ul>
+        </article>
+
+        <article id="database-option" class="card">
+          <h2>5. Stop pretending the database is optional</h2>
+          <div class="flex gap-2">
+            <span class="badge bg-slate-200 text-slate-700">Speculative</span>
+            <span class="badge bg-stone-200">local-substitutable</span>
+          </div>
+          <p class="files">
+            apps/server/src/app.ts:22<br />
+            apps/server/src/features/{entries,areas,tags}/*.routes.ts<br />
+            apps/server/src/testing/create-unit-test-app.ts
+          </p>
+          <div class="grid gap-4 md:grid-cols-2">
+            <div class="panel">
+              <p class="label">Before: 13 runtime checks</p>
+              <div class="mod mb-3">createApp, database optional</div>
+              <div class="grid grid-cols-7 gap-1.5">
+                <div class="h-8 rounded bg-red-500"></div>
+                <div class="h-8 rounded bg-red-500"></div>
+                <div class="h-8 rounded bg-red-500"></div>
+                <div class="h-8 rounded bg-red-500"></div>
+                <div class="h-8 rounded bg-red-500"></div>
+                <div class="h-8 rounded bg-red-500"></div>
+                <div class="h-8 rounded bg-red-500"></div>
+                <div class="h-8 rounded bg-red-500"></div>
+                <div class="h-8 rounded bg-red-500"></div>
+                <div class="h-8 rounded bg-red-500"></div>
+                <div class="h-8 rounded bg-red-500"></div>
+                <div class="h-8 rounded bg-red-500"></div>
+                <div class="h-8 rounded bg-red-500"></div>
+              </div>
+            </div>
+            <div class="panel">
+              <p class="label">After: none</p>
+              <div class="mod">createApp, database required</div>
+              <div class="seam"></div>
+              <div class="mod">handlers use it directly</div>
+              <p class="mt-3 text-xs text-slate-500">
+                Unit tests and OpenAPI generation pass a stand-in that is never queried.
+              </p>
+            </div>
+          </div>
+          <p>
+            <strong>Problem.</strong> The interface marks the database optional for unit tests and
+            OpenAPI generation, so all 13 data handlers repeat the same check.
+          </p>
+          <p>
+            <strong>Solution.</strong> Require it, and put the exception in the unit-test app
+            builder.
+          </p>
+          <ul class="wins">
+            <li>Interface states the real requirement</li>
+            <li>13 checks deleted</li>
+          </ul>
+        </article>
+      </section>
+
+      <section id="along-the-way" class="space-y-3">
+        <h2>Also noticed</h2>
+        <ul class="wins">
+          <li>
+            EntryRow does not handle failed Status or Date changes, so the user sees no error.
+            <span class="files">entry-row.tsx:31</span>
+          </li>
+          <li>
+            Every view except All cuts its list at the limit (200 by default) without saying more
+            exists. Counts are not cut, so past 200 Entries the Inbox badge is higher than the list
+            can show. <span class="files">entries.repository.ts</span>
+          </li>
+          <li>
+            Today left open past midnight still dates the first quick capture to the previous day.
+            <span class="files">quick-capture.tsx:36, today.tsx:37</span>
+          </li>
+          <li>
+            Two modules are used only by their own tests: the server's field rejection tables and
+            the web app's readApiResponse. Adopt or delete them.
+            <span class="files">field-rejections.ts, problem.ts:60</span>
+          </li>
+        </ul>
+      </section>
+
+      <section
+        id="top-recommendation"
+        class="rounded-xl border-4 border-slate-900 bg-white p-8 space-y-3"
+      >
+        <p class="label">Top recommendation</p>
+        <h2>
+          <a class="underline" href="#entry-write">Move Entry writes out of the route handlers</a>
+        </h2>
+        <p>
+          It fixes a way to lose saved changes, and every future feature that changes an Entry will
+          go through it.
+        </p>
+      </section>
+
+      <footer class="text-xs text-slate-500">
+        Findings come from reading the code. No tests were run and the bugs were not reproduced. No
+        candidate conflicts with ADR 0001 or 0002.
+      </footer>
+    </main>
+  </body>
+</html>

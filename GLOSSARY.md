@@ -54,7 +54,7 @@ The lifecycle state of an **Entry**: **Open**, **Waiting**, **Someday**, **Done*
 The default active **Status** for an **Entry** that has not been deferred, completed, or let go.
 
 **Waiting**:
-An active **Status** for an **Entry** blocked on someone or something else, keeping it out of Today while preserving **Deadline** urgency.
+An active **Status** for an **Entry** blocked on someone or something else, keeping it out of **Today** unless it is **Urgent**.
 
 **Someday**:
 A parked **Status** for an **Entry** you might act on later, distinct from an unprocessed **Inbox** entry.
@@ -75,11 +75,17 @@ _Avoid_: Due Date, Scheduled Date
 An optional local wall-clock time of day on a day-precision **Date**, used to anchor time-specific **Event**s and **Task**s without modeling durations or ranges.
 
 **Deadline**:
-An optional date-only hard external cutoff where missing an **Entry** carries a real external cost. Urgency surfaces for **Open** and **Waiting** entries.
+An optional date-only hard external cutoff where missing an **Entry** carries a real external cost.
 _Avoid_: Due Date
+
+**Urgent**:
+A signal for an **Open** or **Waiting** **Entry** whose **Deadline** is within the next 7 days or has passed.
 
 **Inbox**:
 The collection of **Open** entries with no **Date**, awaiting triage.
+
+**Today**:
+The collection of entries needing attention on the current day in the owner's local calendar: **Open** **Task**s and **Event**s whose **Date** has arrived, **Open** **Note**s dated exactly that day, and **Urgent** entries. A month-precision **Date** arrives only once its month has ended.
 
 **Days Overdue**:
 The number of calendar days an **Open** **Task** or **Event** is past its **Date** (measured from the last day of the month for month-precision dates) in the owner's local calendar.
