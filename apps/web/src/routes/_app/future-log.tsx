@@ -1,9 +1,10 @@
 import { buildFutureLogMonths } from "@housekeeping/domain/entry";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Entry } from "@/core/api/generated/types.gen";
+import { useEscapeLayer } from "@/core/ui/escape-stack";
 import { formatMonthHeading, getLocalToday } from "@/features/entries/dates";
 import { EntryDetailSheet } from "@/features/entries/entry-detail-sheet";
 import { EntryRow } from "@/features/entries/entry-row";
@@ -34,18 +35,7 @@ function FutureLogPage() {
     tagId: tagId || undefined,
   });
 
-  useEffect(() => {
-    if (addingMonth === null || selectedEntry !== null) {
-      return;
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setAddingMonth(null);
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [addingMonth, selectedEntry]);
+  useEscapeLayer(addingMonth !== null, () => setAddingMonth(null));
 
   const { entriesByMonth, yearGroups } = useMemo(() => {
     const months = buildFutureLogMonths({

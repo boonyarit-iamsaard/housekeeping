@@ -1,5 +1,3 @@
-import type { Result } from "@housekeeping/domain/result";
-import { err, ok } from "@housekeeping/domain/result";
 import * as z from "zod";
 
 /** RFC 9457 problem details as the API answers every failure. */
@@ -52,20 +50,13 @@ export function parseApiProblem(body: unknown, response: Response): ApiProblem {
 }
 
 /** The shape every generated client call resolves to: a body or a failure. */
-export type ApiResponse<Output> =
-  | { data: Output; response: Response }
-  | { error: unknown; response: Response };
-
-/** The documented representation of a success, or the failure's problem. */
-export function readApiResponse<Output>(result: ApiResponse<Output>): Result<Output, ApiProblem> {
-  if ("data" in result && result.response.ok) {
-    return ok(result.data);
-  }
-  const body = "error" in result ? result.error : undefined;
-  return err(parseApiProblem(body, result.response));
+export interface ApiClientResult<Output> {
+  data?: Output;
+  error?: unknown;
+  response?: Response;
 }
 
-/** A read the API refused; thrown so the query layer sees the failure. */
+/** A request the API refused; thrown so the query layer sees the failure. */
 export class ApiProblemError extends Error {
   readonly problem: ApiProblem;
 
@@ -74,4 +65,26 @@ export class ApiProblemError extends Error {
     this.name = "ApiProblemError";
     this.problem = problem;
   }
+}
+
+/** Unwraps a generated client response, returning `undefined` for `204` or throwing `ApiProblemError`. */
+export function unwrapApiResponse<Output>(result: Readonly<ApiClientResult<Output>>): Output {
+  if (result.response?.ok) {
+    if (result.response.status === 204) {
+      return undefined as Output;
+    }
+    if (result.data !== undefined) {
+      return result.data;
+    }
+  }
+  const fallbackResponse = result.response ?? new Response(null, { status: 500 });
+  throw new ApiProblemError(parseApiProblem(result.error, fallbackResponse));
+}
+
+/** Generates a client-side `Idempotency-Key` header value for mutating requests. */
+export function createIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }

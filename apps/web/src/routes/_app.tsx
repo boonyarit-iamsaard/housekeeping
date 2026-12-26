@@ -1,22 +1,13 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
-import {
-  AlertTriangle,
-  CalendarDays,
-  CalendarRange,
-  FolderKanban,
-  Hourglass,
-  Inbox,
-  List,
-  LogOut,
-  MoreHorizontal,
-  Plus,
-  Sparkles,
-  X,
-} from "lucide-react";
-import { useEffect, useState } from "react";
+import { LogOut, MoreHorizontal, Plus, X } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/core/auth/client";
 import { readSession, resetSessionCache } from "@/core/auth/session";
+import { cn } from "@/core/ui/cn";
+import { ModalOverlay } from "@/core/ui/modal-overlay";
+import type { NavBadgeCounts, ResolvedNavBadge } from "@/core/ui/navigation";
+import { getMoreSheetBadge, getNavBadge, NAV_ITEMS, NAV_SECTIONS } from "@/core/ui/navigation";
 import { GlobalCaptureDialog } from "@/features/entries/global-capture-dialog";
 import { useEntryCountsQuery } from "@/features/entries/queries";
 
@@ -31,6 +22,12 @@ export const Route = createFileRoute("/_app")({
   component: AppLayout,
 });
 
+function badgeToneClass(tone: ResolvedNavBadge["tone"]): string {
+  return tone === "destructive"
+    ? "bg-destructive text-destructive-foreground"
+    : "bg-primary text-primary-foreground";
+}
+
 function AppLayout() {
   const { session, queryClient } = Route.useRouteContext();
   const navigate = useNavigate();
@@ -38,21 +35,13 @@ function AppLayout() {
   const [captureOpen, setCaptureOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const { data: counts } = useEntryCountsQuery();
-  const inboxCount = counts?.inbox ?? 0;
-  const staleCount = counts?.stale ?? 0;
-
-  useEffect(() => {
-    if (!moreOpen) {
-      return;
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setMoreOpen(false);
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [moreOpen]);
+  const badgeCounts: NavBadgeCounts = {
+    inbox: counts?.inbox ?? 0,
+    stale: counts?.stale ?? 0,
+  };
+  const mobileBarItems = NAV_ITEMS.filter((item) => item.mobilePlacement === "bar");
+  const mobileMoreItems = NAV_ITEMS.filter((item) => item.mobilePlacement === "more");
+  const moreBadge = getMoreSheetBadge(badgeCounts);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -86,111 +75,59 @@ function AppLayout() {
         </div>
 
         <nav className="flex-1 space-y-5 px-2" aria-label="Main navigation">
-          <div className="space-y-1">
-            <Link
-              to="/today"
-              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
-              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <CalendarDays className="size-4" />
-              <span>Today</span>
-            </Link>
+          {NAV_SECTIONS.map((section) => {
+            const items = NAV_ITEMS.filter((item) => item.section === section.id);
+            return (
+              <div key={section.id} className="space-y-1">
+                {section.heading ? (
+                  <p className="px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    {section.heading}
+                  </p>
+                ) : null}
 
-            <Link
-              to="/inbox"
-              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
-              className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <span className="flex items-center gap-2.5">
-                <Inbox className="size-4" />
-                <span>Inbox</span>
-              </span>
-              {inboxCount > 0 ? (
-                <span
-                  aria-label={`${inboxCount} in Inbox`}
-                  className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground"
-                >
-                  {inboxCount}
-                </span>
-              ) : null}
-            </Link>
-
-            <Link
-              to="/future-log"
-              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
-              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <CalendarRange className="size-4" />
-              <span>Future Log</span>
-            </Link>
-          </div>
-
-          <div className="space-y-1">
-            <p className="px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Review
-            </p>
-
-            <Link
-              to="/waiting"
-              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
-              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <Hourglass className="size-4" />
-              <span>Waiting</span>
-            </Link>
-
-            <Link
-              to="/someday"
-              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
-              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <Sparkles className="size-4" />
-              <span>Someday</span>
-            </Link>
-
-            <Link
-              to="/stale"
-              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
-              className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <span className="flex items-center gap-2.5">
-                <AlertTriangle className="size-4" />
-                <span>Stale</span>
-              </span>
-              {staleCount > 0 ? (
-                <span
-                  aria-label={`${staleCount} Stale`}
-                  className="rounded-full bg-destructive px-2 py-0.5 text-xs font-medium text-destructive-foreground"
-                >
-                  {staleCount}
-                </span>
-              ) : null}
-            </Link>
-          </div>
-
-          <div className="space-y-1">
-            <p className="px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Archive
-            </p>
-
-            <Link
-              to="/all"
-              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
-              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <List className="size-4" />
-              <span>All</span>
-            </Link>
-
-            <Link
-              to="/areas"
-              activeProps={{ className: "bg-secondary text-secondary-foreground font-medium" }}
-              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <FolderKanban className="size-4" />
-              <span>Areas</span>
-            </Link>
-          </div>
+                {items.map((item) => {
+                  const Icon = item.icon;
+                  const badge = getNavBadge(item, badgeCounts);
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      activeProps={{
+                        className: "bg-secondary text-secondary-foreground font-medium",
+                      }}
+                      className={cn(
+                        "flex items-center rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                        item.badge ? "justify-between" : "gap-2.5",
+                      )}
+                    >
+                      {item.badge ? (
+                        <span className="flex items-center gap-2.5">
+                          <Icon className="size-4" />
+                          <span>{item.label}</span>
+                        </span>
+                      ) : (
+                        <>
+                          <Icon className="size-4" />
+                          <span>{item.label}</span>
+                        </>
+                      )}
+                      {badge ? (
+                        <span
+                          aria-label={badge.ariaLabel}
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-xs font-medium",
+                            badgeToneClass(badge.tone),
+                          )}
+                        >
+                          {badge.count}
+                        </span>
+                      ) : null}
+                    </Link>
+                  );
+                })}
+              </div>
+            );
+          })}
         </nav>
 
         <div className="space-y-2 border-t border-border p-3">
@@ -238,42 +175,41 @@ function AppLayout() {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-border bg-card md:hidden"
       >
-        <Link
-          to="/today"
-          activeProps={{ className: "text-foreground font-medium" }}
-          className="flex flex-col items-center gap-1 px-4 py-1 text-xs text-muted-foreground"
-        >
-          <CalendarDays className="size-5" />
-          <span>Today</span>
-        </Link>
-
-        <Link
-          to="/inbox"
-          activeProps={{ className: "text-foreground font-medium" }}
-          className="relative flex flex-col items-center gap-1 px-4 py-1 text-xs text-muted-foreground"
-        >
-          <div className="relative">
-            <Inbox className="size-5" />
-            {inboxCount > 0 ? (
-              <span
-                aria-label={`${inboxCount} in Inbox`}
-                className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-medium leading-4 text-primary-foreground"
-              >
-                {inboxCount}
-              </span>
-            ) : null}
-          </div>
-          <span>Inbox</span>
-        </Link>
-
-        <Link
-          to="/future-log"
-          activeProps={{ className: "text-foreground font-medium" }}
-          className="flex flex-col items-center gap-1 px-4 py-1 text-xs text-muted-foreground"
-        >
-          <CalendarRange className="size-5" />
-          <span>Future Log</span>
-        </Link>
+        {mobileBarItems.map((item) => {
+          const Icon = item.icon;
+          const badge = getNavBadge(item, badgeCounts);
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              activeProps={{ className: "text-foreground font-medium" }}
+              className={cn(
+                "flex flex-col items-center gap-1 px-4 py-1 text-xs text-muted-foreground",
+                item.badge && "relative",
+              )}
+            >
+              {item.badge ? (
+                <div className="relative">
+                  <Icon className="size-5" />
+                  {badge ? (
+                    <span
+                      aria-label={badge.ariaLabel}
+                      className={cn(
+                        "absolute -right-2.5 -top-1.5 min-w-4 rounded-full px-1 text-center text-[10px] font-medium leading-4",
+                        badgeToneClass(badge.tone),
+                      )}
+                    >
+                      {badge.count}
+                    </span>
+                  ) : null}
+                </div>
+              ) : (
+                <Icon className="size-5" />
+              )}
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
 
         <button
           type="button"
@@ -284,12 +220,15 @@ function AppLayout() {
         >
           <div className="relative">
             <MoreHorizontal className="size-5" />
-            {staleCount > 0 ? (
+            {moreBadge ? (
               <span
-                aria-label={`${staleCount} Stale`}
-                className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-destructive px-1 text-center text-[10px] font-medium leading-4 text-destructive-foreground"
+                aria-label={moreBadge.ariaLabel}
+                className={cn(
+                  "absolute -right-2.5 -top-1.5 min-w-4 rounded-full px-1 text-center text-[10px] font-medium leading-4",
+                  badgeToneClass(moreBadge.tone),
+                )}
               >
-                {staleCount}
+                {moreBadge.count}
               </span>
             ) : null}
           </div>
@@ -298,90 +237,66 @@ function AppLayout() {
       </nav>
 
       {/* Phone More menu sheet */}
-      {moreOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="More views"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              setMoreOpen(false);
-            }
-          }}
-        >
-          <div className="w-full rounded-t-xl border-t border-border bg-card p-4 shadow-xl">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold">More views</h2>
-              <button
-                type="button"
-                aria-label="Close more views"
-                onClick={() => setMoreOpen(false)}
-                className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
+      <ModalOverlay
+        open={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        ariaLabel="More views"
+        backdropClassName="items-end justify-center md:hidden"
+        panelClassName="w-full rounded-t-xl border-t border-border bg-card p-4 shadow-xl"
+      >
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold">More views</h2>
+          <button
+            type="button"
+            aria-label="Close more views"
+            onClick={() => setMoreOpen(false)}
+            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
 
-            <div className="space-y-1">
+        <div className="space-y-1">
+          {mobileMoreItems.map((item) => {
+            const Icon = item.icon;
+            const badge = getNavBadge(item, badgeCounts);
+            return (
               <Link
-                to="/waiting"
+                key={item.to}
+                to={item.to}
                 onClick={() => setMoreOpen(false)}
-                className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm hover:bg-muted"
+                className={cn(
+                  "flex items-center rounded-md px-3 py-2.5 text-sm hover:bg-muted",
+                  item.badge ? "justify-between" : "gap-3",
+                )}
               >
-                <Hourglass className="size-4 text-muted-foreground" />
-                <span>Waiting</span>
-              </Link>
-
-              <Link
-                to="/someday"
-                onClick={() => setMoreOpen(false)}
-                className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm hover:bg-muted"
-              >
-                <Sparkles className="size-4 text-muted-foreground" />
-                <span>Someday</span>
-              </Link>
-
-              <Link
-                to="/stale"
-                onClick={() => setMoreOpen(false)}
-                className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm hover:bg-muted"
-              >
-                <span className="flex items-center gap-3">
-                  <AlertTriangle className="size-4 text-muted-foreground" />
-                  <span>Stale</span>
-                </span>
-                {staleCount > 0 ? (
+                {item.badge ? (
+                  <span className="flex items-center gap-3">
+                    <Icon className="size-4 text-muted-foreground" />
+                    <span>{item.label}</span>
+                  </span>
+                ) : (
+                  <>
+                    <Icon className="size-4 text-muted-foreground" />
+                    <span>{item.label}</span>
+                  </>
+                )}
+                {badge ? (
                   <span
-                    aria-label={`${staleCount} Stale`}
-                    className="rounded-full bg-destructive px-2 py-0.5 text-xs font-medium text-destructive-foreground"
+                    aria-label={badge.ariaLabel}
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-xs font-medium",
+                      badgeToneClass(badge.tone),
+                    )}
                   >
-                    {staleCount}
+                    {badge.count}
                   </span>
                 ) : null}
               </Link>
-
-              <Link
-                to="/all"
-                onClick={() => setMoreOpen(false)}
-                className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm hover:bg-muted"
-              >
-                <List className="size-4 text-muted-foreground" />
-                <span>All</span>
-              </Link>
-
-              <Link
-                to="/areas"
-                onClick={() => setMoreOpen(false)}
-                className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm hover:bg-muted"
-              >
-                <FolderKanban className="size-4 text-muted-foreground" />
-                <span>Areas</span>
-              </Link>
-            </div>
-          </div>
+            );
+          })}
         </div>
-      ) : null}
+      </ModalOverlay>
 
       <GlobalCaptureDialog open={captureOpen} onClose={() => setCaptureOpen(false)} />
     </div>
