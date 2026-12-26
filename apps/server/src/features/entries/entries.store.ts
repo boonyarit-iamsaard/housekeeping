@@ -449,6 +449,11 @@ function buildTodayQuery(today: string): ViewQuery {
         eq(entries.datePrecision, "day"),
         eq(entries.dateValue, today),
       ),
+      and(
+        eq(entries.status, "waiting"),
+        eq(entries.datePrecision, "day"),
+        lte(entries.dateValue, today),
+      ),
       and(inArray(entries.status, ["open", "waiting"]), lte(entries.deadline, deadlineCutoff)),
     ),
     sort: {

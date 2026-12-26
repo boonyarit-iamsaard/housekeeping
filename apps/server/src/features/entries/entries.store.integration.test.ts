@@ -687,6 +687,74 @@ describe("entries.store integration", () => {
     });
   });
 
+  it("brings Waiting entries into Today once their day-precision date arrives", async () => {
+    await withRollback(async (db) => {
+      const { userId } = await setupUser(db);
+      const today = "2026-04-15";
+
+      const inputs: readonly CreateEntryInput[] = [
+        makeInput({ title: "waiting today", status: "waiting", date: today }),
+        makeInput({ title: "open today", date: today }),
+        makeInput({ title: "waiting today timed", status: "waiting", date: today, time: "09:00" }),
+        makeInput({ title: "waiting long past", status: "waiting", date: "2026-02-10" }),
+        makeInput({
+          title: "waiting past note",
+          type: "note",
+          status: "waiting",
+          date: "2026-04-14",
+        }),
+        makeInput({
+          title: "waiting past and urgent",
+          status: "waiting",
+          date: "2026-04-10",
+          deadline: "2026-04-16",
+        }),
+        makeInput({
+          title: "waiting future but urgent",
+          status: "waiting",
+          date: "2026-05-01",
+          deadline: "2026-04-20",
+        }),
+        makeInput({
+          title: "waiting month but urgent",
+          status: "waiting",
+          date: "2026-05",
+          deadline: "2026-04-21",
+        }),
+        makeInput({ title: "waiting tomorrow", status: "waiting", date: "2026-04-16" }),
+        makeInput({ title: "waiting past month", status: "waiting", date: "2026-03" }),
+        makeInput({ title: "waiting current month", status: "waiting", date: "2026-04" }),
+        makeInput({ title: "waiting undated", status: "waiting" }),
+        makeInput({ title: "someday past", status: "someday", date: "2026-04-10" }),
+      ];
+      for (const input of inputs) {
+        const created = await createEntry(db, { userId, input });
+        expect(created.ok).toBe(true);
+      }
+
+      const expected = [
+        "waiting past and urgent",
+        "waiting future but urgent",
+        "waiting month but urgent",
+        "waiting long past",
+        "waiting past note",
+        "waiting today timed",
+        "waiting today",
+        "open today",
+      ];
+      for (const limit of [1, 2, 3, 200]) {
+        const pages = await collectPages(db, { userId, view: "today", today, limit });
+        expect(pages.flat(), `today with limit=${limit}`).toEqual(expected);
+      }
+
+      const { items } = await listEntries(db, { userId, view: "today", today });
+      for (const item of items.filter(({ status }) => status === "waiting")) {
+        expect(item, item.title).toMatchObject({ daysOverdue: null, isStale: false });
+      }
+      expect(await countEntries(db, { userId, today })).toEqual({ inbox: 0, stale: 0 });
+    });
+  });
+
   it("matches SQL countEntries exactly against domain computeOverdueSignals across leap-year and boundary dates", async () => {
     const matrix: readonly Pick<CreateEntryInput, "title" | "type" | "status" | "date">[] = [
       // Inbox candidates
