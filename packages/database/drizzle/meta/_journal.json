@@ -8,6 +8,13 @@
       "when": 1798112826966,
       "tag": "0000_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798249303044,
+      "tag": "0001_add_initial_domain_schema",
+      "breakpoints": true
     }
   ]
 }

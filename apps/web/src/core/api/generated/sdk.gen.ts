@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetHealthData, GetHealthErrors, GetHealthResponses, GetSignUpStatusData, GetSignUpStatusErrors, GetSignUpStatusResponses } from './types.gen';
+import type { CreateEntryData, CreateEntryErrors, CreateEntryResponses, DeleteEntryData, DeleteEntryErrors, DeleteEntryResponses, GetEntryCountsData, GetEntryCountsErrors, GetEntryCountsResponses, GetEntryData, GetEntryErrors, GetEntryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetSignUpStatusData, GetSignUpStatusErrors, GetSignUpStatusResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListEntriesData, ListEntriesErrors, ListEntriesResponses, UpdateEntryData, UpdateEntryErrors, UpdateEntryResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -27,3 +27,52 @@ export const getHealth = <ThrowOnError extends boolean = false>(options?: Option
  * Check whether sign-up is open
  */
 export const getSignUpStatus = <ThrowOnError extends boolean = false>(options?: Options<GetSignUpStatusData, ThrowOnError>): RequestResult<GetSignUpStatusResponses, GetSignUpStatusErrors, ThrowOnError> => (options?.client ?? client).get<GetSignUpStatusResponses, GetSignUpStatusErrors, ThrowOnError>({ url: '/sign-up', ...options });
+
+/**
+ * List the signed-in owner's Areas
+ */
+export const listAreas = <ThrowOnError extends boolean = false>(options?: Options<ListAreasData, ThrowOnError>): RequestResult<ListAreasResponses, ListAreasErrors, ThrowOnError> => (options?.client ?? client).get<ListAreasResponses, ListAreasErrors, ThrowOnError>({ url: '/v1/areas', ...options });
+
+/**
+ * Get live Inbox and Stale entry counts
+ */
+export const getEntryCounts = <ThrowOnError extends boolean = false>(options: Options<GetEntryCountsData, ThrowOnError>): RequestResult<GetEntryCountsResponses, GetEntryCountsErrors, ThrowOnError> => (options.client ?? client).get<GetEntryCountsResponses, GetEntryCountsErrors, ThrowOnError>({ url: '/v1/entries/counts', ...options });
+
+/**
+ * List entries for a view
+ */
+export const listEntries = <ThrowOnError extends boolean = false>(options?: Options<ListEntriesData, ThrowOnError>): RequestResult<ListEntriesResponses, ListEntriesErrors, ThrowOnError> => (options?.client ?? client).get<ListEntriesResponses, ListEntriesErrors, ThrowOnError>({ url: '/v1/entries', ...options });
+
+/**
+ * Create a new Entry
+ */
+export const createEntry = <ThrowOnError extends boolean = false>(options: Options<CreateEntryData, ThrowOnError>): RequestResult<CreateEntryResponses, CreateEntryErrors, ThrowOnError> => (options.client ?? client).post<CreateEntryResponses, CreateEntryErrors, ThrowOnError>({
+    url: '/v1/entries',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Permanently delete an Entry
+ */
+export const deleteEntry = <ThrowOnError extends boolean = false>(options: Options<DeleteEntryData, ThrowOnError>): RequestResult<DeleteEntryResponses, DeleteEntryErrors, ThrowOnError> => (options.client ?? client).delete<DeleteEntryResponses, DeleteEntryErrors, ThrowOnError>({ url: '/v1/entries/{id}', ...options });
+
+/**
+ * Get a single Entry by id
+ */
+export const getEntry = <ThrowOnError extends boolean = false>(options: Options<GetEntryData, ThrowOnError>): RequestResult<GetEntryResponses, GetEntryErrors, ThrowOnError> => (options.client ?? client).get<GetEntryResponses, GetEntryErrors, ThrowOnError>({ url: '/v1/entries/{id}', ...options });
+
+/**
+ * Update an Entry with JSON Merge Patch semantics
+ */
+export const updateEntry = <ThrowOnError extends boolean = false>(options: Options<UpdateEntryData, ThrowOnError>): RequestResult<UpdateEntryResponses, UpdateEntryErrors, ThrowOnError> => (options.client ?? client).patch<UpdateEntryResponses, UpdateEntryErrors, ThrowOnError>({
+    url: '/v1/entries/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});

@@ -1,3 +1,4 @@
+import type { Env } from "hono";
 import { validator } from "hono-openapi";
 import * as z from "zod";
 import type { ProblemFieldError, ProblemOptions } from "./problem-details.ts";
@@ -66,8 +67,12 @@ export function createInvalidCommandProblem(
  * found alike, so a client cannot tell it apart from an unknown or unowned
  * resource.
  */
-export function createResourceParamMiddleware<Schema extends z.ZodType>(schema: Schema) {
-  return validator("param", schema, (result, c) => {
+export function createResourceParamMiddleware<
+  Schema extends z.ZodType,
+  E extends Env = Env,
+  P extends string = string,
+>(schema: Schema) {
+  return validator<Schema, "param", E, P>("param", schema, (result, c) => {
     if (!result.success) {
       return createProblemResponse(c, getProblemOptionsForStatus(404));
     }
@@ -75,8 +80,12 @@ export function createResourceParamMiddleware<Schema extends z.ZodType>(schema: 
 }
 
 /** A malformed collection query is a generic 400 request problem. */
-export function createQueryMiddleware<Schema extends z.ZodType>(schema: Schema) {
-  return validator("query", schema, (result, c) => {
+export function createQueryMiddleware<
+  Schema extends z.ZodType,
+  E extends Env = Env,
+  P extends string = string,
+>(schema: Schema) {
+  return validator<Schema, "query", E, P>("query", schema, (result, c) => {
     if (!result.success) {
       return createProblemResponse(c, getProblemOptionsForStatus(400));
     }
@@ -84,8 +93,12 @@ export function createQueryMiddleware<Schema extends z.ZodType>(schema: Schema) 
 }
 
 /** A well-formed command the schema rejects is a 422 addressed by field. */
-export function createCommandMiddleware<Schema extends z.ZodType>(schema: Schema) {
-  return validator("json", schema, (result, c) => {
+export function createCommandMiddleware<
+  Schema extends z.ZodType,
+  E extends Env = Env,
+  P extends string = string,
+>(schema: Schema) {
+  return validator<Schema, "json", E, P>("json", schema, (result, c) => {
     if (!result.success) {
       return createProblemResponse(c, createInvalidCommandProblem(result.error));
     }

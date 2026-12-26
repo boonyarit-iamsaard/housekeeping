@@ -21,6 +21,7 @@ const app = createApp({
   auth: createAuthGateway(auth),
   clientOrigins: config.clientOrigins,
   signUpEnabled: config.signUpEnabled,
+  db,
 });
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {

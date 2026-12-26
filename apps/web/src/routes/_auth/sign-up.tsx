@@ -57,7 +57,7 @@ function SignUpPage() {
         return;
       }
       resetSessionCache(queryClient);
-      await navigate({ to: "/app", replace: true });
+      await navigate({ to: "/today", replace: true });
     } catch {
       setErrorMessage("Could not reach the server. Please try again.");
     } finally {
