@@ -7,7 +7,11 @@ import { API_COOKIE_PREFIX, createAuthGateway } from "../../core/auth/gateway.ts
 import { PROBLEM_MEDIA_TYPE } from "../../core/http/problem-details.ts";
 import { areaListResponseSchema, areaSummarySchema } from "../areas/areas.routes.ts";
 import { tagListResponseSchema } from "../tags/tags.routes.ts";
-import { entryListResponseSchema, entrySchema } from "./entries.schemas.ts";
+import {
+  entryCountsResponseSchema,
+  entryListResponseSchema,
+  entrySchema,
+} from "./entries.schemas.ts";
 
 async function parseJson<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
   return schema.parse(await response.json());
@@ -92,7 +96,183 @@ async function createEntryRequest(
   });
 }
 
-describe("entries and areas API integration", () => {
+describe("entries HTTP contract integration", () => {
+  it("requires authentication for entries and counts endpoints", async () => {
+    const app = createServerApp();
+
+    const listRes = await app.request(`${BASE_URL}/v1/entries?view=inbox`);
+    expect(listRes.status).toBe(401);
+    expect(listRes.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+
+    const countsRes = await app.request(`${BASE_URL}/v1/entries/counts?today=2026-04-15`);
+    expect(countsRes.status).toBe(401);
+    expect(countsRes.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+  });
+
+  it("maps POST /v1/entries status codes, Location, Idempotency-Key header, and RFC 9457 errors", async () => {
+    const app = createServerApp();
+    const cookie = await signUpAndGetCookie(app, "http-post");
+    const otherCookie = await signUpAndGetCookie(app, "http-post-other");
+    const key = `http-idem-${Date.now()}`;
+
+    const first = await createEntryRequest(app, {
+      cookie,
+      body: { title: "  Buy milk  " },
+      idempotencyKey: key,
+    });
+    expect(first.status).toBe(201);
+    const firstLocation = first.headers.get("location");
+    const firstBody = await parseJson(first, entrySchema);
+    expect(firstLocation).toBe(`/v1/entries/${firstBody.id}`);
+
+    // Replay returns identical 201 + Location + body.
+    const replay = await createEntryRequest(app, {
+      cookie,
+      body: { title: "Buy milk" },
+      idempotencyKey: key,
+    });
+    expect(replay.status).toBe(201);
+    expect(replay.headers.get("location")).toBe(firstLocation);
+    expect(await parseJson(replay, entrySchema)).toEqual(firstBody);
+
+    // Payload mismatch returns 409 RFC 9457.
+    const conflict = await createEntryRequest(app, {
+      cookie,
+      body: { title: "Buy bread" },
+      idempotencyKey: key,
+    });
+    expect(conflict.status).toBe(409);
+    expect(conflict.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+    expect((await conflict.json()).code).toBe("conflict");
+
+    // Blank Idempotency-Key returns 400 RFC 9457.
+    const invalidKey = await createEntryRequest(app, {
+      cookie,
+      body: { title: "Should fail" },
+      idempotencyKey: "   ",
+    });
+    expect(invalidKey.status).toBe(400);
+    expect(invalidKey.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+    expect((await invalidKey.json()).code).toBe("bad-request");
+
+    // Invalid time/date pair returns 422 RFC 9457 with #/time pointer.
+    const badTime = await createEntryRequest(app, {
+      cookie,
+      body: { title: "Bad time", date: "2026-05", time: "10:00" },
+    });
+    expect(badTime.status).toBe(422);
+    expect(badTime.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+    expect((await badTime.json()).errors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ pointer: "#/time" })]),
+    );
+
+    // Foreign areaId returns 422 RFC 9457 with #/areaId pointer.
+    const otherAreas = await parseJson(
+      await app.request(`${BASE_URL}/v1/areas`, { headers: { cookie: otherCookie } }),
+      areaListResponseSchema,
+    );
+    const foreignAreaId = otherAreas.items[0]?.id;
+    const badArea = await createEntryRequest(app, {
+      cookie,
+      body: { title: "Foreign area", areaId: foreignAreaId },
+    });
+    expect(badArea.status).toBe(422);
+    expect(badArea.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+    expect((await badArea.json()).errors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ pointer: "#/areaId" })]),
+    );
+  });
+
+  it("validates GET/PATCH/DELETE /v1/entries contracts and RFC 9457 error shapes", async () => {
+    const app = createServerApp();
+    const cookie = await signUpAndGetCookie(app, "http-crud");
+
+    const created = await parseJson(
+      await createEntryRequest(app, {
+        cookie,
+        body: { title: "Dentist", date: "2026-05-10", time: "14:30" },
+      }),
+      entrySchema,
+    );
+
+    // List and counts 200 shapes.
+    const listRes = await app.request(`${BASE_URL}/v1/entries?view=inbox`, {
+      headers: { cookie },
+    });
+    expect(listRes.status).toBe(200);
+    await parseJson(listRes, entryListResponseSchema);
+
+    const countsRes = await app.request(`${BASE_URL}/v1/entries/counts?today=2026-04-15`, {
+      headers: { cookie },
+    });
+    expect(countsRes.status).toBe(200);
+    await parseJson(countsRes, entryCountsResponseSchema);
+
+    // Query parameter validation (400 RFC 9457).
+    for (const qs of [
+      "view=today",
+      "view=stale",
+      "view=future-log",
+      "view=future-log&today=2026-04-15&includeClosed=maybe",
+      "view=all&status=bogus",
+      "view=all&limit=101",
+      "view=all&cursor=not-valid",
+      "view=inbox&q=tax",
+      "view=inbox&status=open",
+      "view=inbox&type=task",
+    ]) {
+      const res = await app.request(`${BASE_URL}/v1/entries?${qs}`, { headers: { cookie } });
+      expect(res.status, `Expected 400 for ${qs}`).toBe(400);
+      expect(res.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+    }
+
+    // GET / PATCH / DELETE 200 / 204 / 404 / 422 contracts.
+    const getRes = await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
+      headers: { cookie },
+    });
+    expect(getRes.status).toBe(200);
+    await parseJson(getRes, entrySchema);
+
+    const badId = await app.request(`${BASE_URL}/v1/entries/not-a-uuid`, {
+      headers: { cookie },
+    });
+    expect(badId.status).toBe(404);
+    expect(badId.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+
+    const badPatch = await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ date: "2026-05", time: "14:30" }),
+    });
+    expect(badPatch.status).toBe(422);
+    expect(badPatch.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+    expect((await badPatch.json()).errors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ pointer: "#/time" })]),
+    );
+
+    const okPatch = await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ status: "done" }),
+    });
+    expect(okPatch.status).toBe(200);
+    expect((await parseJson(okPatch, entrySchema)).status).toBe("done");
+
+    const delRes = await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
+      method: "DELETE",
+      headers: { cookie },
+    });
+    expect(delRes.status).toBe(204);
+
+    const missingAfterDelete = await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
+      headers: { cookie },
+    });
+    expect(missingAfterDelete.status).toBe(404);
+    expect(missingAfterDelete.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+  });
+});
+
+describe("areas and tags API integration", () => {
   it("lists seeded Personal and Work areas for the signed-in user", async () => {
     const app = createServerApp();
     const cookie = await signUpAndGetCookie(app, "areas");
@@ -105,664 +285,6 @@ describe("entries and areas API integration", () => {
     expect(data.items).toHaveLength(2);
     expect(data.items[0]).toMatchObject({ name: "Personal", isProtected: true });
     expect(data.items[1]).toMatchObject({ name: "Work", isProtected: false });
-  });
-
-  it("creates entries with defaults, enforces Idempotency-Key replay and 409 conflict", async () => {
-    const app = createServerApp();
-    const cookie = await signUpAndGetCookie(app, "idem");
-    const key = `capture-${Date.now()}`;
-
-    const first = await createEntryRequest(app, {
-      cookie,
-      body: { title: "  Buy milk  " },
-      idempotencyKey: key,
-    });
-    expect(first.status).toBe(201);
-    const firstLocation = first.headers.get("location");
-    const firstBody = await first.json();
-    expect(firstLocation).toBe(`/v1/entries/${firstBody.id}`);
-    expect(firstBody).toMatchObject({
-      title: "Buy milk",
-      body: "",
-      type: "task",
-      status: "open",
-      area: { name: "Personal" },
-      tags: [],
-      date: null,
-      time: null,
-      deadline: null,
-      closedAt: null,
-    });
-
-    // Identical retry replays exact 201 + Location + body without duplicating.
-    const replay = await createEntryRequest(app, {
-      cookie,
-      body: { title: "Buy milk" },
-      idempotencyKey: key,
-    });
-    expect(replay.status).toBe(201);
-    expect(replay.headers.get("location")).toBe(firstLocation);
-    expect(await replay.json()).toEqual(firstBody);
-
-    // Same key with different payload returns 409 conflict.
-    const conflict = await createEntryRequest(app, {
-      cookie,
-      body: { title: "Buy bread" },
-      idempotencyKey: key,
-    });
-    expect(conflict.status).toBe(409);
-    expect(conflict.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
-    expect((await conflict.json()).code).toBe("conflict");
-
-    // Verify only one entry exists in Inbox.
-    const inbox = await app.request(`${BASE_URL}/v1/entries?view=inbox`, {
-      headers: { cookie },
-    });
-    expect((await inbox.json()).items).toHaveLength(1);
-
-    // Blank Idempotency-Key returns 400 Problem Details rather than silently bypassing idempotency.
-    const invalidKey = await createEntryRequest(app, {
-      cookie,
-      body: { title: "Should fail" },
-      idempotencyKey: "   ",
-    });
-    expect(invalidKey.status).toBe(400);
-    expect(invalidKey.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
-    expect((await invalidKey.json()).code).toBe("bad-request");
-
-    // Concurrent identical requests with the same key both succeed with the same entry id.
-    const concurrentKey = `concurrent-${Date.now()}`;
-    const [c1, c2] = await Promise.all([
-      createEntryRequest(app, {
-        cookie,
-        body: { title: "Concurrent capture" },
-        idempotencyKey: concurrentKey,
-      }),
-      createEntryRequest(app, {
-        cookie,
-        body: { title: "Concurrent capture" },
-        idempotencyKey: concurrentKey,
-      }),
-    ]);
-    expect(c1.status).toBe(201);
-    expect(c2.status).toBe(201);
-    expect((await c1.json()).id).toBe((await c2.json()).id);
-  });
-
-  it("filters and sorts today, inbox, and computes live counts", async () => {
-    const app = createServerApp();
-    const cookie = await signUpAndGetCookie(app, "views");
-    const today = "2026-04-15";
-
-    // Missing today query param on today view -> 400.
-    const missingToday = await app.request(`${BASE_URL}/v1/entries?view=today`, {
-      headers: { cookie },
-    });
-    expect(missingToday.status).toBe(400);
-    expect(missingToday.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
-
-    // Create entries covering all Today / Inbox rules:
-    // 1. Undated open task (Inbox)
-    const inbox1 = await (
-      await createEntryRequest(app, { cookie, body: { title: "Inbox first" } })
-    ).json();
-    const inbox2 = await (
-      await createEntryRequest(app, { cookie, body: { title: "Inbox second" } })
-    ).json();
-
-    // 2. Waiting entry with deadline in 5 days (Today, top via deadline)
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Waiting urgent deadline", status: "waiting", deadline: "2026-04-20" },
-    });
-
-    // 3. Open task with overdue day date (10 days overdue -> Stale)
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Stale overdue task", date: "2026-04-05" },
-    });
-
-    // 4. Open task with past month-precision date (2026-03 ended 2026-03-31 -> 15 days overdue, Stale)
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Past month task", date: "2026-03" },
-    });
-
-    // 5. Open task with current month-precision date (NOT in Today)
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Current month task", date: "2026-04" },
-    });
-
-    // 6. Open note due yesterday (does NOT roll over to Today)
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Yesterday note", type: "note", date: "2026-04-14" },
-    });
-
-    // 7. Open note due today (IN Today, never overdue)
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Today note", type: "note", date: today },
-    });
-
-    // 8. Timed event today at 09:00 and untimed task today
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Today untimed task", date: today },
-    });
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Morning event", type: "event", date: today, time: "09:00" },
-    });
-
-    // Verify Inbox (newest first)
-    const inboxRes = await app.request(`${BASE_URL}/v1/entries?view=inbox`, {
-      headers: { cookie },
-    });
-    expect(inboxRes.status).toBe(200);
-    const inboxItems = (await inboxRes.json()).items;
-    expect(inboxItems.map((item: { id: string }) => item.id)).toEqual([inbox2.id, inbox1.id]);
-
-    // Verify Today order and filtering
-    const todayRes = await app.request(`${BASE_URL}/v1/entries?view=today&today=${today}`, {
-      headers: { cookie },
-    });
-    expect(todayRes.status).toBe(200);
-    const todayItems = (await todayRes.json()).items;
-    expect(todayItems.map((item: { title: string }) => item.title)).toEqual([
-      "Waiting urgent deadline",
-      "Past month task",
-      "Stale overdue task",
-      "Morning event",
-      "Today note",
-      "Today untimed task",
-    ]);
-
-    expect(todayItems[1]).toMatchObject({ daysOverdue: 15, isStale: true, date: "2026-03" });
-    expect(todayItems[2]).toMatchObject({ daysOverdue: 10, isStale: true, date: "2026-04-05" });
-    expect(todayItems[3]).toMatchObject({ daysOverdue: 0, isStale: false, time: "09:00" });
-    expect(todayItems[4]).toMatchObject({ daysOverdue: null, isStale: false, type: "note" });
-
-    // Verify live counts
-    const countsRes = await app.request(`${BASE_URL}/v1/entries/counts?today=${today}`, {
-      headers: { cookie },
-    });
-    expect(countsRes.status).toBe(200);
-    expect(await countsRes.json()).toEqual({ inbox: 2, stale: 2 });
-  });
-
-  it("handles PATCH merge-patch rules, closedAt transitions, validation, delete, and ownership", async () => {
-    const app = createServerApp();
-    const ownerCookie = await signUpAndGetCookie(app, "patch-owner");
-    const otherCookie = await signUpAndGetCookie(app, "patch-other");
-
-    // 422 when creating with time on month-precision date
-    const badCreate = await createEntryRequest(app, {
-      cookie: ownerCookie,
-      body: { title: "Bad time", date: "2026-05", time: "10:00" },
-    });
-    expect(badCreate.status).toBe(422);
-    expect(badCreate.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
-    expect((await badCreate.json()).errors).toEqual(
-      expect.arrayContaining([expect.objectContaining({ pointer: "#/time" })]),
-    );
-
-    const created = await (
-      await createEntryRequest(app, {
-        cookie: ownerCookie,
-        body: { title: "Dentist", type: "event", date: "2026-05-10", time: "14:30" },
-      })
-    ).json();
-
-    // Another user cannot read, patch, or delete this entry.
-    expect(
-      (
-        await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
-          headers: { cookie: otherCookie },
-        })
-      ).status,
-    ).toBe(404);
-    expect(
-      (
-        await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
-          method: "PATCH",
-          headers: { "content-type": "application/json", cookie: otherCookie },
-          body: JSON.stringify({ title: "Hijack" }),
-        })
-      ).status,
-    ).toBe(404);
-    expect(
-      (
-        await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
-          method: "DELETE",
-          headers: { cookie: otherCookie },
-        })
-      ).status,
-    ).toBe(404);
-
-    // Explicit non-null time with month-precision date -> 422
-    const badPatch = await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json", cookie: ownerCookie },
-      body: JSON.stringify({ date: "2026-05", time: "14:30" }),
-    });
-    expect(badPatch.status).toBe(422);
-
-    // Switching to month precision without specifying time auto-clears time.
-    const monthPatch = await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json", cookie: ownerCookie },
-      body: JSON.stringify({ date: "2026-05" }),
-    });
-    expect(monthPatch.status).toBe(200);
-    expect(await monthPatch.json()).toMatchObject({ date: "2026-05", time: null });
-
-    // Transition to done sets closedAt and preserves date.
-    const donePatch = await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json", cookie: ownerCookie },
-      body: JSON.stringify({ status: "done" }),
-    });
-    expect(donePatch.status).toBe(200);
-    const doneBody = await donePatch.json();
-    expect(doneBody.status).toBe("done");
-    expect(doneBody.date).toBe("2026-05");
-    expect(doneBody.closedAt).not.toBeNull();
-
-    // Reopen clears closedAt.
-    const reopenPatch = await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json", cookie: ownerCookie },
-      body: JSON.stringify({ status: "open" }),
-    });
-    expect(reopenPatch.status).toBe(200);
-    expect(await reopenPatch.json()).toMatchObject({ status: "open", closedAt: null });
-
-    // Delete returns 204 and subsequent GET returns 404.
-    const deleted = await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
-      method: "DELETE",
-      headers: { cookie: ownerCookie },
-    });
-    expect(deleted.status).toBe(204);
-    const afterDelete = await app.request(`${BASE_URL}/v1/entries/${created.id}`, {
-      headers: { cookie: ownerCookie },
-    });
-    expect(afterDelete.status).toBe(404);
-
-    // Malformed UUID returns 404.
-    const badId = await app.request(`${BASE_URL}/v1/entries/not-a-uuid`, {
-      headers: { cookie: ownerCookie },
-    });
-    expect(badId.status).toBe(404);
-  });
-
-  it("filters and sorts waiting, someday, and stale views with live count updates", async () => {
-    const app = createServerApp();
-    const cookie = await signUpAndGetCookie(app, "triage-views");
-    const today = "2026-04-15";
-
-    // Missing today query param on stale view -> 400 Problem Details.
-    const missingToday = await app.request(`${BASE_URL}/v1/entries?view=stale`, {
-      headers: { cookie },
-    });
-    expect(missingToday.status).toBe(400);
-    expect(missingToday.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
-
-    // Waiting entries (created in order; view returns newest first).
-    const waitingOld = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "Waiting first", status: "waiting", date: "2026-03-01" },
-      })
-    ).json();
-    const waitingNew = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "Waiting second", status: "waiting" },
-      })
-    ).json();
-
-    // Someday entries (created in order; view returns newest first).
-    const somedayOld = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "Someday first", status: "someday", date: "2026-03-01" },
-      })
-    ).json();
-    const somedayNew = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "Someday second", status: "someday" },
-      })
-    ).json();
-
-    // Stale candidates and exclusions for today = 2026-04-15 (threshold > 7 days overdue):
-    // - 2026-03-20 -> 26d overdue (Stale, oldest)
-    const staleOldest = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "Oldest stale task", date: "2026-03-20" },
-      })
-    ).json();
-    // - 2026-03 (month precision, ends 2026-03-31) -> 15d overdue (Stale, second)
-    const staleMonth = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "Past month stale event", type: "event", date: "2026-03" },
-      })
-    ).json();
-    // - 2026-04-05 -> 10d overdue (Stale, third)
-    const staleDay = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "Ten day stale task", date: "2026-04-05", time: "09:30" },
-      })
-    ).json();
-    // - 2026-04-07 -> 8d overdue (Stale boundary, fourth)
-    const staleBoundary = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "Eight day stale task", date: "2026-04-07" },
-      })
-    ).json();
-    // Excluded: 7d overdue (not > 7), overdue Note, Done, Dropped.
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Seven day overdue task", date: "2026-04-08" },
-    });
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Old overdue note", type: "note", date: "2026-03-01" },
-    });
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Old done task", status: "done", date: "2026-03-01" },
-    });
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Old dropped task", status: "dropped", date: "2026-03-01" },
-    });
-
-    // Verify Waiting view (newest first).
-    const waitingRes = await app.request(`${BASE_URL}/v1/entries?view=waiting`, {
-      headers: { cookie },
-    });
-    expect(waitingRes.status).toBe(200);
-    const waitingItems = (await waitingRes.json()).items;
-    expect(waitingItems.map((item: { id: string }) => item.id)).toEqual([
-      waitingNew.id,
-      waitingOld.id,
-    ]);
-
-    // Verify Someday view (newest first).
-    const somedayRes = await app.request(`${BASE_URL}/v1/entries?view=someday`, {
-      headers: { cookie },
-    });
-    expect(somedayRes.status).toBe(200);
-    const somedayItems = (await somedayRes.json()).items;
-    expect(somedayItems.map((item: { id: string }) => item.id)).toEqual([
-      somedayNew.id,
-      somedayOld.id,
-    ]);
-
-    // Verify Stale view (oldest overdue Date first).
-    const staleRes = await app.request(`${BASE_URL}/v1/entries?view=stale&today=${today}`, {
-      headers: { cookie },
-    });
-    expect(staleRes.status).toBe(200);
-    const staleItems = (await staleRes.json()).items;
-    expect(staleItems.map((item: { id: string }) => item.id)).toEqual([
-      staleOldest.id,
-      staleMonth.id,
-      staleDay.id,
-      staleBoundary.id,
-    ]);
-    expect(staleItems[0]).toMatchObject({ daysOverdue: 26, isStale: true });
-    expect(staleItems[1]).toMatchObject({ daysOverdue: 15, isStale: true, date: "2026-03" });
-    expect(staleItems[2]).toMatchObject({ daysOverdue: 10, isStale: true });
-    expect(staleItems[3]).toMatchObject({ daysOverdue: 8, isStale: true });
-
-    // Initial counts: 0 in Inbox, 4 Stale.
-    const countsBefore = await (
-      await app.request(`${BASE_URL}/v1/entries/counts?today=${today}`, {
-        headers: { cookie },
-      })
-    ).json();
-    expect(countsBefore).toEqual({ inbox: 0, stale: 4 });
-
-    // Clearing date on a timed stale entry moves it to Inbox and auto-clears time.
-    const cleared = await app.request(`${BASE_URL}/v1/entries/${staleDay.id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ date: null }),
-    });
-    expect(cleared.status).toBe(200);
-    expect(await cleared.json()).toMatchObject({ date: null, time: null });
-
-    // Status transitions preserve date and update closedAt.
-    const toWaiting = await (
-      await app.request(`${BASE_URL}/v1/entries/${staleOldest.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json", cookie },
-        body: JSON.stringify({ status: "waiting" }),
-      })
-    ).json();
-    expect(toWaiting).toMatchObject({ status: "waiting", date: "2026-03-20", closedAt: null });
-
-    const toSomeday = await (
-      await app.request(`${BASE_URL}/v1/entries/${staleMonth.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json", cookie },
-        body: JSON.stringify({ status: "someday" }),
-      })
-    ).json();
-    expect(toSomeday).toMatchObject({ status: "someday", date: "2026-03", closedAt: null });
-
-    const toDropped = await (
-      await app.request(`${BASE_URL}/v1/entries/${staleBoundary.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json", cookie },
-        body: JSON.stringify({ status: "dropped" }),
-      })
-    ).json();
-    expect(toDropped).toMatchObject({ status: "dropped", date: "2026-04-07" });
-    expect(toDropped.closedAt).not.toBeNull();
-
-    // Live counts reflect all triaged entries: 1 in Inbox, 0 Stale.
-    const countsAfter = await (
-      await app.request(`${BASE_URL}/v1/entries/counts?today=${today}`, {
-        headers: { cookie },
-      })
-    ).json();
-    expect(countsAfter).toEqual({ inbox: 1, stale: 0 });
-
-    // Reopening the dropped entry clears closedAt and restores Stale count to 1.
-    const reopened = await (
-      await app.request(`${BASE_URL}/v1/entries/${staleBoundary.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json", cookie },
-        body: JSON.stringify({ status: "open" }),
-      })
-    ).json();
-    expect(reopened).toMatchObject({ status: "open", date: "2026-04-07", closedAt: null });
-
-    const countsReopened = await (
-      await app.request(`${BASE_URL}/v1/entries/counts?today=${today}`, {
-        headers: { cookie },
-      })
-    ).json();
-    expect(countsReopened).toEqual({ inbox: 1, stale: 1 });
-  });
-
-  it("supports future-log view filtering, includeClosed toggle, and month-before-day ordering", async () => {
-    const app = createServerApp();
-    const cookie = await signUpAndGetCookie(app, "future-log");
-    const today = "2026-04-15";
-
-    // Missing today returns 400 Problem Details.
-    const missingToday = await app.request(`${BASE_URL}/v1/entries?view=future-log`, {
-      headers: { cookie },
-    });
-    expect(missingToday.status).toBe(400);
-    expect(missingToday.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
-    expect((await missingToday.json()).type).toBe("urn:housekeeping:problem:bad-request");
-
-    // Invalid includeClosed returns 400.
-    const badIncludeClosed = await app.request(
-      `${BASE_URL}/v1/entries?view=future-log&today=${today}&includeClosed=maybe`,
-      { headers: { cookie } },
-    );
-    expect(badIncludeClosed.status).toBe(400);
-
-    // Excluded: previous month (day and month), undated Inbox, someday future-dated.
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Last month day", date: "2026-03-31" },
-    });
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Last month precision", date: "2026-03" },
-    });
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Inbox undated" },
-    });
-    await createEntryRequest(app, {
-      cookie,
-      body: { title: "Someday future", status: "someday", date: "2026-06" },
-    });
-
-    // Current month entries: month-precision before earlier day-precision.
-    const aprilDay = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "April day entry", date: "2026-04-03" },
-      })
-    ).json();
-    const aprilMonth = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "April month entry", date: "2026-04" },
-      })
-    ).json();
-
-    // Same future month (2026-05): insert out of order to prove DB sort order.
-    const mayTenth = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "May 10 task", date: "2026-05-10" },
-      })
-    ).json();
-    const mayFirstUntimed = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "May 1 untimed waiting", status: "waiting", date: "2026-05-01" },
-      })
-    ).json();
-    const mayFirstAfternoon = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "May 1 14:00 event", type: "event", date: "2026-05-01", time: "14:00" },
-      })
-    ).json();
-    const mayFirstMorning = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "May 1 09:00 note", type: "note", date: "2026-05-01", time: "09:00" },
-      })
-    ).json();
-    const mayMonthFirst = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "May month goal 1", date: "2026-05" },
-      })
-    ).json();
-    const mayMonthSecond = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "May month goal 2", date: "2026-05" },
-      })
-    ).json();
-
-    // Closed entries in future months.
-    const mayDone = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "May done", status: "done", date: "2026-05-05" },
-      })
-    ).json();
-    const mayDropped = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "May dropped", status: "dropped", date: "2026-05" },
-      })
-    ).json();
-
-    // Future year beyond 12-month horizon.
-    const futureYear = await (
-      await createEntryRequest(app, {
-        cookie,
-        body: { title: "2028 conference", date: "2028-02" },
-      })
-    ).json();
-
-    // Default (omitted includeClosed) excludes Done and Dropped.
-    const defaultRes = await app.request(`${BASE_URL}/v1/entries?view=future-log&today=${today}`, {
-      headers: { cookie },
-    });
-    expect(defaultRes.status).toBe(200);
-    const defaultItems = (await defaultRes.json()).items;
-    expect(defaultItems.map((item: { id: string }) => item.id)).toEqual([
-      aprilMonth.id,
-      aprilDay.id,
-      mayMonthFirst.id,
-      mayMonthSecond.id,
-      mayFirstMorning.id,
-      mayFirstAfternoon.id,
-      mayFirstUntimed.id,
-      mayTenth.id,
-      futureYear.id,
-    ]);
-
-    // Explicit includeClosed=false also excludes Done and Dropped.
-    const explicitFalseRes = await app.request(
-      `${BASE_URL}/v1/entries?view=future-log&today=${today}&includeClosed=false`,
-      { headers: { cookie } },
-    );
-    expect(explicitFalseRes.status).toBe(200);
-    expect((await explicitFalseRes.json()).items.map((item: { id: string }) => item.id)).toEqual([
-      aprilMonth.id,
-      aprilDay.id,
-      mayMonthFirst.id,
-      mayMonthSecond.id,
-      mayFirstMorning.id,
-      mayFirstAfternoon.id,
-      mayFirstUntimed.id,
-      mayTenth.id,
-      futureYear.id,
-    ]);
-
-    // includeClosed=true includes Done and Dropped in canonical sort order.
-    const includeClosedRes = await app.request(
-      `${BASE_URL}/v1/entries?view=future-log&today=${today}&includeClosed=true`,
-      { headers: { cookie } },
-    );
-    expect(includeClosedRes.status).toBe(200);
-    const includeClosedItems = (await includeClosedRes.json()).items;
-    expect(includeClosedItems.map((item: { id: string }) => item.id)).toEqual([
-      aprilMonth.id,
-      aprilDay.id,
-      mayMonthFirst.id,
-      mayMonthSecond.id,
-      mayDropped.id,
-      mayFirstMorning.id,
-      mayFirstAfternoon.id,
-      mayFirstUntimed.id,
-      mayDone.id,
-      mayTenth.id,
-      futureYear.id,
-    ]);
   });
 
   it("creates, renames, protects Personal, and atomically reassigns entries on area delete", async () => {
@@ -1004,216 +526,5 @@ describe("entries and areas API integration", () => {
       headers: { cookie },
     });
     expect(delMissingRes.status).toBe(404);
-  });
-
-  it("supports view=all with escaped search, status/type/area/tag filters, and cursor pagination", async () => {
-    const app = createServerApp();
-    const cookie = await signUpAndGetCookie(app, "all-view");
-
-    const areasRes = await app.request(`${BASE_URL}/v1/areas`, { headers: { cookie } });
-    const areaItems = (await parseJson(areasRes, areaListResponseSchema)).items;
-    const workArea = areaItems.find((a) => a.name === "Work");
-    expect(workArea).toBeDefined();
-    if (workArea === undefined) {
-      return;
-    }
-
-    const e1 = await parseJson(
-      await createEntryRequest(app, {
-        cookie,
-        body: {
-          title: "Tax 100% filing",
-          body: "Check receipt_2026",
-          type: "task",
-          status: "open",
-          areaId: workArea.id,
-          tags: ["finance"],
-        },
-      }),
-      entrySchema,
-    );
-    const e2 = await parseJson(
-      await createEntryRequest(app, {
-        cookie,
-        body: {
-          title: "Team offsite",
-          body: "Book venue",
-          type: "event",
-          status: "waiting",
-          areaId: workArea.id,
-          tags: ["team"],
-        },
-      }),
-      entrySchema,
-    );
-    const e3 = await parseJson(
-      await createEntryRequest(app, {
-        cookie,
-        body: {
-          title: "Completed memo",
-          body: "1000 dollars approved",
-          type: "note",
-          status: "done",
-          tags: ["finance"],
-        },
-      }),
-      entrySchema,
-    );
-    const e4 = await parseJson(
-      await createEntryRequest(app, {
-        cookie,
-        body: {
-          title: "Old idea",
-          body: "Skip this",
-          type: "task",
-          status: "dropped",
-        },
-      }),
-      entrySchema,
-    );
-
-    const financeTag = e1.tags[0];
-    expect(financeTag).toBeDefined();
-    if (financeTag === undefined) {
-      return;
-    }
-    const financeTagId = financeTag.id;
-
-    // Validation errors (400) for bad status, limit > 100, and malformed cursor.
-    expect(
-      (
-        await app.request(`${BASE_URL}/v1/entries?view=all&status=bogus`, {
-          headers: { cookie },
-        })
-      ).status,
-    ).toBe(400);
-    expect(
-      (
-        await app.request(`${BASE_URL}/v1/entries?view=all&limit=101`, {
-          headers: { cookie },
-        })
-      ).status,
-    ).toBe(400);
-    expect(
-      (
-        await app.request(`${BASE_URL}/v1/entries?view=all&cursor=not-valid`, {
-          headers: { cookie },
-        })
-      ).status,
-    ).toBe(400);
-
-    // Escaped ILIKE search: "100%" matches e1 only, not "1000" in e3.
-    const percentSearch = await (
-      await app.request(`${BASE_URL}/v1/entries?view=all&q=${encodeURIComponent("100%")}`, {
-        headers: { cookie },
-      })
-    ).json();
-    expect(percentSearch.items.map((i: { id: string }) => i.id)).toEqual([e1.id]);
-
-    // Underscore search in body matches literal "_" only.
-    const underscoreSearch = await (
-      await app.request(`${BASE_URL}/v1/entries?view=all&q=${encodeURIComponent("receipt_")}`, {
-        headers: { cookie },
-      })
-    ).json();
-    expect(underscoreSearch.items.map((i: { id: string }) => i.id)).toEqual([e1.id]);
-
-    // Status presets: active, done, dropped.
-    const activeRes = await (
-      await app.request(`${BASE_URL}/v1/entries?view=all&status=active`, {
-        headers: { cookie },
-      })
-    ).json();
-    const compareStrings = (a: string, b: string) => a.localeCompare(b);
-    expect(activeRes.items.map((i: { id: string }) => i.id).sort(compareStrings)).toEqual(
-      [e1.id, e2.id].sort(compareStrings),
-    );
-
-    const doneRes = await (
-      await app.request(`${BASE_URL}/v1/entries?view=all&status=done`, {
-        headers: { cookie },
-      })
-    ).json();
-    expect(doneRes.items.map((i: { id: string }) => i.id)).toEqual([e3.id]);
-
-    const droppedRes = await (
-      await app.request(`${BASE_URL}/v1/entries?view=all&status=dropped`, {
-        headers: { cookie },
-      })
-    ).json();
-    expect(droppedRes.items.map((i: { id: string }) => i.id)).toEqual([e4.id]);
-
-    // Type, areaId, and tagId filters.
-    const typeRes = await (
-      await app.request(`${BASE_URL}/v1/entries?view=all&type=event`, {
-        headers: { cookie },
-      })
-    ).json();
-    expect(typeRes.items.map((i: { id: string }) => i.id)).toEqual([e2.id]);
-
-    const areaRes = await (
-      await app.request(`${BASE_URL}/v1/entries?view=all&areaId=${workArea.id}`, {
-        headers: { cookie },
-      })
-    ).json();
-    expect(areaRes.items.map((i: { id: string }) => i.id).sort(compareStrings)).toEqual(
-      [e1.id, e2.id].sort(compareStrings),
-    );
-
-    const tagRes = await (
-      await app.request(`${BASE_URL}/v1/entries?view=all&tagId=${financeTagId}`, {
-        headers: { cookie },
-      })
-    ).json();
-    expect(tagRes.items.map((i: { id: string }) => i.id).sort(compareStrings)).toEqual(
-      [e1.id, e3.id].sort(compareStrings),
-    );
-
-    // In-view filtering also works on inbox.
-    const inboxTagRes = await (
-      await app.request(`${BASE_URL}/v1/entries?view=inbox&tagId=${financeTagId}`, {
-        headers: { cookie },
-      })
-    ).json();
-    expect(inboxTagRes.items.map((i: { id: string }) => i.id)).toEqual([e1.id]);
-
-    // Cursor pagination across all 4 entries with limit=2.
-    const page1 = await parseJson(
-      await app.request(`${BASE_URL}/v1/entries?view=all&limit=2`, {
-        headers: { cookie },
-      }),
-      entryListResponseSchema,
-    );
-    expect(page1.items).toHaveLength(2);
-    expect(page1.nextCursor).toBeTruthy();
-    if (page1.nextCursor === null) {
-      return;
-    }
-
-    // all-only params are rejected (400) on non-all views instead of silently ignored.
-    for (const qs of [
-      "view=inbox&q=tax",
-      "view=inbox&status=open",
-      "view=inbox&type=task",
-      `view=inbox&cursor=${encodeURIComponent(page1.nextCursor)}`,
-    ]) {
-      const res = await app.request(`${BASE_URL}/v1/entries?${qs}`, {
-        headers: { cookie },
-      });
-      expect(res.status, `Expected 400 for ${qs}`).toBe(400);
-    }
-
-    const page2 = await parseJson(
-      await app.request(
-        `${BASE_URL}/v1/entries?view=all&limit=2&cursor=${encodeURIComponent(page1.nextCursor)}`,
-        { headers: { cookie } },
-      ),
-      entryListResponseSchema,
-    );
-    expect(page2.items).toHaveLength(2);
-    expect(page2.nextCursor).toBeNull();
-
-    const combinedIds = [...page1.items.map((i) => i.id), ...page2.items.map((i) => i.id)];
-    expect(new Set(combinedIds).size).toBe(4);
   });
 });

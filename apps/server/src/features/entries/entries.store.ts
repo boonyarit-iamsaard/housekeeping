@@ -1,19 +1,41 @@
+import { createHash } from "node:crypto";
 import type { Database } from "@housekeeping/database/connection";
-import { areas, entries, entryTags, tags } from "@housekeeping/database/domain";
+import { areas, creationReceipts, entries, entryTags, tags } from "@housekeeping/database/domain";
 import type { DatePrecision, EntryStatus, EntryType } from "@housekeeping/domain/entry";
 import {
   addCalendarDays,
+  applyEntryMergePatch,
   computeOverdueSignals,
+  DEADLINE_LOOKAHEAD_DAYS,
   endOfMonth,
   formatEntryDate,
+  isClosedEntryStatus,
+  isDeadlineUrgent,
+  isValidIsoDate,
+  parseEntryDate,
   STALE_DAYS_THRESHOLD,
 } from "@housekeeping/domain/entry";
+import { err, ok } from "@housekeeping/domain/result";
+import type { Result } from "@housekeeping/domain/result";
 import type { SQL } from "drizzle-orm";
 import { and, asc, eq, exists, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
-import type { EntriesCursor, EntryResponse, ListEntriesView } from "./entries.schemas.ts";
-import { encodeEntriesCursor } from "./entries.schemas.ts";
+import { isPgUniqueViolation } from "../../core/http/pg-errors.ts";
+import type {
+  CreateEntryInput,
+  EntriesCursor,
+  EntryResponse,
+  ListEntriesView,
+  UpdateEntryInput,
+} from "./entries.schemas.ts";
+import { encodeEntriesCursor, entrySchema } from "./entries.schemas.ts";
 
-export interface RawEntryRow {
+export type EntryError =
+  | { code: "not-found" }
+  | { code: "area-not-found" }
+  | { code: "invalid-time-date" }
+  | { code: "idempotency-conflict" };
+
+interface RawEntryRow {
   id: string;
   userId: string;
   title: string;
@@ -43,6 +65,15 @@ function normalizeWallTime(value: string | null): string | null {
 
 function escapeLikePattern(raw: string): string {
   return raw.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_");
+}
+
+function hashCreatePayload(payload: Readonly<Record<string, unknown>>): string {
+  const keys = Object.keys(payload).sort();
+  const canonical: Record<string, unknown> = {};
+  for (const key of keys) {
+    canonical[key] = payload[key];
+  }
+  return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
 }
 
 function serializeEntry(
@@ -79,14 +110,14 @@ function serializeEntry(
   };
 }
 
-export interface SyncEntryTagsOptions {
+interface SyncEntryTagsOptions {
   userId: string;
   entryId: string;
   tagNames: readonly string[];
   replace: boolean;
 }
 
-export async function syncEntryTags(
+async function syncEntryTags(
   tx: DbOrTx,
   { userId, entryId, tagNames, replace }: Readonly<SyncEntryTagsOptions>,
 ): Promise<{ id: string; name: string }[]> {
@@ -186,15 +217,9 @@ const entrySelect = {
   updatedAtCursor: sql<string>`to_char(${entries.updatedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
 };
 
-export interface FindEntryOptions {
-  userId: string;
-  entryId: string;
-  today?: string;
-}
-
-export async function findEntryById(
+async function findEntryById(
   db: DbOrTx,
-  { userId, entryId, today }: Readonly<FindEntryOptions>,
+  { userId, entryId, today }: Readonly<{ userId: string; entryId: string; today?: string }>,
 ): Promise<EntryResponse | null> {
   const [row] = await db
     .select(entrySelect)
@@ -210,21 +235,70 @@ export async function findEntryById(
   return serializeEntry(row, { tags: tagsByEntry.get(row.id) ?? [], today });
 }
 
-export interface ListEntriesOptions {
-  userId: string;
-  view: ListEntriesView;
-  today?: string;
-  includeClosed?: boolean;
-  statuses?: readonly EntryStatus[];
-  type?: EntryType;
-  areaId?: string;
-  tagId?: string;
-  q?: string;
-  cursor?: EntriesCursor;
-  limit?: number;
+async function findUserArea(
+  db: DbOrTx,
+  options: Readonly<{ userId: string; areaId?: string }>,
+): Promise<{ id: string; name: string } | null> {
+  const condition =
+    options.areaId === undefined
+      ? and(eq(areas.userId, options.userId), eq(areas.isProtected, true))
+      : and(eq(areas.userId, options.userId), eq(areas.id, options.areaId));
+
+  const [area] = await db
+    .select({ id: areas.id, name: areas.name })
+    .from(areas)
+    .where(condition)
+    .limit(1);
+  return area ?? null;
 }
 
-const DEADLINE_LOOKAHEAD_DAYS = 7;
+async function findCreationReceipt(
+  db: DbOrTx,
+  options: Readonly<{ userId: string; idempotencyKey: string }>,
+) {
+  const [receipt] = await db
+    .select({
+      requestHash: creationReceipts.requestHash,
+      responseBody: creationReceipts.responseBody,
+      location: creationReceipts.location,
+    })
+    .from(creationReceipts)
+    .where(
+      and(
+        eq(creationReceipts.userId, options.userId),
+        eq(creationReceipts.idempotencyKey, options.idempotencyKey),
+      ),
+    )
+    .limit(1);
+  return receipt;
+}
+
+function replayOrConflict(
+  receipt: Readonly<{ requestHash: string; responseBody: unknown; location: string }>,
+  requestHash: string,
+): Result<CreatedEntryResult, EntryError> {
+  if (receipt.requestHash !== requestHash) {
+    return err({ code: "idempotency-conflict" });
+  }
+  return ok({
+    entry: entrySchema.parse(receipt.responseBody),
+    location: receipt.location,
+  });
+}
+
+function buildStaleEntryCondition(today: string): SQL | undefined {
+  const staleCutoff = addCalendarDays(today, -(STALE_DAYS_THRESHOLD + 1));
+  return and(
+    inArray(entries.type, ["task", "event"]),
+    or(
+      and(eq(entries.datePrecision, "day"), lte(entries.dateValue, staleCutoff)),
+      and(
+        eq(entries.datePrecision, "month"),
+        sql`((${entries.dateValue} + interval '1 month' - interval '1 day')::date) <= ${staleCutoff}::date`,
+      ),
+    ),
+  );
+}
 
 function getEffectiveDate(row: Readonly<RawEntryRow>): string | null {
   if (row.dateValue === null) {
@@ -234,17 +308,17 @@ function getEffectiveDate(row: Readonly<RawEntryRow>): string | null {
 }
 
 function createTodayComparator(today: string) {
-  const deadlineCutoff = addCalendarDays(today, DEADLINE_LOOKAHEAD_DAYS);
-
   return function compareTodayRows(a: Readonly<RawEntryRow>, b: Readonly<RawEntryRow>): number {
-    const aHasUrgentDeadline =
-      a.deadline !== null &&
-      a.deadline <= deadlineCutoff &&
-      (a.status === "open" || a.status === "waiting");
-    const bHasUrgentDeadline =
-      b.deadline !== null &&
-      b.deadline <= deadlineCutoff &&
-      (b.status === "open" || b.status === "waiting");
+    const aHasUrgentDeadline = isDeadlineUrgent({
+      status: a.status,
+      deadline: a.deadline,
+      today,
+    });
+    const bHasUrgentDeadline = isDeadlineUrgent({
+      status: b.status,
+      deadline: b.deadline,
+      today,
+    });
 
     if (aHasUrgentDeadline && !bHasUrgentDeadline) {
       return -1;
@@ -415,7 +489,21 @@ async function listAllEntries(
   };
 }
 
-export async function listEntriesForView(
+export interface ListEntriesOptions {
+  userId: string;
+  view: ListEntriesView;
+  today?: string;
+  includeClosed?: boolean;
+  statuses?: readonly EntryStatus[];
+  type?: EntryType;
+  areaId?: string;
+  tagId?: string;
+  q?: string;
+  cursor?: EntriesCursor;
+  limit?: number;
+}
+
+export async function listEntries(
   db: Database,
   {
     userId,
@@ -525,7 +613,6 @@ export async function listEntriesForView(
     if (today === undefined) {
       throw new Error("today is required for the stale view");
     }
-    const staleCutoff = addCalendarDays(today, -(STALE_DAYS_THRESHOLD + 1));
     const rows = await db
       .select(entrySelect)
       .from(entries)
@@ -534,14 +621,7 @@ export async function listEntriesForView(
         and(
           eq(entries.userId, userId),
           eq(entries.status, "open"),
-          inArray(entries.type, ["task", "event"]),
-          or(
-            and(eq(entries.datePrecision, "day"), lte(entries.dateValue, staleCutoff)),
-            and(
-              eq(entries.datePrecision, "month"),
-              sql`((${entries.dateValue} + interval '1 month' - interval '1 day')::date) <= ${staleCutoff}::date`,
-            ),
-          ),
+          buildStaleEntryCondition(today),
           ...commonFilters,
         ),
       );
@@ -565,28 +645,24 @@ export async function listEntriesForView(
       and(
         eq(entries.userId, userId),
         or(
-          // Open Task or Event with day date <= today
           and(
             eq(entries.status, "open"),
             inArray(entries.type, ["task", "event"]),
             eq(entries.datePrecision, "day"),
             lte(entries.dateValue, today),
           ),
-          // Open Task or Event with month date whose end-of-month < today
           and(
             eq(entries.status, "open"),
             inArray(entries.type, ["task", "event"]),
             eq(entries.datePrecision, "month"),
             sql`((${entries.dateValue} + interval '1 month' - interval '1 day')::date) < ${today}::date`,
           ),
-          // Open Note dated strictly today (no rollover)
           and(
             eq(entries.status, "open"),
             eq(entries.type, "note"),
             eq(entries.datePrecision, "day"),
             eq(entries.dateValue, today),
           ),
-          // Open or Waiting entry with a deadline within 7 days
           and(inArray(entries.status, ["open", "waiting"]), lte(entries.deadline, deadlineCutoff)),
         ),
         ...commonFilters,
@@ -605,44 +681,256 @@ export async function countEntries(
   options: Readonly<{ userId: string; today: string }>,
 ): Promise<{ inbox: number; stale: number }> {
   const { userId, today } = options;
-  const rows = await db
+  const staleCondition = buildStaleEntryCondition(today);
+
+  const [counts] = await db
     .select({
-      type: entries.type,
-      status: entries.status,
-      dateValue: entries.dateValue,
-      datePrecision: entries.datePrecision,
+      inbox: sql<number>`count(*) filter (where ${isNull(entries.dateValue)})::int`,
+      stale: sql<number>`count(*) filter (where ${staleCondition})::int`,
     })
     .from(entries)
     .where(and(eq(entries.userId, userId), eq(entries.status, "open")));
 
-  let inbox = 0;
-  let stale = 0;
-  for (const row of rows) {
-    if (row.dateValue === null) {
-      inbox += 1;
-      continue;
-    }
-    const date = formatEntryDate(row.dateValue, row.datePrecision);
-    if (computeOverdueSignals({ type: row.type, status: row.status, date, today }).isStale) {
-      stale += 1;
-    }
-  }
-  return { inbox, stale };
+  return {
+    inbox: counts?.inbox ?? 0,
+    stale: counts?.stale ?? 0,
+  };
 }
 
-export async function findUserArea(
-  db: Database,
-  options: Readonly<{ userId: string; areaId?: string }>,
-): Promise<{ id: string; name: string } | null> {
-  const condition =
-    options.areaId === undefined
-      ? and(eq(areas.userId, options.userId), eq(areas.isProtected, true))
-      : and(eq(areas.userId, options.userId), eq(areas.id, options.areaId));
+export interface GetEntryOptions {
+  userId: string;
+  entryId: string;
+  today?: string;
+}
 
-  const [area] = await db
-    .select({ id: areas.id, name: areas.name })
-    .from(areas)
-    .where(condition)
+export async function getEntry(
+  db: Database,
+  options: Readonly<GetEntryOptions>,
+): Promise<Result<EntryResponse, EntryError>> {
+  const entry = await findEntryById(db, options);
+  if (entry === null) {
+    return err({ code: "not-found" });
+  }
+  return ok(entry);
+}
+
+export interface CreateEntryOptions {
+  userId: string;
+  input: Readonly<CreateEntryInput>;
+  idempotencyKey?: string | null;
+  now?: Date;
+}
+
+export interface CreatedEntryResult {
+  entry: EntryResponse;
+  location: string;
+}
+
+export async function createEntry(
+  db: Database,
+  { userId, input, idempotencyKey = null, now }: Readonly<CreateEntryOptions>,
+): Promise<Result<CreatedEntryResult, EntryError>> {
+  if (input.time !== null && (input.date === null || !isValidIsoDate(input.date))) {
+    return err({ code: "invalid-time-date" });
+  }
+
+  const requestHash =
+    idempotencyKey === null
+      ? ""
+      : hashCreatePayload({
+          title: input.title,
+          body: input.body,
+          type: input.type,
+          status: input.status,
+          areaId: input.areaId ?? null,
+          tags: input.tags ?? [],
+          date: input.date,
+          time: input.time,
+          deadline: input.deadline,
+        });
+
+  if (idempotencyKey !== null) {
+    const existingReceipt = await findCreationReceipt(db, { userId, idempotencyKey });
+    if (existingReceipt !== undefined) {
+      return replayOrConflict(existingReceipt, requestHash);
+    }
+  }
+
+  const area = await findUserArea(db, { userId, areaId: input.areaId });
+  if (area === null) {
+    return err({ code: "area-not-found" });
+  }
+
+  const parsedDate = input.date === null ? null : parseEntryDate(input.date);
+  const closedAt = isClosedEntryStatus(input.status) ? (now ?? new Date()) : null;
+
+  let created: CreatedEntryResult;
+  try {
+    created = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(entries)
+        .values({
+          userId,
+          title: input.title,
+          body: input.body,
+          type: input.type,
+          status: input.status,
+          areaId: area.id,
+          dateValue: parsedDate?.dateValue ?? null,
+          datePrecision: parsedDate?.datePrecision ?? null,
+          time: input.time,
+          deadline: input.deadline,
+          closedAt,
+        })
+        .returning();
+
+      if (row === undefined) {
+        throw new Error("Failed to insert entry");
+      }
+
+      const syncedTags = await syncEntryTags(tx, {
+        userId,
+        entryId: row.id,
+        tagNames: input.tags ?? [],
+        replace: false,
+      });
+
+      const entry = serializeEntry(
+        {
+          ...row,
+          areaName: area.name,
+          updatedAtCursor: row.updatedAt.toISOString(),
+        },
+        { tags: syncedTags },
+      );
+
+      const location = `/v1/entries/${row.id}`;
+      if (idempotencyKey !== null) {
+        await tx.insert(creationReceipts).values({
+          userId,
+          idempotencyKey,
+          requestHash,
+          responseStatus: 201,
+          responseBody: entry,
+          location,
+        });
+      }
+
+      return { entry, location };
+    });
+  } catch (error: unknown) {
+    if (idempotencyKey !== null && isPgUniqueViolation(error)) {
+      const concurrentReceipt = await findCreationReceipt(db, { userId, idempotencyKey });
+      if (concurrentReceipt !== undefined) {
+        return replayOrConflict(concurrentReceipt, requestHash);
+      }
+    }
+    throw error;
+  }
+
+  return ok(created);
+}
+
+export interface UpdateEntryOptions {
+  userId: string;
+  entryId: string;
+  patch: Readonly<UpdateEntryInput>;
+  now?: Date;
+}
+
+export async function updateEntry(
+  db: Database,
+  { userId, entryId, patch, now }: Readonly<UpdateEntryOptions>,
+): Promise<Result<EntryResponse, EntryError>> {
+  const [existing] = await db
+    .select()
+    .from(entries)
+    .where(and(eq(entries.id, entryId), eq(entries.userId, userId)))
     .limit(1);
-  return area ?? null;
+
+  if (existing === undefined) {
+    return err({ code: "not-found" });
+  }
+
+  if (patch.areaId !== undefined) {
+    const targetArea = await findUserArea(db, { userId, areaId: patch.areaId });
+    if (targetArea === null) {
+      return err({ code: "area-not-found" });
+    }
+  }
+
+  const transition = applyEntryMergePatch({
+    current: {
+      status: existing.status,
+      dateValue: existing.dateValue,
+      datePrecision: existing.datePrecision,
+      time: normalizeWallTime(existing.time),
+      closedAt: existing.closedAt,
+    },
+    patch: {
+      status: patch.status,
+      date: patch.date,
+      time: patch.time,
+    },
+    now: now ?? new Date(),
+  });
+
+  if (!transition.ok) {
+    return err(transition.error);
+  }
+
+  const updated = await db.transaction(async (tx) => {
+    await tx
+      .update(entries)
+      .set({
+        title: patch.title ?? existing.title,
+        body: patch.body ?? existing.body,
+        type: patch.type ?? existing.type,
+        status: transition.value.status,
+        areaId: patch.areaId ?? existing.areaId,
+        dateValue: transition.value.dateValue,
+        datePrecision: transition.value.datePrecision,
+        time: transition.value.time,
+        deadline: patch.deadline === undefined ? existing.deadline : patch.deadline,
+        closedAt: transition.value.closedAt,
+        updatedAt: now ?? new Date(),
+      })
+      .where(and(eq(entries.id, entryId), eq(entries.userId, userId)));
+
+    if (patch.tags !== undefined) {
+      await syncEntryTags(tx, {
+        userId,
+        entryId,
+        tagNames: patch.tags,
+        replace: true,
+      });
+    }
+
+    return findEntryById(tx, { userId, entryId });
+  });
+
+  if (updated === null) {
+    return err({ code: "not-found" });
+  }
+  return ok(updated);
+}
+
+export interface DeleteEntryOptions {
+  userId: string;
+  entryId: string;
+}
+
+export async function deleteEntry(
+  db: Database,
+  { userId, entryId }: Readonly<DeleteEntryOptions>,
+): Promise<Result<void, EntryError>> {
+  const deleted = await db
+    .delete(entries)
+    .where(and(eq(entries.id, entryId), eq(entries.userId, userId)))
+    .returning({ id: entries.id });
+
+  if (deleted.length === 0) {
+    return err({ code: "not-found" });
+  }
+  return ok(undefined);
 }

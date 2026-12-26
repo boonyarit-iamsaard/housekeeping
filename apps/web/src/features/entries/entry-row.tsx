@@ -1,4 +1,4 @@
-import { addCalendarDays } from "@housekeeping/domain/entry";
+import { isDeadlineUrgent } from "@housekeeping/domain/entry";
 import {
   AlertTriangle,
   Ban,
@@ -103,7 +103,7 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
             <span
               className={cn(
                 "inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium",
-                entry.deadline <= addCalendarDays(today, 7)
+                isDeadlineUrgent({ status: entry.status, deadline: entry.deadline, today })
                   ? "bg-destructive/10 text-destructive"
                   : "bg-muted text-muted-foreground",
               )}
