@@ -3,6 +3,7 @@ name: Acceptance criteria
 # Every issue a pull request closes must have each acceptance criterion
 # ticked before merge, because the merge closes the issue outside any agent
 # run. Drafts are skipped because their work is unfinished.
+# Every unticked checkbox in the issue body counts, whatever its heading.
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize, ready_for_review]
