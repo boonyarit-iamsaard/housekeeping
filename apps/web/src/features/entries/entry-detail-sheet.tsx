@@ -1,4 +1,3 @@
-import { isValidIsoMonth } from "@housekeeping/domain/entry";
 import { Trash2, X } from "lucide-react";
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
@@ -6,6 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Entry, EntryStatus, EntryType } from "@/core/api/generated/types.gen";
+import type { DateDraftPrecision, EntryDateDraft } from "./date-draft";
+import {
+  createEntryDateDraft,
+  setEntryDatePrecision,
+  setEntryDateValue,
+  setEntryTimeValue,
+  toEntryDatePatch,
+} from "./date-draft";
+import { getLocalToday } from "./dates";
 import {
   useAreasQuery,
   useDeleteEntryMutation,
@@ -13,15 +21,6 @@ import {
   useUpdateEntryMutation,
 } from "./queries";
 import { TagInput } from "./tag-input";
-
-type DatePrecisionMode = "none" | "day" | "month";
-
-function initialDateMode(date: string | null): DatePrecisionMode {
-  if (date === null) {
-    return "none";
-  }
-  return isValidIsoMonth(date) ? "month" : "day";
-}
 
 export interface EntryDetailSheetProps {
   entry: Entry | null;
@@ -59,7 +58,7 @@ export function EntryDetailSheet({ entry, onClose }: Readonly<EntryDetailSheetPr
       }}
     >
       <div className="max-h-[90vh] w-full overflow-y-auto rounded-t-xl border-t border-border bg-card p-5 shadow-xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:border-l md:border-t-0">
-        <EntryDetailForm key={entry.id} entry={entry} onClose={onClose} />
+        <EntryDetailForm key={`${entry.id}:${entry.updatedAt}`} entry={entry} onClose={onClose} />
       </div>
     </div>
   );
@@ -76,30 +75,22 @@ function EntryDetailForm({ entry, onClose }: Readonly<EntryDetailFormProps>) {
   const updateMutation = useUpdateEntryMutation();
   const deleteMutation = useDeleteEntryMutation();
 
+  const today = getLocalToday();
   const [title, setTitle] = useState(entry.title);
   const [body, setBody] = useState(entry.body);
   const [type, setType] = useState<EntryType>(entry.type);
   const [status, setStatus] = useState<EntryStatus>(entry.status);
   const [areaId, setAreaId] = useState(entry.area.id);
   const [selectedTags, setSelectedTags] = useState<string[]>(entry.tags.map((tag) => tag.name));
-  const [dateMode, setDateMode] = useState<DatePrecisionMode>(initialDateMode(entry.date));
-  const [dateValue, setDateValue] = useState(entry.date ?? "");
-  const [time, setTime] = useState(entry.time ?? "");
+  const [dateDraft, setDateDraft] = useState<EntryDateDraft>(() =>
+    createEntryDateDraft({ date: entry.date, time: entry.time }),
+  );
   const [deadline, setDeadline] = useState(entry.deadline ?? "");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
-  function handleDateModeChange(mode: DatePrecisionMode) {
-    setDateMode(mode);
-    if (mode === "none") {
-      setDateValue("");
-      setTime("");
-    } else if (mode === "month") {
-      setDateValue((prev) => prev.slice(0, 7));
-      setTime("");
-    } else if (isValidIsoMonth(dateValue)) {
-      setDateValue("");
-    }
+  function handleDateModeChange(mode: DateDraftPrecision) {
+    setDateDraft((prev) => setEntryDatePrecision({ draft: prev, precision: mode, today }));
   }
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
@@ -111,8 +102,7 @@ function EntryDetailForm({ entry, onClose }: Readonly<EntryDetailFormProps>) {
     }
     setErrorMessage(null);
 
-    const nextDate = dateMode === "none" || dateValue.length === 0 ? null : dateValue;
-    const nextTime = dateMode === "day" && time.length > 0 ? time : null;
+    const { date: nextDate, time: nextTime } = toEntryDatePatch(dateDraft);
     const nextDeadline = deadline.length > 0 ? deadline : null;
 
     try {
@@ -250,7 +240,7 @@ function EntryDetailForm({ entry, onClose }: Readonly<EntryDetailFormProps>) {
               key={mode}
               type="button"
               size="sm"
-              variant={dateMode === mode ? "default" : "outline"}
+              variant={dateDraft.precision === mode ? "default" : "outline"}
               onClick={() => handleDateModeChange(mode)}
               className="capitalize"
             >
@@ -258,28 +248,34 @@ function EntryDetailForm({ entry, onClose }: Readonly<EntryDetailFormProps>) {
             </Button>
           ))}
         </div>
-        {dateMode === "day" ? (
+        {dateDraft.precision === "day" ? (
           <div className="grid grid-cols-2 gap-3">
             <Input
               aria-label="Date value"
               type="date"
-              value={dateValue}
-              onChange={(event) => setDateValue(event.target.value)}
+              value={dateDraft.date}
+              onChange={(event) =>
+                setDateDraft((prev) => setEntryDateValue(prev, event.target.value))
+              }
             />
             <Input
               aria-label="Time"
               type="time"
-              value={time}
-              onChange={(event) => setTime(event.target.value)}
+              value={dateDraft.time}
+              onChange={(event) =>
+                setDateDraft((prev) => setEntryTimeValue(prev, event.target.value))
+              }
             />
           </div>
         ) : null}
-        {dateMode === "month" ? (
+        {dateDraft.precision === "month" ? (
           <Input
             aria-label="Month value"
             type="month"
-            value={dateValue.slice(0, 7)}
-            onChange={(event) => setDateValue(event.target.value)}
+            value={dateDraft.date}
+            onChange={(event) =>
+              setDateDraft((prev) => setEntryDateValue(prev, event.target.value))
+            }
           />
         ) : null}
       </div>
