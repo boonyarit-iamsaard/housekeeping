@@ -11,6 +11,7 @@
     "start": "vite preview --port 4000 --strictPort",
     "test": "vitest run",
     "test:e2e": "tsx tests/e2e/run.ts",
+    "test:e2e:shot": "tsx tests/e2e/run.ts shot.spec.ts",
     "test:watch": "vitest",
     "types:check": "tsc --noEmit"
   },
@@ -31,6 +32,7 @@
   "devDependencies": {
     "@hey-api/openapi-ts": "^0.99.0",
     "@housekeeping/database": "workspace:*",
+    "@housekeeping/seed": "workspace:*",
     "@housekeeping/server": "workspace:*",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4",

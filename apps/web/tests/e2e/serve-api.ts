@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { startTestDatabase } from "@housekeeping/database/testing/start-database";
+import { seedSampleEntries } from "@housekeeping/seed/sample-entries";
 
 const requireFromScript = createRequire(import.meta.url);
 const serverDirectory = fileURLToPath(new URL("../../../server/", import.meta.url));
@@ -56,6 +57,10 @@ async function main(): Promise<void> {
   const port = Number(requiredEnv("TEST_API_PORT"));
   const clientOrigin = requiredEnv("TEST_CLIENT_ORIGIN");
   const { container, environment } = await startTestDatabase();
+  // Only the shot spec reads the demo account; other specs sign up their own users.
+  if (process.env.SHOT_ROUTES) {
+    await seedSampleEntries(environment.DATABASE_URL);
+  }
   const apiServer = startApiServer({ port, clientOrigin, environment });
 
   function stopAndExit(code: number): void {

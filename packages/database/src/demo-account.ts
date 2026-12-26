@@ -3,6 +3,9 @@ import type { Pool } from "pg";
 /** The one account `db:seed` owns; a reset or seed never counts it as foreign. */
 export const demoAccountEmail = "demo@housekeeping.localhost";
 
+// A fixed fake password: the local-only guard keeps it off any real database.
+export const demoAccountPassword = "demo-password-for-local-use";
+
 export const allowOtherAccountsFlag = "--allow-other-accounts";
 
 /**

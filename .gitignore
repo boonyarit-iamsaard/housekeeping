@@ -11,6 +11,7 @@ coverage/
 # Playwright
 test-results/
 playwright-report/
+apps/web/shots/
 
 # Editor and OS files
 .idea/
