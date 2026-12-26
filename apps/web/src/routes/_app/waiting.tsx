@@ -9,7 +9,6 @@ function WaitingPage() {
   return (
     <EntryListView
       view="waiting"
-      title="Waiting"
       subtitle="Entries blocked on someone or something."
       quickCapture={{
         defaultDate: null,

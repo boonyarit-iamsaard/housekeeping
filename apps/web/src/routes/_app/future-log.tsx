@@ -66,23 +66,21 @@ function FutureLogPage() {
   }, [today, data]);
 
   function handleJumpToYear(year: string) {
-    document
-      .getElementById(`future-log-year-${year}`)
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById(`future-log-year-${year}`)?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
   }
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-3">
+    <div>
+      <div className="space-y-4 border-b px-4 pb-4 md:px-6 md:pt-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight">Future Log</h1>
-            <p className="text-sm text-muted-foreground">
-              Upcoming months and future years, ordered chronologically.
-            </p>
-          </div>
+          <p className="text-sm text-muted-foreground">
+            Upcoming months and future years, ordered chronologically.
+          </p>
 
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={includeClosed}
@@ -95,9 +93,7 @@ function FutureLogPage() {
 
         {yearGroups.length > 0 ? (
           <nav aria-label="Jump to year" className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Jump to year
-            </span>
+            <span className="mr-1 text-xs text-muted-foreground">Jump to year</span>
             {yearGroups.map(({ year }) => (
               <Button
                 key={year}
@@ -118,30 +114,25 @@ function FutureLogPage() {
           onAreaChange={setAreaId}
           onTagChange={setTagId}
         />
-      </header>
+      </div>
 
       {error ? (
-        <p className="text-sm text-destructive">
+        <p className="px-4 pt-4 text-sm text-destructive md:px-6">
           {error instanceof Error ? error.message : "Could not load Future Log entries."}
         </p>
       ) : null}
 
-      {isLoading ? <p className="text-sm text-muted-foreground">Loading...</p> : null}
+      {isLoading ? (
+        <p className="px-4 pt-4 text-sm text-muted-foreground md:px-6">Loading...</p>
+      ) : null}
 
       {data !== undefined ? (
-        <div className="space-y-10">
+        <div className="pb-4">
           {yearGroups.map(({ year, months }) => (
-            <div
-              key={year}
-              id={`future-log-year-${year}`}
-              data-year={year}
-              className="scroll-mt-6 space-y-6"
-            >
-              <div className="border-b border-border pb-1">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {year}
-                </h2>
-              </div>
+            <div key={year} id={`future-log-year-${year}`} data-year={year}>
+              <h2 className="border-b bg-card px-4 py-2 text-sm font-semibold text-muted-foreground md:px-6">
+                {year}
+              </h2>
 
               {months.map((month) => {
                 const heading = formatMonthHeading(month);
@@ -153,10 +144,10 @@ function FutureLogPage() {
                     key={month}
                     aria-labelledby={`month-heading-${month}`}
                     data-month={month}
-                    className="space-y-2.5"
+                    className="border-b md:grid md:grid-cols-[14rem_1fr]"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 id={`month-heading-${month}`} className="text-base font-semibold">
+                    <div className="flex items-center justify-between gap-2 self-start px-4 py-1.5 md:pl-6 md:pr-2">
+                      <h3 id={`month-heading-${month}`} className="text-sm font-semibold">
                         {heading}
                       </h3>
 
@@ -173,39 +164,46 @@ function FutureLogPage() {
                       </Button>
                     </div>
 
-                    {isAdding ? (
-                      <div className="space-y-2 rounded-lg border border-border bg-muted/20 p-3">
-                        <QuickCapture
-                          key={month}
-                          defaultDate={month}
-                          placeholder={`Add an entry for ${heading}...`}
-                          autoFocus
-                        />
-                        <div className="flex justify-end">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setAddingMonth(null)}
-                          >
-                            Cancel
-                          </Button>
+                    <div className="min-w-0">
+                      {isAdding ? (
+                        <div className="space-y-2 px-4 py-3 md:px-6">
+                          <QuickCapture
+                            key={month}
+                            defaultDate={month}
+                            placeholder={`Add an entry for ${heading}...`}
+                            autoFocus
+                          />
+                          <div className="flex justify-end">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setAddingMonth(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
                         </div>
-                      </div>
-                    ) : null}
+                      ) : null}
 
-                    {monthEntries.length > 0 ? (
-                      <ul className="space-y-2" aria-label={`${heading} entries`}>
-                        {monthEntries.map((entry) => (
-                          <li key={entry.id}>
-                            <EntryRow entry={entry} onSelect={setSelectedEntry} />
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                    {monthEntries.length === 0 && !isAdding ? (
-                      <p className="text-xs text-muted-foreground">No entries planned.</p>
-                    ) : null}
+                      {monthEntries.length > 0 ? (
+                        <ul
+                          className="[&>li:last-child>div]:border-b-0"
+                          aria-label={`${heading} entries`}
+                        >
+                          {monthEntries.map((entry) => (
+                            <li key={entry.id}>
+                              <EntryRow entry={entry} onSelect={setSelectedEntry} />
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {monthEntries.length === 0 && !isAdding ? (
+                        <p className="px-4 pb-3 text-sm text-muted-foreground md:px-6 md:py-2.5">
+                          No entries planned.
+                        </p>
+                      ) : null}
+                    </div>
                   </section>
                 );
               })}
@@ -213,7 +211,7 @@ function FutureLogPage() {
           ))}
 
           {hasNextPage ? (
-            <div className="space-y-2">
+            <div className="space-y-2 pt-4">
               <p className="text-center text-xs text-muted-foreground">
                 More upcoming entries exist — load more to see later months.
               </p>

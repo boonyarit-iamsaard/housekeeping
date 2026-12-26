@@ -58,13 +58,10 @@ function AllPage() {
     tagId.length > 0;
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">All</h1>
+    <div>
+      <div className="space-y-4 border-b px-4 pb-4 md:px-6 md:pt-4">
         <p className="text-sm text-muted-foreground">Search and browse every entry.</p>
-      </header>
 
-      <div className="space-y-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -83,7 +80,7 @@ function AllPage() {
                 setSearchInput("");
                 setDebouncedQ("");
               }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <X className="size-4" />
             </button>
@@ -115,7 +112,7 @@ function AllPage() {
                 setTypeFilter(value);
               }
             }}
-            className="h-8 rounded-md border border-input bg-card px-2.5 text-xs"
+            className="h-8 rounded-md border border-input bg-background px-2.5 text-base md:text-sm"
           >
             <option value="">All types</option>
             <option value="task">Task</option>
@@ -153,22 +150,24 @@ function AllPage() {
       </div>
 
       {error ? (
-        <p className="text-sm text-destructive">
+        <p className="px-4 pt-4 text-sm text-destructive md:px-6">
           {error instanceof Error ? error.message : "Could not load entries."}
         </p>
       ) : null}
 
-      {isLoading ? <p className="text-sm text-muted-foreground">Loading...</p> : null}
+      {isLoading ? (
+        <p className="px-4 pt-4 text-sm text-muted-foreground md:px-6">Loading...</p>
+      ) : null}
 
       {!isLoading && entries.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+        <p className="px-6 py-16 text-center text-sm text-muted-foreground">
           {hasFilters ? "No entries match your filters." : "No entries yet."}
         </p>
       ) : null}
 
       {!isLoading && entries.length > 0 ? (
-        <div className="space-y-4">
-          <ul className="space-y-2" aria-label="All entries">
+        <div className="space-y-4 pb-4">
+          <ul aria-label="All entries">
             {entries.map((entry) => (
               <li key={entry.id}>
                 <EntryRow entry={entry} onSelect={setSelectedEntry} />

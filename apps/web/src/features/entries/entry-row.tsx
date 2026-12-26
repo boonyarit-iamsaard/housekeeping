@@ -43,14 +43,14 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
   }
 
   return (
-    <div className="relative flex items-start gap-3 rounded-lg border border-border bg-card px-3 py-2.5 transition-colors hover:bg-muted/40">
+    <div className="relative flex items-start gap-3 border-b px-4 py-3 transition-colors hover:bg-muted/60 md:items-center md:px-6 md:py-1.5">
       <button
         type="button"
         aria-label={isDone ? `Reopen ${entry.title}` : `Mark ${entry.title} done`}
         onClick={() => handleSetStatus(isDone ? "open" : "done")}
         disabled={updateMutation.isPending}
         className={cn(
-          "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+          "relative mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors after:absolute after:-inset-2.5 md:mt-0",
           isDone
             ? "border-primary bg-primary text-primary-foreground"
             : "border-input hover:border-primary",
@@ -59,41 +59,51 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
         {isDone ? <Check className="size-3" /> : null}
       </button>
 
-      <button type="button" onClick={() => onSelect(entry)} className="min-w-0 flex-1 text-left">
-        <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={() => onSelect(entry)}
+        className="min-w-0 flex-1 rounded-sm text-left md:flex md:items-center md:gap-4"
+      >
+        <div className="flex min-w-0 items-start gap-2 md:flex-1 md:items-center">
           {entry.type === "note" ? (
-            <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-label="Note" />
+            <FileText
+              className="mt-1.25 size-3.5 shrink-0 text-muted-foreground md:mt-0"
+              aria-label="Note"
+            />
           ) : null}
           {entry.type === "event" ? (
-            <Calendar className="size-3.5 shrink-0 text-muted-foreground" aria-label="Event" />
+            <Calendar
+              className="mt-1.25 size-3.5 shrink-0 text-primary md:mt-0"
+              aria-label="Event"
+            />
           ) : null}
           <span
             className={cn(
-              "truncate text-sm font-medium",
-              (isDone || isDropped) && "line-through opacity-60",
+              "line-clamp-2 text-base font-medium md:truncate md:text-sm",
+              (isDone || isDropped) && "text-muted-foreground line-through",
             )}
           >
             {entry.title}
           </span>
         </div>
 
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground md:mt-0 md:max-w-[55%] md:justify-end">
           {isWaiting ? (
-            <span className="inline-flex items-center gap-1 rounded bg-secondary px-1.5 py-0.5 text-secondary-foreground">
+            <span className="inline-flex items-center gap-1">
               <Hourglass className="size-3" />
               Waiting
             </span>
           ) : null}
 
           {isSomeday ? (
-            <span className="inline-flex items-center gap-1 rounded bg-secondary px-1.5 py-0.5 text-secondary-foreground">
+            <span className="inline-flex items-center gap-1">
               <Sparkles className="size-3" />
               Someday
             </span>
           ) : null}
 
           {isDropped ? (
-            <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
               <Ban className="size-3" />
               Dropped
             </span>
@@ -102,10 +112,9 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
           {entry.deadline !== null ? (
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium",
-                isDeadlineUrgent({ status: entry.status, deadline: entry.deadline, today })
-                  ? "bg-destructive/10 text-destructive"
-                  : "bg-muted text-muted-foreground",
+                "inline-flex items-center gap-1",
+                isDeadlineUrgent({ status: entry.status, deadline: entry.deadline, today }) &&
+                  "font-medium text-destructive",
               )}
             >
               <AlertTriangle className="size-3" />
@@ -114,15 +123,11 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
           ) : null}
 
           {entry.isStale ? (
-            <span className="inline-flex items-center gap-1 rounded bg-destructive/10 px-1.5 py-0.5 font-medium text-destructive">
-              Stale ({entry.daysOverdue}d)
-            </span>
+            <span className="font-medium text-destructive">Stale ({entry.daysOverdue}d)</span>
           ) : null}
 
           {!entry.isStale && entry.daysOverdue !== null && entry.daysOverdue > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-medium text-foreground">
-              {entry.daysOverdue}d overdue
-            </span>
+            <span className="font-medium text-foreground">{entry.daysOverdue}d overdue</span>
           ) : null}
 
           {entry.time !== null ? (
@@ -134,15 +139,10 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
 
           {entry.date !== null ? <span>{formatDisplayDate(entry.date)}</span> : null}
 
-          <span className="rounded bg-muted px-1.5 py-0.5">{entry.area.name}</span>
+          <span>{entry.area.name}</span>
 
           {entry.tags.map((tag) => (
-            <span
-              key={tag.id}
-              className="rounded-full bg-secondary/70 px-1.5 py-0.5 text-secondary-foreground"
-            >
-              #{tag.name}
-            </span>
+            <span key={tag.id}>#{tag.name}</span>
           ))}
         </div>
       </button>
@@ -167,7 +167,7 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
           disabled={updateMutation.isPending}
           onClick={() => handleSetStatus(isWaiting ? "open" : "waiting")}
           className={cn(
-            "rounded-md p-1.5 transition-colors disabled:opacity-50",
+            "rounded-md p-2 transition-colors disabled:opacity-50",
             isWaiting
               ? "bg-secondary text-secondary-foreground"
               : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -186,7 +186,7 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
           disabled={updateMutation.isPending}
           onClick={() => handleSetStatus(isSomeday ? "open" : "someday")}
           className={cn(
-            "rounded-md p-1.5 transition-colors disabled:opacity-50",
+            "rounded-md p-2 transition-colors disabled:opacity-50",
             isSomeday
               ? "bg-secondary text-secondary-foreground"
               : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -203,7 +203,7 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
           disabled={updateMutation.isPending}
           onClick={() => handleSetStatus(isDropped ? "open" : "dropped")}
           className={cn(
-            "rounded-md p-1.5 transition-colors disabled:opacity-50",
+            "rounded-md p-2 transition-colors disabled:opacity-50",
             isDropped
               ? "bg-muted text-foreground"
               : "text-muted-foreground hover:bg-muted hover:text-destructive",

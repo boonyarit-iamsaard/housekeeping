@@ -1,6 +1,6 @@
 import { Plus, X } from "lucide-react";
 import type { KeyboardEvent } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import type { Tag } from "@/core/api/generated/types.gen";
 
@@ -14,6 +14,7 @@ export interface TagInputProps {
 export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInputProps>) {
   const [draft, setDraft] = useState("");
   const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const attachedLower = new Set(value.map((tag) => tag.toLowerCase()));
   const trimmedDraft = draft.trim();
@@ -67,12 +68,21 @@ export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInp
       if (last !== undefined) {
         removeTag(last);
       }
-      return;
     }
+  }
+
+  function handleEscape(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape" && open) {
+      event.preventDefault();
       event.stopPropagation();
+      inputRef.current?.focus();
       setOpen(false);
     }
+  }
+
+  function handleSuggestion(name: string) {
+    inputRef.current?.focus();
+    addTag(name);
   }
 
   return (
@@ -89,7 +99,7 @@ export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInp
                 type="button"
                 aria-label={`Remove tag ${tag}`}
                 onClick={() => removeTag(tag)}
-                className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <X className="size-3" />
               </button>
@@ -98,8 +108,17 @@ export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInp
         </ul>
       ) : null}
 
-      <div className="relative">
+      <div
+        className="relative"
+        onKeyDown={handleEscape}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setOpen(false);
+          }
+        }}
+      >
         <Input
+          ref={inputRef}
           id={id}
           aria-label="Add tag"
           value={draft}
@@ -108,9 +127,6 @@ export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInp
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
-          onBlur={() => {
-            window.setTimeout(() => setOpen(false), 120);
-          }}
           onKeyDown={handleKeyDown}
           placeholder="Add or create tag..."
           autoComplete="off"
@@ -120,7 +136,7 @@ export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInp
           <div
             role="listbox"
             aria-label="Tag suggestions"
-            className="absolute inset-x-0 z-20 mt-1 max-h-48 overflow-y-auto rounded-md border border-border bg-card p-1 shadow-lg"
+            className="absolute inset-x-0 z-20 mt-1 max-h-48 overflow-y-auto rounded-md border bg-background p-1 shadow-lg"
           >
             {matchingTags.map((tag) => (
               <button
@@ -128,10 +144,8 @@ export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInp
                 type="button"
                 role="option"
                 aria-selected="false"
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  addTag(tag.name);
-                }}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => handleSuggestion(tag.name)}
                 className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm hover:bg-muted"
               >
                 <span>#{tag.name}</span>
@@ -143,10 +157,8 @@ export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInp
                 type="button"
                 role="option"
                 aria-selected="false"
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  addTag(trimmedDraft);
-                }}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => handleSuggestion(trimmedDraft)}
                 className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm font-medium text-primary hover:bg-muted"
               >
                 <Plus className="size-3.5" />

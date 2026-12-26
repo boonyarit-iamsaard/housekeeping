@@ -27,7 +27,7 @@ export function ViewFilters({
         aria-label="Filter by area"
         value={areaId}
         onChange={(event) => onAreaChange(event.target.value)}
-        className="h-8 rounded-md border border-input bg-card px-2.5 text-xs"
+        className="h-8 rounded-md border border-input bg-background px-2.5 text-base md:text-sm"
       >
         <option value="">All areas</option>
         {areas.map((area) => (
@@ -41,7 +41,7 @@ export function ViewFilters({
         aria-label="Filter by tag"
         value={tagId}
         onChange={(event) => onTagChange(event.target.value)}
-        className="h-8 rounded-md border border-input bg-card px-2.5 text-xs"
+        className="h-8 rounded-md border border-input bg-background px-2.5 text-base md:text-sm"
       >
         <option value="">All tags</option>
         {tags.map((tag) => (

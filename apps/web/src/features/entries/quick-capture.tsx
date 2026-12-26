@@ -1,6 +1,6 @@
 import { Calendar, Hourglass, Plus, Sparkles, X } from "lucide-react";
 import type { FormEvent } from "react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createIdempotencyKey } from "@/core/api/http";
@@ -31,7 +31,15 @@ export function QuickCapture({
   const [activeStatus, setActiveStatus] = useState<QuickCaptureStatus>(defaultStatus);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const draftKeyRef = useRef<string>(createIdempotencyKey());
+  const titleRef = useRef<HTMLInputElement>(null);
   const createMutation = useCreateEntryMutation();
+
+  // React's autoFocus runs before a surrounding dialog opens, when the input cannot take focus.
+  useEffect(() => {
+    if (autoFocus) {
+      titleRef.current?.focus();
+    }
+  }, [autoFocus]);
 
   function clearError() {
     if (errorMessage !== null) {
@@ -85,14 +93,14 @@ export function QuickCapture({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-2">
-      <div className="flex items-center gap-2 rounded-lg border border-input bg-card p-1.5 shadow-xs focus-within:ring-2 focus-within:ring-ring">
+      <div className="flex items-center gap-2 rounded-lg border border-input bg-background p-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring">
         <Input
+          ref={titleRef}
           aria-label="Entry title"
           placeholder={placeholder}
           value={title}
           onChange={(event) => handleTitleChange(event.target.value)}
-          autoFocus={autoFocus}
-          className="border-0 bg-transparent shadow-none focus-visible:ring-0"
+          className="border-0 bg-transparent outline-none"
         />
         <Button
           type="submit"
@@ -123,7 +131,7 @@ export function QuickCapture({
               type="button"
               aria-label="Clear default status"
               onClick={handleClearStatus}
-              className="ml-0.5 rounded-full p-0.5 hover:bg-background/60"
+              className="ml-0.5 rounded-full p-1.5 hover:bg-background/60"
             >
               <X className="size-3" />
             </button>
@@ -138,7 +146,7 @@ export function QuickCapture({
               type="button"
               aria-label="Clear default date"
               onClick={handleClearDate}
-              className="ml-0.5 rounded-full p-0.5 hover:bg-background/60"
+              className="ml-0.5 rounded-full p-1.5 hover:bg-background/60"
             >
               <X className="size-3" />
             </button>

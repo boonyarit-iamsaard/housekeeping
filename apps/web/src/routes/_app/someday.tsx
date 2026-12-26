@@ -9,7 +9,6 @@ function SomedayPage() {
   return (
     <EntryListView
       view="someday"
-      title="Someday"
       subtitle="Ideas parked for later review."
       quickCapture={{
         defaultDate: null,
