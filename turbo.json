@@ -16,6 +16,8 @@
       "dependsOn": ["build"],
       "passThroughEnv": ["HOST", "PORT"]
     },
+    "//#types:check:scripts": {},
+    "//#test:scripts": {},
     "types:check": {},
     "test": {
       "passThroughEnv": ["TESTCONTAINERS_HOST_OVERRIDE"]

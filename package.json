@@ -11,12 +11,16 @@
     "start": "turbo run start",
     "start:server": "turbo run start --filter=@housekeeping/server",
     "start:web": "turbo run start --filter=@housekeeping/web",
-    "test": "turbo run test --concurrency=1",
+    "test": "turbo run test test:scripts --concurrency=1",
     "test:coverage": "turbo run test:coverage --concurrency=1",
     "test:e2e": "pnpm --filter @housekeeping/web test:e2e",
+    "test:scripts": "vitest run",
     "test:watch": "turbo run test:watch",
     "generate:api": "pnpm --filter @housekeeping/web generate:api",
-    "types:check": "turbo run types:check",
+    "types:check": "turbo run types:check types:check:scripts",
+    "types:check:scripts": "tsc --noEmit",
+    "check:database-migrations": "tsx scripts/check-database-migrations.ts",
+    "check:migration-freeze": "tsx scripts/check-migration-freeze.ts",
     "lint": "oxlint --type-aware --deny-warnings",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
@@ -38,8 +42,11 @@
     "oxfmt": "0.83.0",
     "oxlint": "^1.98.0",
     "oxlint-tsgolint": "^7.1.2000",
+    "tsx": "^4.23.16",
     "turbo": "^2",
-    "typescript": "~7.1.2"
+    "typescript": "~7.1.2",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   },
   "engines": {
     "node": ">=24.22.1"
