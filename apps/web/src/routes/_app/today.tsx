@@ -34,7 +34,7 @@ function TodayPage() {
       {isLoading ? <p className="text-sm text-muted-foreground">Loading...</p> : null}
       {!isLoading && entries.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-          Nothing due today. Add an entry above to get started.
+          Nothing planned for today. Add an entry above to get started.
         </p>
       ) : null}
       {!isLoading && entries.length > 0 ? (

@@ -1,10 +1,17 @@
 import { Calendar, Plus, X } from "lucide-react";
 import type { FormEvent } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDisplayDate } from "./dates";
 import { useCreateEntryMutation } from "./queries";
+
+function nextKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
 
 export interface QuickCaptureProps {
   /** Pre-filled date chip (`YYYY-MM-DD`) for view-aware capture, or `null` for Inbox. */
@@ -23,7 +30,24 @@ export function QuickCapture({
   const [title, setTitle] = useState("");
   const [activeDate, setActiveDate] = useState<string | null>(defaultDate);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const draftKeyRef = useRef<string>(nextKey());
   const createMutation = useCreateEntryMutation();
+
+  function handleTitleChange(value: string) {
+    setTitle(value);
+    if (errorMessage !== null) {
+      draftKeyRef.current = nextKey();
+      setErrorMessage(null);
+    }
+  }
+
+  function handleClearDate() {
+    setActiveDate(null);
+    if (errorMessage !== null) {
+      draftKeyRef.current = nextKey();
+      setErrorMessage(null);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,11 +58,13 @@ export function QuickCapture({
     setErrorMessage(null);
     try {
       await createMutation.mutateAsync({
+        idempotencyKey: draftKeyRef.current,
         body: {
           title: trimmed,
           date: activeDate,
         },
       });
+      draftKeyRef.current = nextKey();
       setTitle("");
       setActiveDate(defaultDate);
       onCreated?.();
@@ -54,7 +80,7 @@ export function QuickCapture({
           aria-label="Entry title"
           placeholder={placeholder}
           value={title}
-          onChange={(event) => setTitle(event.target.value)}
+          onChange={(event) => handleTitleChange(event.target.value)}
           autoFocus={autoFocus}
           className="border-0 bg-transparent shadow-none focus-visible:ring-0"
         />
@@ -80,7 +106,7 @@ export function QuickCapture({
             <button
               type="button"
               aria-label="Clear default date"
-              onClick={() => setActiveDate(null)}
+              onClick={handleClearDate}
               className="ml-0.5 rounded-full p-0.5 hover:bg-background/60"
             >
               <X className="size-3" />

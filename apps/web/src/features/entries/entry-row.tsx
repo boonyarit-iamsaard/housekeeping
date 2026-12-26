@@ -1,3 +1,4 @@
+import { addCalendarDays } from "@housekeeping/domain/entry";
 import { AlertTriangle, Calendar, Check, Clock, FileText, Hourglass, Inbox } from "lucide-react";
 import { useState } from "react";
 import type { Entry } from "@/core/api/generated/types.gen";
@@ -76,9 +77,16 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
           ) : null}
 
           {entry.deadline !== null ? (
-            <span className="inline-flex items-center gap-1 rounded bg-destructive/10 px-1.5 py-0.5 font-medium text-destructive">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium",
+                entry.deadline <= addCalendarDays(today, 7)
+                  ? "bg-destructive/10 text-destructive"
+                  : "bg-muted text-muted-foreground",
+              )}
+            >
               <AlertTriangle className="size-3" />
-              Due {formatDisplayDate(entry.deadline)}
+              Deadline {formatDisplayDate(entry.deadline)}
             </span>
           ) : null}
 

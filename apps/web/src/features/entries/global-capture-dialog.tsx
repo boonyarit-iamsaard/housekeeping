@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { useEffect } from "react";
 import { QuickCapture } from "./quick-capture";
 
 export interface GlobalCaptureDialogProps {
@@ -7,6 +8,19 @@ export interface GlobalCaptureDialogProps {
 }
 
 export function GlobalCaptureDialog({ open, onClose }: Readonly<GlobalCaptureDialogProps>) {
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onClose]);
+
   if (!open) {
     return null;
   }
@@ -17,6 +31,11 @@ export function GlobalCaptureDialog({ open, onClose }: Readonly<GlobalCaptureDia
       role="dialog"
       aria-modal="true"
       aria-label="Capture entry"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
     >
       <div className="w-full max-w-lg rounded-t-xl border border-border bg-card p-4 shadow-lg sm:rounded-xl">
         <div className="mb-3 flex items-center justify-between">

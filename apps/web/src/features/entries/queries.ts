@@ -33,12 +33,16 @@ interface GeneratedResult<T> {
   response?: Response;
 }
 
+function throwApiProblem(result: Readonly<GeneratedResult<unknown>>): never {
+  const fallbackResponse = result.response ?? new Response(null, { status: 500 });
+  throw new ApiProblemError(parseApiProblem(result.error, fallbackResponse));
+}
+
 function unwrap<T>(result: Readonly<GeneratedResult<T>>): T {
   if (result.response?.ok && result.data !== undefined) {
     return result.data;
   }
-  const fallbackResponse = result.response ?? new Response(null, { status: 500 });
-  throw new ApiProblemError(parseApiProblem(result.error, fallbackResponse));
+  throwApiProblem(result);
 }
 
 function generateIdempotencyKey(): string {
@@ -130,8 +134,7 @@ export function useDeleteEntryMutation() {
         path: { id },
       });
       if (!response.response?.ok) {
-        const fallbackResponse = response.response ?? new Response(null, { status: 500 });
-        throw new ApiProblemError(parseApiProblem(response.error, fallbackResponse));
+        throwApiProblem(response);
       }
     },
     onSuccess: async () => {

@@ -1,6 +1,7 @@
+import { isValidIsoMonth } from "@housekeeping/domain/entry";
 import { Trash2, X } from "lucide-react";
 import type { FormEvent } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,7 +14,7 @@ function initialDateMode(date: string | null): DatePrecisionMode {
   if (date === null) {
     return "none";
   }
-  return /^\d{4}-\d{2}$/.test(date) ? "month" : "day";
+  return isValidIsoMonth(date) ? "month" : "day";
 }
 
 export interface EntryDetailSheetProps {
@@ -22,6 +23,19 @@ export interface EntryDetailSheetProps {
 }
 
 export function EntryDetailSheet({ entry, onClose }: Readonly<EntryDetailSheetProps>) {
+  useEffect(() => {
+    if (entry === null) {
+      return;
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [entry, onClose]);
+
   if (entry === null) {
     return null;
   }
@@ -32,6 +46,11 @@ export function EntryDetailSheet({ entry, onClose }: Readonly<EntryDetailSheetPr
       role="dialog"
       aria-modal="true"
       aria-label="Edit entry"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
     >
       <div className="max-h-[90vh] w-full overflow-y-auto rounded-t-xl border-t border-border bg-card p-5 shadow-xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:border-l md:border-t-0">
         <EntryDetailForm key={entry.id} entry={entry} onClose={onClose} />
@@ -70,6 +89,8 @@ function EntryDetailForm({ entry, onClose }: Readonly<EntryDetailFormProps>) {
     } else if (mode === "month") {
       setDateValue((prev) => prev.slice(0, 7));
       setTime("");
+    } else if (isValidIsoMonth(dateValue)) {
+      setDateValue("");
     }
   }
 

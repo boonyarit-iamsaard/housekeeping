@@ -125,7 +125,7 @@ describe("computeOverdueSignals", () => {
       }),
     ).toEqual({ daysOverdue: 0, isStale: false });
 
-    // Due today
+    // Scheduled today
     expect(
       computeOverdueSignals({
         type: "task",

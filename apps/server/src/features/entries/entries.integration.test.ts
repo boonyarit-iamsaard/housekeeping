@@ -151,6 +151,34 @@ describe("entries and areas API integration", () => {
       headers: { cookie },
     });
     expect((await inbox.json()).items).toHaveLength(1);
+
+    // Blank Idempotency-Key returns 400 Problem Details rather than silently bypassing idempotency.
+    const invalidKey = await createEntryRequest(app, {
+      cookie,
+      body: { title: "Should fail" },
+      idempotencyKey: "   ",
+    });
+    expect(invalidKey.status).toBe(400);
+    expect(invalidKey.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+    expect((await invalidKey.json()).code).toBe("bad-request");
+
+    // Concurrent identical requests with the same key both succeed with the same entry id.
+    const concurrentKey = `concurrent-${Date.now()}`;
+    const [c1, c2] = await Promise.all([
+      createEntryRequest(app, {
+        cookie,
+        body: { title: "Concurrent capture" },
+        idempotencyKey: concurrentKey,
+      }),
+      createEntryRequest(app, {
+        cookie,
+        body: { title: "Concurrent capture" },
+        idempotencyKey: concurrentKey,
+      }),
+    ]);
+    expect(c1.status).toBe(201);
+    expect(c2.status).toBe(201);
+    expect((await c1.json()).id).toBe((await c2.json()).id);
   });
 
   it("filters and sorts today, inbox, and computes live counts", async () => {

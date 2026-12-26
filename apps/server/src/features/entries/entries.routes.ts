@@ -44,15 +44,28 @@ function hashCreatePayload(payload: Readonly<Record<string, unknown>>): string {
   return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
 }
 
-function getIdempotencyKey(headerValue: string | undefined): string | null {
+type ParsedIdempotencyKey =
+  | { kind: "absent" }
+  | { kind: "invalid" }
+  | { kind: "valid"; value: string };
+
+function parseIdempotencyKey(headerValue: string | undefined): ParsedIdempotencyKey {
   if (headerValue === undefined) {
-    return null;
+    return { kind: "absent" };
   }
   const trimmed = headerValue.trim();
   if (trimmed.length === 0 || trimmed.length > 255) {
-    return null;
+    return { kind: "invalid" };
   }
-  return trimmed;
+  return { kind: "valid", value: trimmed };
+}
+
+function isPgUniqueViolation(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+  const candidate = error as { code?: unknown; cause?: { code?: unknown } };
+  return candidate.code === "23505" || candidate.cause?.code === "23505";
 }
 
 export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
@@ -155,7 +168,14 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
           }
           const userId = c.get("session").user.id;
           const input = c.req.valid("json");
-          const idempotencyKey = getIdempotencyKey(c.req.header("Idempotency-Key"));
+          const parsedKey = parseIdempotencyKey(c.req.header("Idempotency-Key"));
+          if (parsedKey.kind === "invalid") {
+            return createProblemResponse(c, {
+              ...getProblemOptionsForStatus(400),
+              detail: "Idempotency-Key header must be between 1 and 255 non-whitespace characters.",
+            });
+          }
+          const idempotencyKey = parsedKey.kind === "valid" ? parsedKey.value : null;
 
           const requestHash =
             idempotencyKey === null
@@ -171,8 +191,11 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
                   deadline: input.deadline,
                 });
 
-          if (idempotencyKey !== null) {
-            const [existingReceipt] = await db
+          async function lookupReceipt() {
+            if (db === undefined || idempotencyKey === null) {
+              return undefined;
+            }
+            const [receipt] = await db
               .select({
                 requestHash: creationReceipts.requestHash,
                 responseBody: creationReceipts.responseBody,
@@ -186,7 +209,11 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
                 ),
               )
               .limit(1);
+            return receipt;
+          }
 
+          if (idempotencyKey !== null) {
+            const existingReceipt = await lookupReceipt();
             if (existingReceipt !== undefined) {
               if (existingReceipt.requestHash !== requestHash) {
                 return createProblemResponse(c, {
@@ -210,60 +237,78 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
           const parsedDate = input.date === null ? null : parseEntryDate(input.date);
           const closedAt = isClosedEntryStatus(input.status) ? new Date() : null;
 
-          const created = await db.transaction(async (tx) => {
-            const [row] = await tx
-              .insert(entries)
-              .values({
-                userId,
-                title: input.title,
-                body: input.body,
-                type: input.type,
-                status: input.status,
-                areaId: area.id,
-                dateValue: parsedDate?.dateValue ?? null,
-                datePrecision: parsedDate?.datePrecision ?? null,
-                time: input.time,
-                deadline: input.deadline,
-                closedAt,
-              })
-              .returning();
+          let created: { responseBody: EntryResponse; location: string };
+          try {
+            created = await db.transaction(async (tx) => {
+              const [row] = await tx
+                .insert(entries)
+                .values({
+                  userId,
+                  title: input.title,
+                  body: input.body,
+                  type: input.type,
+                  status: input.status,
+                  areaId: area.id,
+                  dateValue: parsedDate?.dateValue ?? null,
+                  datePrecision: parsedDate?.datePrecision ?? null,
+                  time: input.time,
+                  deadline: input.deadline,
+                  closedAt,
+                })
+                .returning();
 
-            if (row === undefined) {
-              throw new Error("Failed to insert entry");
+              if (row === undefined) {
+                throw new Error("Failed to insert entry");
+              }
+
+              const responseBody: EntryResponse = {
+                id: row.id,
+                title: row.title,
+                body: row.body,
+                type: row.type,
+                status: row.status,
+                area: { id: area.id, name: area.name },
+                tags: [],
+                date: formatEntryDate(row.dateValue, row.datePrecision),
+                time: row.time === null ? null : row.time.slice(0, 5),
+                deadline: row.deadline,
+                daysOverdue: null,
+                isStale: false,
+                closedAt: row.closedAt === null ? null : row.closedAt.toISOString(),
+                createdAt: row.createdAt.toISOString(),
+                updatedAt: row.updatedAt.toISOString(),
+              };
+
+              const location = `/v1/entries/${row.id}`;
+              if (idempotencyKey !== null) {
+                await tx.insert(creationReceipts).values({
+                  userId,
+                  idempotencyKey,
+                  requestHash,
+                  responseStatus: 201,
+                  responseBody,
+                  location,
+                });
+              }
+
+              return { responseBody, location };
+            });
+          } catch (error: unknown) {
+            if (idempotencyKey !== null && isPgUniqueViolation(error)) {
+              const concurrentReceipt = await lookupReceipt();
+              if (concurrentReceipt !== undefined) {
+                if (concurrentReceipt.requestHash !== requestHash) {
+                  return createProblemResponse(c, {
+                    ...getProblemOptionsForStatus(409),
+                    detail: "Idempotency-Key was already used with a different request payload.",
+                  });
+                }
+                c.header("Location", concurrentReceipt.location);
+                return c.json(concurrentReceipt.responseBody as EntryResponse, 201);
+              }
             }
-
-            const responseBody: EntryResponse = {
-              id: row.id,
-              title: row.title,
-              body: row.body,
-              type: row.type,
-              status: row.status,
-              area: { id: area.id, name: area.name },
-              tags: [],
-              date: formatEntryDate(row.dateValue, row.datePrecision),
-              time: row.time === null ? null : row.time.slice(0, 5),
-              deadline: row.deadline,
-              daysOverdue: null,
-              isStale: false,
-              closedAt: row.closedAt === null ? null : row.closedAt.toISOString(),
-              createdAt: row.createdAt.toISOString(),
-              updatedAt: row.updatedAt.toISOString(),
-            };
-
-            const location = `/v1/entries/${row.id}`;
-            if (idempotencyKey !== null) {
-              await tx.insert(creationReceipts).values({
-                userId,
-                idempotencyKey,
-                requestHash,
-                responseStatus: 201,
-                responseBody,
-                location,
-              });
-            }
-
-            return { responseBody, location };
-          });
+            throw error;
+          }
 
           c.header("Location", created.location);
           return c.json(created.responseBody, 201);

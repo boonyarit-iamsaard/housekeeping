@@ -142,8 +142,8 @@ export function computeOverdueSignals({
   if (type === "note" || status !== "open" || date === null) {
     return { daysOverdue: null, isStale: false };
   }
-  const effectiveDueDate = ISO_MONTH_PATTERN.test(date) ? endOfMonth(date) : date;
-  const daysOverdue = Math.max(0, diffCalendarDays(today, effectiveDueDate));
+  const effectiveDate = ISO_MONTH_PATTERN.test(date) ? endOfMonth(date) : date;
+  const daysOverdue = Math.max(0, diffCalendarDays(today, effectiveDate));
   return {
     daysOverdue,
     isStale: daysOverdue > STALE_DAYS_THRESHOLD,

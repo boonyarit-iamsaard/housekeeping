@@ -145,7 +145,9 @@ export interface ListEntriesOptions {
   limit: number;
 }
 
-function getEffectiveDueDate(row: Readonly<RawEntryRow>): string | null {
+const DEADLINE_LOOKAHEAD_DAYS = 7;
+
+function getEffectiveDate(row: Readonly<RawEntryRow>): string | null {
   if (row.dateValue === null) {
     return null;
   }
@@ -153,7 +155,7 @@ function getEffectiveDueDate(row: Readonly<RawEntryRow>): string | null {
 }
 
 function createTodayComparator(today: string) {
-  const deadlineCutoff = addCalendarDays(today, 7);
+  const deadlineCutoff = addCalendarDays(today, DEADLINE_LOOKAHEAD_DAYS);
 
   return function compareTodayRows(a: Readonly<RawEntryRow>, b: Readonly<RawEntryRow>): number {
     const aHasUrgentDeadline =
@@ -175,16 +177,16 @@ function createTodayComparator(today: string) {
       return (a.deadline ?? "").localeCompare(b.deadline ?? "");
     }
 
-    const aDue = getEffectiveDueDate(a);
-    const bDue = getEffectiveDueDate(b);
+    const aDate = getEffectiveDate(a);
+    const bDate = getEffectiveDate(b);
 
-    if (aDue !== null && bDue !== null && aDue !== bDue) {
-      return aDue.localeCompare(bDue);
+    if (aDate !== null && bDate !== null && aDate !== bDate) {
+      return aDate.localeCompare(bDate);
     }
-    if (aDue !== null && bDue === null) {
+    if (aDate !== null && bDate === null) {
       return -1;
     }
-    if (aDue === null && bDue !== null) {
+    if (aDate === null && bDate !== null) {
       return 1;
     }
 
@@ -231,7 +233,7 @@ export async function listEntriesForView(
   if (today === undefined) {
     throw new Error("today is required for the today view");
   }
-  const deadlineCutoff = addCalendarDays(today, 7);
+  const deadlineCutoff = addCalendarDays(today, DEADLINE_LOOKAHEAD_DAYS);
   const rows = await db
     .select(entrySelect)
     .from(entries)

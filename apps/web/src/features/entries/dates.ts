@@ -1,4 +1,4 @@
-import { addCalendarDays } from "@housekeeping/domain/entry";
+import { addCalendarDays, isValidIsoMonth } from "@housekeeping/domain/entry";
 
 /**
  * Formats the browser's current local calendar date as `YYYY-MM-DD`.
@@ -30,7 +30,7 @@ export function getLocalNextMonth(today = getLocalToday()): string {
 }
 
 export function formatDisplayDate(date: string): string {
-  if (/^\d{4}-\d{2}$/.test(date)) {
+  if (isValidIsoMonth(date)) {
     const year = Number(date.slice(0, 4));
     const month = Number(date.slice(5, 7));
     return new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric" }).format(
