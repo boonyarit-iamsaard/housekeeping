@@ -1,4 +1,5 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
+import type { LucideIcon } from "lucide-react";
 import { LogOut, MoreHorizontal, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,31 @@ function badgeToneClass(tone: ResolvedNavBadge["tone"]): string {
   return tone === "destructive"
     ? "bg-destructive text-destructive-foreground"
     : "bg-primary text-primary-foreground";
+}
+
+function MobileTabIcon({
+  icon: Icon,
+  badge,
+}: Readonly<{
+  icon: LucideIcon;
+  badge: ResolvedNavBadge | null;
+}>) {
+  return (
+    <div className="relative">
+      <Icon className="size-5" />
+      {badge ? (
+        <span
+          aria-label={badge.ariaLabel}
+          className={cn(
+            "absolute -right-2.5 -top-1.5 min-w-4 rounded-full px-1 text-center text-[10px] font-medium leading-4",
+            badgeToneClass(badge.tone),
+          )}
+        >
+          {badge.count}
+        </span>
+      ) : null}
+    </div>
+  );
 }
 
 function NavRowContent({
@@ -179,63 +205,26 @@ function AppLayout() {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-border bg-card md:hidden"
       >
-        {mobileBarItems.map((item) => {
-          const Icon = item.icon;
-          const badge = getNavBadge(item, badgeCounts);
-          return (
-            <Link
-              key={item.to}
-              to={item.to}
-              activeProps={{ className: "text-foreground font-medium" }}
-              className={cn(
-                "flex flex-col items-center gap-1 px-4 py-1 text-xs text-muted-foreground",
-                item.badge && "relative",
-              )}
-            >
-              {item.badge ? (
-                <div className="relative">
-                  <Icon className="size-5" />
-                  {badge ? (
-                    <span
-                      aria-label={badge.ariaLabel}
-                      className={cn(
-                        "absolute -right-2.5 -top-1.5 min-w-4 rounded-full px-1 text-center text-[10px] font-medium leading-4",
-                        badgeToneClass(badge.tone),
-                      )}
-                    >
-                      {badge.count}
-                    </span>
-                  ) : null}
-                </div>
-              ) : (
-                <Icon className="size-5" />
-              )}
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
+        {mobileBarItems.map((item) => (
+          <Link
+            key={item.to}
+            to={item.to}
+            activeProps={{ className: "text-foreground font-medium" }}
+            className="flex flex-col items-center gap-1 px-4 py-1 text-xs text-muted-foreground"
+          >
+            <MobileTabIcon icon={item.icon} badge={getNavBadge(item, badgeCounts)} />
+            <span>{item.label}</span>
+          </Link>
+        ))}
 
         <button
           type="button"
           aria-label="More"
           aria-expanded={moreOpen}
           onClick={() => setMoreOpen(true)}
-          className="relative flex flex-col items-center gap-1 px-4 py-1 text-xs text-muted-foreground"
+          className="flex flex-col items-center gap-1 px-4 py-1 text-xs text-muted-foreground"
         >
-          <div className="relative">
-            <MoreHorizontal className="size-5" />
-            {moreBadge ? (
-              <span
-                aria-label={moreBadge.ariaLabel}
-                className={cn(
-                  "absolute -right-2.5 -top-1.5 min-w-4 rounded-full px-1 text-center text-[10px] font-medium leading-4",
-                  badgeToneClass(moreBadge.tone),
-                )}
-              >
-                {moreBadge.count}
-              </span>
-            ) : null}
-          </div>
+          <MobileTabIcon icon={MoreHorizontal} badge={moreBadge} />
           <span>More</span>
         </button>
       </nav>

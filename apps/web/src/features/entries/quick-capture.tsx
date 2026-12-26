@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { createIdempotencyKey } from "@/core/api/problem";
+import { createIdempotencyKey } from "@/core/api/http";
 import { formatDisplayDate } from "./dates";
 import { useCreateEntryMutation } from "./queries";
 

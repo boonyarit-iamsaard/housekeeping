@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ApiProblem } from "./http.ts";
 import {
   ApiProblemError,
   createIdempotencyKey,
   parseApiProblem,
   unwrapApiResponse,
-} from "./problem.ts";
+} from "./http.ts";
 import { createUnauthenticatedInterceptor } from "./unauthenticated-interceptor.ts";
 
 describe("parseApiProblem", () => {
@@ -52,13 +53,15 @@ describe("parseApiProblem", () => {
   });
 });
 
-function expectApiProblem(fn: () => unknown, expected: Record<string, unknown>): void {
+function expectApiProblem(fn: () => unknown, expected: ApiProblem): void {
   try {
     fn();
     expect.unreachable("Expected unwrapApiResponse to throw ApiProblemError");
   } catch (error) {
-    expect(error).toBeInstanceOf(ApiProblemError);
-    expect((error as ApiProblemError).problem).toEqual(expected);
+    if (!(error instanceof ApiProblemError)) {
+      expect.unreachable("Expected unwrapApiResponse to throw ApiProblemError");
+    }
+    expect(error.problem).toEqual(expected);
   }
 }
 

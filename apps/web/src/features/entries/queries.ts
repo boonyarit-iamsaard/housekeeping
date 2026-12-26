@@ -32,8 +32,8 @@ import type {
   UpdateAreaRequest,
   UpdateEntryRequest,
 } from "@/core/api/generated/types.gen";
-import type { ApiProblemError } from "@/core/api/problem";
-import { createIdempotencyKey, unwrapApiResponse } from "@/core/api/problem";
+import type { ApiProblemError } from "@/core/api/http";
+import { createIdempotencyKey, unwrapApiResponse } from "@/core/api/http";
 import { getLocalToday } from "./dates";
 
 export type EntryView = "today" | "inbox" | "waiting" | "someday" | "stale";
