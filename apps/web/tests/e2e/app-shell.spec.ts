@@ -154,3 +154,20 @@ test("the More sheet closes when the window grows to the desktop layout", async 
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(sheet).toBeHidden();
 });
+
+test("a long area name does not make phone views scroll sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUpToToday(page, { prefix: "shell" });
+  const areaName = "Community Volunteering & Neighborhood Projects";
+  await page.goto("/areas");
+  await page.getByLabel("New area name").fill(areaName);
+  await page.getByRole("button", { name: "Add area" }).click();
+  await expect(page.getByText(areaName, { exact: true })).toBeVisible();
+
+  for (const route of ["/today", "/future-log", "/all"]) {
+    await page.goto(route);
+    await expect(page.getByLabel("Filter by area").getByRole("option")).toHaveCount(4);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width, `${route} overflows`).toBe(390);
+  }
+});
