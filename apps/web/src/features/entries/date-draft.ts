@@ -1,12 +1,12 @@
+import type { DatePrecision } from "@housekeeping/domain/entry";
 import { isValidIsoDate, isValidIsoMonth } from "@housekeeping/domain/entry";
 
-export type DateDraftPrecision = "none" | "day" | "month";
+export type DateDraftPrecision = "none" | DatePrecision;
 
-export interface EntryDateDraft {
-  precision: DateDraftPrecision;
-  date: string;
-  time: string;
-}
+export type EntryDateDraft =
+  | { precision: "none" }
+  | { precision: "month"; date: string }
+  | { precision: "day"; date: string; time: string };
 
 export interface EntryDatePatch {
   date: string | null;
@@ -29,10 +29,10 @@ export function createEntryDateDraft({
   time,
 }: Readonly<CreateEntryDateDraftInput>): EntryDateDraft {
   if (date === null) {
-    return { precision: "none", date: "", time: "" };
+    return { precision: "none" };
   }
   if (isValidIsoMonth(date)) {
-    return { precision: "month", date, time: "" };
+    return { precision: "month", date };
   }
   return { precision: "day", date, time: time ?? "" };
 }
@@ -46,18 +46,18 @@ export function setEntryDatePrecision({
     return { ...draft };
   }
   if (precision === "none") {
-    return { precision: "none", date: "", time: "" };
+    return { precision: "none" };
   }
+  const candidateMonth = draft.precision === "none" ? "" : draft.date.slice(0, 7);
   if (precision === "month") {
-    const candidateMonth = draft.date.slice(0, 7);
     const nextMonth = isValidIsoMonth(candidateMonth) ? candidateMonth : today.slice(0, 7);
-    return { precision: "month", date: nextMonth, time: "" };
+    return { precision: "month", date: nextMonth };
   }
-  if (isValidIsoDate(draft.date)) {
+  if (draft.precision === "day" && isValidIsoDate(draft.date)) {
     return { precision: "day", date: draft.date, time: draft.time };
   }
-  const candidateMonth = draft.date.slice(0, 7);
   if (
+    draft.precision === "none" ||
     draft.date.length === 0 ||
     !isValidIsoMonth(candidateMonth) ||
     candidateMonth === today.slice(0, 7)
@@ -69,19 +69,19 @@ export function setEntryDatePrecision({
 
 export function setEntryDateValue(draft: Readonly<EntryDateDraft>, value: string): EntryDateDraft {
   if (draft.precision === "none") {
-    return { ...draft };
+    return { precision: "none" };
   }
   if (draft.precision === "month") {
-    return { precision: "month", date: value.slice(0, 7), time: "" };
+    return { precision: "month", date: value.slice(0, 7) };
   }
   return { precision: "day", date: value, time: value.length === 0 ? "" : draft.time };
 }
 
 export function setEntryTimeValue(draft: Readonly<EntryDateDraft>, value: string): EntryDateDraft {
   if (draft.precision !== "day") {
-    return { ...draft, time: "" };
+    return { ...draft };
   }
-  return { ...draft, time: value };
+  return { precision: "day", date: draft.date, time: value };
 }
 
 export function toEntryDatePatch(draft: Readonly<EntryDateDraft>): EntryDatePatch {
@@ -89,7 +89,7 @@ export function toEntryDatePatch(draft: Readonly<EntryDateDraft>): EntryDatePatc
     return { date: null, time: null };
   }
   if (draft.precision === "month") {
-    return { date: draft.date.slice(0, 7), time: null };
+    return { date: draft.date, time: null };
   }
   return { date: draft.date, time: draft.time.length > 0 ? draft.time : null };
 }

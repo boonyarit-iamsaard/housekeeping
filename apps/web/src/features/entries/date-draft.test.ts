@@ -11,8 +11,6 @@ describe("createEntryDateDraft", () => {
   it("creates a none draft when date is null", () => {
     expect(createEntryDateDraft({ date: null, time: "09:30" })).toEqual({
       precision: "none",
-      date: "",
-      time: "",
     });
   });
 
@@ -20,7 +18,6 @@ describe("createEntryDateDraft", () => {
     expect(createEntryDateDraft({ date: "2026-08", time: "14:00" })).toEqual({
       precision: "month",
       date: "2026-08",
-      time: "",
     });
   });
 
@@ -50,8 +47,6 @@ describe("setEntryDatePrecision", () => {
     const draft = { precision: "day" as const, date: "2026-04-20", time: "10:00" };
     expect(setEntryDatePrecision({ draft, precision: "none", today })).toEqual({
       precision: "none",
-      date: "",
-      time: "",
     });
   });
 
@@ -60,14 +55,13 @@ describe("setEntryDatePrecision", () => {
     expect(setEntryDatePrecision({ draft, precision: "month", today })).toEqual({
       precision: "month",
       date: "2026-07",
-      time: "",
     });
   });
 
   it("preserves a non-current month as its first day when switching from month to day", () => {
     expect(
       setEntryDatePrecision({
-        draft: { precision: "month", date: "2026-08", time: "" },
+        draft: { precision: "month", date: "2026-08" },
         precision: "day",
         today,
       }),
@@ -79,7 +73,7 @@ describe("setEntryDatePrecision", () => {
 
     expect(
       setEntryDatePrecision({
-        draft: { precision: "month", date: "2026-01", time: "" },
+        draft: { precision: "month", date: "2026-01" },
         precision: "day",
         today,
       }),
@@ -93,7 +87,7 @@ describe("setEntryDatePrecision", () => {
   it("defaults to today when switching from current month or blank month to day", () => {
     expect(
       setEntryDatePrecision({
-        draft: { precision: "month", date: "2026-04", time: "" },
+        draft: { precision: "month", date: "2026-04" },
         precision: "day",
         today,
       }),
@@ -105,7 +99,7 @@ describe("setEntryDatePrecision", () => {
 
     expect(
       setEntryDatePrecision({
-        draft: { precision: "month", date: "", time: "" },
+        draft: { precision: "month", date: "" },
         precision: "day",
         today,
       }),
@@ -117,7 +111,7 @@ describe("setEntryDatePrecision", () => {
   });
 
   it("defaults to today or current month when switching from none", () => {
-    const noneDraft = { precision: "none" as const, date: "", time: "" };
+    const noneDraft = { precision: "none" as const };
     expect(setEntryDatePrecision({ draft: noneDraft, precision: "day", today })).toEqual({
       precision: "day",
       date: "2026-04-15",
@@ -126,7 +120,6 @@ describe("setEntryDatePrecision", () => {
     expect(setEntryDatePrecision({ draft: noneDraft, precision: "month", today })).toEqual({
       precision: "month",
       date: "2026-04",
-      time: "",
     });
   });
 });
@@ -146,18 +139,17 @@ describe("setEntryDateValue and setEntryTimeValue", () => {
     });
   });
 
-  it("slices month values to YYYY-MM and keeps time empty", () => {
-    const draft = { precision: "month" as const, date: "2026-04", time: "" };
+  it("slices month values to YYYY-MM", () => {
+    const draft = { precision: "month" as const, date: "2026-04" };
     expect(setEntryDateValue(draft, "2026-09-12")).toEqual({
       precision: "month",
       date: "2026-09",
-      time: "",
     });
   });
 
   it("ignores date updates in none mode", () => {
-    const draft = { precision: "none" as const, date: "", time: "" };
-    expect(setEntryDateValue(draft, "2026-04-20")).toEqual(draft);
+    const draft = { precision: "none" as const };
+    expect(setEntryDateValue(draft, "2026-04-20")).toEqual({ precision: "none" });
   });
 
   it("allows time updates only in day mode", () => {
@@ -166,22 +158,19 @@ describe("setEntryDateValue and setEntryTimeValue", () => {
       date: "2026-04-20",
       time: "08:45",
     });
-    expect(setEntryTimeValue({ precision: "month", date: "2026-04", time: "" }, "08:45")).toEqual({
+    expect(setEntryTimeValue({ precision: "month", date: "2026-04" }, "08:45")).toEqual({
       precision: "month",
       date: "2026-04",
-      time: "",
     });
-    expect(setEntryTimeValue({ precision: "none", date: "", time: "" }, "08:45")).toEqual({
+    expect(setEntryTimeValue({ precision: "none" }, "08:45")).toEqual({
       precision: "none",
-      date: "",
-      time: "",
     });
   });
 });
 
 describe("toEntryDatePatch", () => {
   it("serializes none and blank dates as null date and null time", () => {
-    expect(toEntryDatePatch({ precision: "none", date: "", time: "" })).toEqual({
+    expect(toEntryDatePatch({ precision: "none" })).toEqual({
       date: null,
       time: null,
     });
@@ -189,14 +178,14 @@ describe("toEntryDatePatch", () => {
       date: null,
       time: null,
     });
-    expect(toEntryDatePatch({ precision: "month", date: "", time: "" })).toEqual({
+    expect(toEntryDatePatch({ precision: "month", date: "" })).toEqual({
       date: null,
       time: null,
     });
   });
 
   it("serializes month drafts with null time", () => {
-    expect(toEntryDatePatch({ precision: "month", date: "2026-09", time: "10:00" })).toEqual({
+    expect(toEntryDatePatch({ precision: "month", date: "2026-09" })).toEqual({
       date: "2026-09",
       time: null,
     });

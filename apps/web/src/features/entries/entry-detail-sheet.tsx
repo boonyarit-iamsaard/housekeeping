@@ -272,7 +272,7 @@ function EntryDetailForm({ entry, onClose }: Readonly<EntryDetailFormProps>) {
           <Input
             aria-label="Month value"
             type="month"
-            value={dateDraft.date.slice(0, 7)}
+            value={dateDraft.date}
             onChange={(event) =>
               setDateDraft((prev) => setEntryDateValue(prev, event.target.value))
             }

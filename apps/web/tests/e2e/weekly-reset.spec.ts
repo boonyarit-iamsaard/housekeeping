@@ -191,6 +191,12 @@ test("date and time precision transitions match between quick date popover and d
   await page.getByRole("button", { name: "Day", exact: true }).click();
   await expect(page.getByLabel("Custom date")).toHaveValue(`${nextMonth}-01`);
   await expect(page.getByLabel("Custom time")).toHaveValue("");
+
+  // QuickDatePopover: switching to current month then Day defaults to today.
+  await page.getByRole("button", { name: "Month", exact: true }).click();
+  await page.getByLabel("Custom month").fill(currentMonth);
+  await page.getByRole("button", { name: "Day", exact: true }).click();
+  await expect(page.getByLabel("Custom date")).toHaveValue(today);
   await page.keyboard.press("Escape");
 
   // EntryDetailSheet: month -> day preserves the chosen non-current month as YYYY-MM-01.

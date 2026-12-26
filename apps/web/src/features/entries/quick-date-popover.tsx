@@ -1,3 +1,4 @@
+import type { DatePrecision } from "@housekeeping/domain/entry";
 import { Calendar, Inbox } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,8 +12,6 @@ import {
   toEntryDatePatch,
 } from "./date-draft";
 import { getLocalNextMonth, getLocalNextWeek, getLocalTomorrow } from "./dates";
-
-type CustomDatePrecision = "day" | "month";
 
 interface CreateInitialDraftInput {
   date: string | null;
@@ -90,7 +89,7 @@ export function QuickDatePopover({
     setOpen(true);
   }
 
-  function handlePrecisionChange(nextPrecision: CustomDatePrecision) {
+  function handlePrecisionChange(nextPrecision: DatePrecision) {
     setDraft((prev) => setEntryDatePrecision({ draft: prev, precision: nextPrecision, today }));
   }
 
@@ -100,7 +99,7 @@ export function QuickDatePopover({
   }
 
   async function handleApplyCustomDate() {
-    if (draft.date.length === 0) {
+    if (draft.precision === "none" || draft.date.length === 0) {
       return;
     }
     setOpen(false);
@@ -214,23 +213,24 @@ export function QuickDatePopover({
                   className="h-8 text-xs"
                 />
               </div>
-            ) : (
+            ) : null}
+            {draft.precision === "month" ? (
               <Input
                 aria-label="Custom month"
                 type="month"
-                value={draft.date.slice(0, 7)}
+                value={draft.date}
                 onChange={(event) =>
                   setDraft((prev) => setEntryDateValue(prev, event.target.value))
                 }
                 className="h-8 text-xs"
               />
-            )}
+            ) : null}
 
             <Button
               type="button"
               size="sm"
               className="h-7 w-full text-xs"
-              disabled={draft.date.length === 0 || disabled}
+              disabled={draft.precision === "none" || draft.date.length === 0 || disabled}
               onClick={handleApplyCustomDate}
             >
               Apply
