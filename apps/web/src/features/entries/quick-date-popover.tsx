@@ -1,11 +1,36 @@
-import { isValidIsoMonth } from "@housekeeping/domain/entry";
 import { Calendar, Inbox } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { EntryDateDraft } from "./date-draft";
+import {
+  createEntryDateDraft,
+  setEntryDatePrecision,
+  setEntryDateValue,
+  setEntryTimeValue,
+  toEntryDatePatch,
+} from "./date-draft";
 import { getLocalNextMonth, getLocalNextWeek, getLocalTomorrow } from "./dates";
 
 type CustomDatePrecision = "day" | "month";
+
+interface CreateInitialDraftInput {
+  date: string | null;
+  time: string | null;
+  today: string;
+}
+
+function createInitialDraft({
+  date,
+  time,
+  today,
+}: Readonly<CreateInitialDraftInput>): EntryDateDraft {
+  const draft = createEntryDateDraft({ date, time });
+  if (draft.precision === "none") {
+    return setEntryDatePrecision({ draft, precision: "day", today });
+  }
+  return draft;
+}
 
 export interface QuickDatePopoverProps {
   entryTitle: string;
@@ -25,9 +50,9 @@ export function QuickDatePopover({
   onApply,
 }: Readonly<QuickDatePopoverProps>) {
   const [open, setOpen] = useState(false);
-  const [precision, setPrecision] = useState<CustomDatePrecision>("day");
-  const [customDate, setCustomDate] = useState("");
-  const [customTime, setCustomTime] = useState("");
+  const [draft, setDraft] = useState<EntryDateDraft>(() =>
+    createInitialDraft({ date, time, today }),
+  );
   const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -61,28 +86,12 @@ export function QuickDatePopover({
       setOpen(false);
       return;
     }
-    if (date !== null && isValidIsoMonth(date)) {
-      setPrecision("month");
-      setCustomDate(date);
-      setCustomTime("");
-    } else {
-      setPrecision("day");
-      setCustomDate(date ?? today);
-      setCustomTime(time ?? "");
-    }
+    setDraft(createInitialDraft({ date, time, today }));
     setOpen(true);
   }
 
   function handlePrecisionChange(nextPrecision: CustomDatePrecision) {
-    setPrecision(nextPrecision);
-    if (nextPrecision === "month") {
-      setCustomDate((prev) => (prev.length >= 7 ? prev.slice(0, 7) : today.slice(0, 7)));
-      setCustomTime("");
-      return;
-    }
-    if (customDate.length === 0 || isValidIsoMonth(customDate)) {
-      setCustomDate(today);
-    }
+    setDraft((prev) => setEntryDatePrecision({ draft: prev, precision: nextPrecision, today }));
   }
 
   async function handlePreset(nextDate: string | null) {
@@ -91,18 +100,11 @@ export function QuickDatePopover({
   }
 
   async function handleApplyCustomDate() {
-    if (customDate.length === 0) {
+    if (draft.date.length === 0) {
       return;
     }
     setOpen(false);
-    if (precision === "month") {
-      await onApply({ date: customDate.slice(0, 7) });
-      return;
-    }
-    await onApply({
-      date: customDate,
-      time: customTime.length > 0 ? customTime : null,
-    });
+    await onApply(toEntryDatePatch(draft));
   }
 
   return (
@@ -172,8 +174,8 @@ export function QuickDatePopover({
               <Button
                 type="button"
                 size="sm"
-                variant={precision === "day" ? "default" : "outline"}
-                aria-pressed={precision === "day"}
+                variant={draft.precision === "day" ? "default" : "outline"}
+                aria-pressed={draft.precision === "day"}
                 onClick={() => handlePrecisionChange("day")}
                 className="h-7 flex-1 text-xs"
               >
@@ -182,8 +184,8 @@ export function QuickDatePopover({
               <Button
                 type="button"
                 size="sm"
-                variant={precision === "month" ? "default" : "outline"}
-                aria-pressed={precision === "month"}
+                variant={draft.precision === "month" ? "default" : "outline"}
+                aria-pressed={draft.precision === "month"}
                 onClick={() => handlePrecisionChange("month")}
                 className="h-7 flex-1 text-xs"
               >
@@ -191,20 +193,24 @@ export function QuickDatePopover({
               </Button>
             </div>
 
-            {precision === "day" ? (
+            {draft.precision === "day" ? (
               <div className="space-y-1.5">
                 <Input
                   aria-label="Custom date"
                   type="date"
-                  value={customDate}
-                  onChange={(event) => setCustomDate(event.target.value)}
+                  value={draft.date}
+                  onChange={(event) =>
+                    setDraft((prev) => setEntryDateValue(prev, event.target.value))
+                  }
                   className="h-8 text-xs"
                 />
                 <Input
                   aria-label="Custom time"
                   type="time"
-                  value={customTime}
-                  onChange={(event) => setCustomTime(event.target.value)}
+                  value={draft.time}
+                  onChange={(event) =>
+                    setDraft((prev) => setEntryTimeValue(prev, event.target.value))
+                  }
                   className="h-8 text-xs"
                 />
               </div>
@@ -212,8 +218,10 @@ export function QuickDatePopover({
               <Input
                 aria-label="Custom month"
                 type="month"
-                value={customDate.slice(0, 7)}
-                onChange={(event) => setCustomDate(event.target.value)}
+                value={draft.date.slice(0, 7)}
+                onChange={(event) =>
+                  setDraft((prev) => setEntryDateValue(prev, event.target.value))
+                }
                 className="h-8 text-xs"
               />
             )}
@@ -222,7 +230,7 @@ export function QuickDatePopover({
               type="button"
               size="sm"
               className="h-7 w-full text-xs"
-              disabled={customDate.length === 0 || disabled}
+              disabled={draft.date.length === 0 || disabled}
               onClick={handleApplyCustomDate}
             >
               Apply

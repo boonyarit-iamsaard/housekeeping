@@ -126,6 +126,14 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
   await page.getByLabel("Filter by tag").selectOption({ label: "#urgent" });
   await expect(page.getByText("Send quarterly report")).toBeVisible();
   await expect(page.getByText("Buy groceries")).toHaveCount(0);
+
+  // Filter to zero matches shows filter-aware empty copy instead of "Inbox is empty."
+  await page.getByLabel("Filter by area").selectOption({ label: "Personal" });
+  await expect(page.getByText("No entries match your filters.")).toBeVisible();
+  await expect(page.getByText("Inbox is empty.")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByText("Buy groceries")).toBeVisible();
 });
 
 test("all view: search, status presets, type/area/tag filters, no inline quick-add, and cursor pagination", async ({

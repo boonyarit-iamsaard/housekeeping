@@ -9,6 +9,7 @@ import {
   diffCalendarDays,
   endOfMonth,
   formatEntryDate,
+  formatLocalCalendarDate,
   FUTURE_LOG_HORIZON_MONTHS,
   isClosedEntryStatus,
   isDeadlineUrgent,
@@ -29,6 +30,12 @@ describe("calendar date helpers", () => {
     expect(isValidIsoDate("2025-00-10")).toBe(false);
     expect(isValidIsoDate("2025-1-1")).toBe(false);
     expect(isValidIsoDate("2025-01")).toBe(false);
+  });
+
+  it("formats local calendar dates with zero-padding", () => {
+    expect(formatLocalCalendarDate(new Date(2026, 0, 5, 23, 59, 59))).toBe("2026-01-05");
+    expect(formatLocalCalendarDate(new Date(2026, 11, 31, 0, 0, 0))).toBe("2026-12-31");
+    expect(isValidIsoDate(formatLocalCalendarDate())).toBe(true);
   });
 
   it("validates ISO months", () => {

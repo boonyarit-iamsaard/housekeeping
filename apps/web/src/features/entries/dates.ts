@@ -1,15 +1,16 @@
-import { addCalendarDays, isValidIsoMonth } from "@housekeeping/domain/entry";
+import {
+  addCalendarDays,
+  addCalendarMonths,
+  formatLocalCalendarDate,
+  isValidIsoMonth,
+} from "@housekeeping/domain/entry";
 
 /**
  * Formats the browser's current local calendar date as `YYYY-MM-DD`.
  * Never uses `toISOString()`, which shifts the date across timezones.
  */
 export function getLocalToday(): string {
-  const now = new Date();
-  const year = String(now.getFullYear()).padStart(4, "0");
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return formatLocalCalendarDate();
 }
 
 export function getLocalTomorrow(today = getLocalToday()): string {
@@ -21,12 +22,7 @@ export function getLocalNextWeek(today = getLocalToday()): string {
 }
 
 export function getLocalNextMonth(today = getLocalToday()): string {
-  const year = Number(today.slice(0, 4));
-  const month = Number(today.slice(5, 7));
-  if (month === 12) {
-    return `${String(year + 1).padStart(4, "0")}-01`;
-  }
-  return `${String(year).padStart(4, "0")}-${String(month + 1).padStart(2, "0")}`;
+  return addCalendarMonths(today, 1);
 }
 
 function formatIsoMonth(isoMonth: string, monthStyle: "short" | "long"): string {

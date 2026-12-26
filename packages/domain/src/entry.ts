@@ -45,6 +45,17 @@ function formatUtcDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * Formats a `Date` in the host's local calendar as `YYYY-MM-DD`.
+ * Never uses `toISOString()`, which shifts dates across timezones.
+ */
+export function formatLocalCalendarDate(date: Date = new Date()): string {
+  const year = String(date.getFullYear()).padStart(4, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export function isValidIsoMonth(value: string): boolean {
   const match = ISO_MONTH_PATTERN.exec(value);
   if (match === null) {

@@ -5,7 +5,12 @@ import { createDatabase } from "@housekeeping/database/connection";
 import { assertNoOtherAccounts, demoAccountEmail } from "@housekeeping/database/demo-account";
 import { areas, entries, entryTags, tags } from "@housekeeping/database/domain";
 import { assertLocalDatabaseUrl } from "@housekeeping/database/local-database-url";
-import { addCalendarDays, addCalendarMonths, parseEntryDate } from "@housekeeping/domain/entry";
+import {
+  addCalendarDays,
+  addCalendarMonths,
+  formatLocalCalendarDate,
+  parseEntryDate,
+} from "@housekeeping/domain/entry";
 import { eq } from "drizzle-orm";
 import type { AreaKey, RelativeEntryDate, TagName } from "./sample-entries-cases.ts";
 import { customAreaCases, defaultAreaNames, entryCases, tagNames } from "./sample-entries-cases.ts";
@@ -28,14 +33,6 @@ const demoPassword = "demo-password-for-local-use";
 // Better Auth needs a 32-character secret to build; sign-up here issues a
 // session nobody uses, so the value protects nothing.
 const seedAuthSecret = "sample-entries-seed-secret-not-for-real-use";
-
-function resolveToday(): string {
-  const now = new Date();
-  const year = String(now.getFullYear()).padStart(4, "0");
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
 
 function resolveEntryDate(today: string, date: RelativeEntryDate | undefined) {
   if (date === undefined) {
@@ -196,7 +193,7 @@ export async function seedSampleEntries(
   options: Readonly<SeedSampleEntriesOptions> = {},
 ): Promise<DemoCredentials> {
   assertLocalDatabaseUrl(url, "seed");
-  const today = options.today ?? resolveToday();
+  const today = options.today ?? formatLocalCalendarDate();
   const connection = createDatabase(url);
   try {
     if (!options.allowOtherAccounts) {

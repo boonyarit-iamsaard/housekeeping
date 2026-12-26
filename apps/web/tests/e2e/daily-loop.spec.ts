@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { signUpToToday } from "./helpers.ts";
 
+const API_ORIGIN = process.env.VITE_API_ORIGIN ?? "http://localhost:5000";
+
 test("desktop daily loop: capture, Inbox badge, quick re-date, detail edit, Done, delete", async ({
   page,
 }) => {
@@ -79,4 +81,55 @@ test("mobile daily loop: bottom bar badge, FAB capture, and detail bottom sheet"
   await expect(page).toHaveURL(/\/inbox$/);
   await page.getByText("Mobile inbox idea").click();
   await expect(page.getByRole("dialog", { name: "Edit entry" })).toBeVisible();
+});
+
+test("detail sheet reflects live query updates for the selected entry", async ({ page }) => {
+  await signUpToToday(page, { prefix: "live-sheet", name: "Live Sheet Owner" });
+
+  const todayInput = page.getByLabel("Entry title");
+  await todayInput.fill("Original title");
+  await todayInput.press("Enter");
+  await expect(page.getByText("Original title")).toBeVisible();
+
+  await page.getByText("Original title").click();
+  const detail = page.getByRole("dialog", { name: "Edit entry" });
+  await expect(detail.getByLabel("Title")).toHaveValue("Original title");
+
+  await page.evaluate(async (apiOrigin) => {
+    const allRes = await fetch(`${apiOrigin}/v1/entries?view=all`, { credentials: "include" });
+    const data: unknown = await allRes.json();
+    const items =
+      typeof data === "object" && data !== null && "items" in data && Array.isArray(data.items)
+        ? data.items
+        : [];
+    const target = items.find(
+      (item): item is { id: string; title: string } =>
+        typeof item === "object" &&
+        item !== null &&
+        "id" in item &&
+        typeof item.id === "string" &&
+        "title" in item &&
+        item.title === "Original title",
+    );
+    if (!target) {
+      throw new Error("Original title entry not found");
+    }
+    const patchRes = await fetch(`${apiOrigin}/v1/entries/${target.id}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        title: "Updated externally",
+        body: "Live body update",
+      }),
+    });
+    if (!patchRes.ok) {
+      throw new Error(`PATCH failed: ${patchRes.status}`);
+    }
+    window.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+  }, API_ORIGIN);
+
+  await expect(detail.getByLabel("Title")).toHaveValue("Updated externally");
+  await expect(detail.getByLabel("Body")).toHaveValue("Live body update");
 });
