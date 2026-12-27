@@ -4,6 +4,7 @@ import type { KeyboardEvent } from "react";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "@/core/ui/cn";
+import { toLocalDate } from "@/core/ui/local-date";
 import { Button } from "./button";
 
 const MONTHS_PER_YEAR = 12;
@@ -16,7 +17,7 @@ const ARROW_STEPS: Readonly<Record<string, number>> = {
 };
 
 function formatMonth(isoMonth: string, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(undefined, options).format(new Date(`${isoMonth}-01T12:00:00`));
+  return new Intl.DateTimeFormat(undefined, options).format(toLocalDate(`${isoMonth}-01`));
 }
 
 export interface MonthGridProps {

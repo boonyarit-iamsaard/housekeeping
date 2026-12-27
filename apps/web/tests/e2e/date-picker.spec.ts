@@ -2,7 +2,9 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { chooseDate, expectChosen, pickDate, seedEntries, signUpToToday } from "./helpers.ts";
 
-const picker = (page: Page) => page.getByRole("dialog", { name: /^Choose a/ });
+function picker(page: Page) {
+  return page.getByRole("dialog", { name: /^Choose a/ });
+}
 
 for (const { layout, width, role } of [
   { layout: "docked pane", width: 1280, role: "complementary" },
@@ -53,6 +55,13 @@ for (const { layout, width, role } of [
     await expect(date).toHaveText("November 2027");
     await expect(deadline).toHaveText("Feb 29, 2036");
     await detail.getByRole("button", { name: "Clear", exact: true }).click();
+    await detail.getByRole("button", { name: "day", exact: true }).click();
+    await chooseDate(date, "2026-05-02");
+    await detail.getByRole("button", { name: "Save" }).click();
+    await expect(detail).toBeHidden();
+
+    await entry.click();
+    await expect(date).toHaveText("May 2, 2026");
     await expect(deadline).toHaveText("Choose a date");
   });
 }

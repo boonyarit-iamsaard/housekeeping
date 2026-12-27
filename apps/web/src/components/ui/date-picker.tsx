@@ -2,6 +2,7 @@ import type { DatePrecision } from "@housekeeping/domain/entry";
 import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/core/ui/cn";
+import { toLocalDate } from "@/core/ui/local-date";
 import { Button } from "./button";
 import { Calendar } from "./calendar";
 import { MonthGrid } from "./month-grid";
@@ -13,9 +14,9 @@ function formatValue(value: string, precision: DatePrecision): string {
         day: "numeric",
         month: "short",
         year: "numeric",
-      }).format(new Date(`${value}T12:00:00`))
+      }).format(toLocalDate(value))
     : new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(
-        new Date(`${value}-01T12:00:00`),
+        toLocalDate(`${value}-01`),
       );
 }
 

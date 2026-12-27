@@ -3,19 +3,15 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ChevronProps } from "react-day-picker";
 import { DayPicker } from "react-day-picker";
 import { cn } from "@/core/ui/cn";
+import { toLocalDate } from "@/core/ui/local-date";
 
 const YEARS_EITHER_SIDE = 10;
 
 const NAV_BUTTON_CLASS =
   "pointer-events-auto inline-flex size-(--cell) items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
-/** Local noon, so no clock change can move the day. */
-function toDate(isoDate: string): Date {
-  return new Date(`${isoDate}T12:00:00`);
-}
-
-function toYearStart(year: number): Date {
-  return toDate(`${String(year).padStart(4, "0")}-01-01`);
+function toMonthStart(year: number, month: "01" | "12"): Date {
+  return toLocalDate(`${String(year).padStart(4, "0")}-${month}-01`);
 }
 
 function CalendarChevron({ orientation }: Readonly<ChevronProps>) {
@@ -45,8 +41,8 @@ export function Calendar({
   className,
   onSelect,
 }: Readonly<CalendarProps>) {
-  const selected = value.length > 0 ? toDate(value) : undefined;
-  const thisYear = toDate(today).getFullYear();
+  const selected = value.length > 0 ? toLocalDate(value) : undefined;
+  const thisYear = toLocalDate(today).getFullYear();
   const chosenYear = selected?.getFullYear() ?? thisYear;
 
   return (
@@ -57,13 +53,10 @@ export function Calendar({
         autoFocus={autoFocus}
         selected={selected}
         onSelect={(date) => onSelect(formatLocalCalendarDate(date))}
-        today={toDate(today)}
-        defaultMonth={selected ?? toDate(today)}
-        startMonth={toYearStart(Math.min(thisYear - YEARS_EITHER_SIDE, chosenYear))}
-        // `endMonth` includes its whole month, so the last year needs its December.
-        endMonth={toDate(
-          `${String(Math.max(thisYear + YEARS_EITHER_SIDE, chosenYear)).padStart(4, "0")}-12-01`,
-        )}
+        today={toLocalDate(today)}
+        defaultMonth={selected ?? toLocalDate(today)}
+        startMonth={toMonthStart(Math.min(thisYear - YEARS_EITHER_SIDE, chosenYear), "01")}
+        endMonth={toMonthStart(Math.max(thisYear + YEARS_EITHER_SIDE, chosenYear), "12")}
         weekStartsOn={1}
         captionLayout="dropdown"
         className={cn("w-fit [--cell:--spacing(11)] md:[--cell:--spacing(10)]", className)}

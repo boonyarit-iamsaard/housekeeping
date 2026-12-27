@@ -91,12 +91,12 @@ test("a bulk Date change takes a day or a month, and Undo brings back Date and T
     "Next month",
   ]);
   await expect(bar.getByLabel("Custom time")).toHaveCount(0);
-  await pickDate(bar.getByLabel("Custom date"), today);
+  await pickDate(bar.getByLabel("Custom date"), addCalendarDays(today, -1));
   await bar.getByRole("button", { name: "Apply" }).click();
-  // The Dentist already had this Date and keeps its Time.
-  await expect(toast).toContainText('Updated date for "Report"');
+  // The Report already had this Date; the Dentist moves and keeps its Time.
+  await expect(toast).toContainText('Updated date for "Dentist"');
   await expect(table.getByText("09:30")).toBeVisible();
-  await expect(table.getByText("1d overdue")).toHaveCount(0);
+  await expect(table.getByText("1d overdue")).toHaveCount(2);
 
   await page.getByRole("checkbox", { name: "Select all loaded entries" }).check();
   await setDate.click();
