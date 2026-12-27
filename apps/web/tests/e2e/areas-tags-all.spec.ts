@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signUpToToday } from "./helpers.ts";
+import { seedEntries, signUpToToday } from "./helpers.ts";
 
 const API_ORIGIN = process.env.VITE_API_ORIGIN ?? "http://localhost:5000";
 
@@ -134,6 +134,92 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
 
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByText("Buy groceries")).toBeVisible();
+});
+
+test("list capture follows the filter, keeps the Title, and renews its key when the Entry changes", async ({
+  page,
+}) => {
+  await signUpToToday(page, { prefix: "list-capture", name: "List Capture Owner" });
+  await seedEntries(page, [{ title: "Tagged already", tags: ["errands"] }]);
+  await page.goto("/inbox");
+  const title = page.getByLabel("Entry title");
+  const clearArea = page.getByRole("button", { name: "Clear default area" });
+  const clearTag = page.getByRole("button", { name: "Clear default tag" });
+  const areaFilter = page.getByLabel("Filter by area");
+
+  const keys: (string | undefined)[] = [];
+  await page.route(/\/v1\/entries$/, async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+      return;
+    }
+    keys.push(route.request().headers()["idempotency-key"]);
+    if (keys.length <= 2) {
+      await route.abort();
+      return;
+    }
+    await route.continue();
+  });
+
+  await title.fill("Collect parcel");
+  await expect(clearArea).toHaveCount(0);
+  await areaFilter.selectOption({ label: "Personal" });
+  await page.getByLabel("Filter by tag").selectOption({ label: "#errands" });
+  await expect(clearTag).toBeVisible();
+  await clearArea.click();
+  await expect(clearArea).toHaveCount(0);
+
+  for (const attempts of [1, 2]) {
+    await title.press("Enter");
+    await expect.poll(() => keys.length).toBe(attempts);
+    await expect(page.locator("form .text-destructive")).toBeVisible();
+  }
+  expect(keys[1]).toBe(keys[0]);
+
+  // A new filter brings back a removed chip and changes what is sent.
+  await areaFilter.selectOption({ label: "Work" });
+  await expect(clearArea).toBeVisible();
+  await expect(title).toHaveValue("Collect parcel");
+  await title.press("Enter");
+  const row = page.getByRole("row").filter({ hasText: "Collect parcel" });
+  await expect(row).toContainText("Work");
+  await expect(row).toContainText("#errands");
+  expect(keys).toHaveLength(3);
+  expect(keys[2]).not.toBe(keys[0]);
+
+  // Chips removed for one Entry return for the next.
+  await clearTag.click();
+  await title.fill("Untagged");
+  await title.press("Enter");
+  await expect(title).toHaveValue("");
+  await expect(clearTag).toBeVisible();
+
+  // The global dialog captures to Inbox without the filter.
+  await page.getByRole("button", { name: "New entry" }).click();
+  const dialog = page.getByRole("dialog", { name: "Capture entry" });
+  await expect(dialog.getByText("Inbox", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /^Clear default / })).toHaveCount(0);
+});
+
+test("list capture ignores a filter whose Area or Tag no longer exists", async ({ page }) => {
+  await signUpToToday(page, { prefix: "gone-filter", name: "Gone Filter Owner" });
+  const goneId = "00000000-0000-4000-8000-000000000000";
+  await page.goto(`/inbox?areaId=${goneId}&tagId=${goneId}`);
+  await expect(
+    page.getByLabel("Filter by area").getByRole("option", { name: "Work" }),
+  ).toBeAttached();
+  await expect(page.getByRole("button", { name: /^Clear default / })).toHaveCount(0);
+
+  await page.getByLabel("Entry title").fill("Plain entry");
+  const request = page.waitForRequest(
+    (candidate) => candidate.method() === "POST" && candidate.url().endsWith("/v1/entries"),
+  );
+  await page.getByLabel("Entry title").press("Enter");
+  expect((await request).postDataJSON()).toEqual({
+    title: "Plain entry",
+    date: null,
+    status: "open",
+  });
 });
 
 test("all view: search, status presets, type/area/tag filters, no inline quick-add, and cursor pagination", async ({

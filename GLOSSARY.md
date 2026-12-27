@@ -39,7 +39,7 @@ A required single-select life domain on every **Entry** (seeded with **Personal*
 _Avoid_: Category, Folder, Workspace
 
 **Personal**:
-The protected default and fallback **Area** assigned to new entries on capture and used when another **Area** is deleted. It cannot be renamed or deleted.
+The protected default and fallback **Area**, assigned to a new **Entry** unless capture sets another (as a view filtered by **Area** does) and to entries whose **Area** is deleted. It cannot be renamed or deleted.
 
 **Tag**:
 An optional, reusable, general-purpose label attached to zero or more entries (unique ignoring case and surrounding whitespace, created inline on the fly).

@@ -1,11 +1,14 @@
 import { X } from "lucide-react";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
 import { QuickCapture } from "./quick-capture";
+import type { ViewFilterSearch } from "./view-search";
 
 export interface CaptureDialogProps {
   open: boolean;
   /** Pre-filled Date (`YYYY-MM-DD` or `YYYY-MM`), or `null` for Inbox. */
   defaultDate?: string | null;
+  /** The view's active filter; leave out to capture without it. */
+  filter?: Readonly<ViewFilterSearch>;
   /** Names the dialog when it captures somewhere other than Inbox. */
   heading?: string;
   onClose: () => void;
@@ -14,6 +17,7 @@ export interface CaptureDialogProps {
 export function CaptureDialog({
   open,
   defaultDate = null,
+  filter,
   heading,
   onClose,
 }: Readonly<CaptureDialogProps>) {
@@ -38,6 +42,7 @@ export function CaptureDialog({
       </div>
       <QuickCapture
         defaultDate={defaultDate}
+        filter={filter}
         placeholder="What is on your mind?"
         autoFocus
         onCreated={onClose}

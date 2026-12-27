@@ -1,5 +1,5 @@
 import { devices, expect, test } from "@playwright/test";
-import { signUpToToday } from "./helpers.ts";
+import { seedEntries, signUpToToday } from "./helpers.ts";
 
 // A week that touches two months, far enough back that today never falls inside it.
 const DATE = "2026-04-29";
@@ -102,6 +102,45 @@ test("a failed save keeps the Title, and retrying adds the Entry once", async ({
   await expect(day.getByRole("button", { name: "Call the bank" })).toBeVisible();
   await page.reload();
   await expect(day.getByRole("button", { name: "Call the bank" })).toHaveCount(1);
+});
+
+test("a filtered Calendar adds with its Area and Tag unless their chips are removed", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUpToToday(page, { prefix: "cal-add-filter", name: "Calendar Add Filter" });
+  await seedEntries(page, [{ title: "Tagged already", tags: ["focus"] }]);
+  await page.goto(`/calendar?date=${DATE}`);
+  await page.getByLabel("Filter by area").selectOption({ label: "Work" });
+  await page.getByLabel("Filter by tag").selectOption({ label: "#focus" });
+
+  const day = page.locator(`[data-calendar-day="${DATE}"]`);
+  const dialog = page.getByRole("dialog", { name: /^Add to / });
+  const detail = page.getByRole("complementary", { name: "Entry details" });
+  const area = detail.getByRole("combobox", { name: "Area" }).locator("option:checked");
+
+  await day.getByRole("button", { name: /^Add to / }).click();
+  await expect(dialog.getByText("Work", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("#focus", { exact: true })).toBeVisible();
+  await dialog.getByLabel("Entry title").fill("Write the brief");
+  await dialog.getByLabel("Entry title").press("Enter");
+  await expect(dialog).toBeHidden();
+  await day.getByRole("button", { name: "Write the brief" }).click();
+  await expect(area).toHaveText("Work");
+  await expect(detail.getByRole("button", { name: "Remove tag focus" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(detail).toBeHidden();
+
+  await day.getByRole("button", { name: /^Add to / }).click();
+  await dialog.getByRole("button", { name: "Clear default area" }).click();
+  await dialog.getByRole("button", { name: "Clear default tag" }).click();
+  await dialog.getByLabel("Entry title").fill("Buy bread");
+  await dialog.getByLabel("Entry title").press("Enter");
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await day.getByRole("button", { name: "Buy bread" }).click();
+  await expect(area).toHaveText("Personal");
+  await expect(detail.getByRole("button", { name: /^Remove tag / })).toHaveCount(0);
 });
 
 test.describe("phone", () => {

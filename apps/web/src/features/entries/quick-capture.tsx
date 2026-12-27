@@ -1,19 +1,24 @@
+import type { LucideIcon } from "lucide-react";
 import { Calendar, Hourglass, Plus, Sparkles, X } from "lucide-react";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { CreateEntryRequest } from "@/core/api/generated/types.gen";
 import { createIdempotencyKey } from "@/core/api/http";
 import { formatDisplayDate } from "./dates";
-import { useCreateEntryMutation } from "./queries";
+import { useAreasQuery, useCreateEntryMutation, useTagsQuery } from "./queries";
+import type { ViewFilterSearch } from "./view-search";
 
 export type QuickCaptureStatus = "open" | "waiting" | "someday";
 
 export interface QuickCaptureProps {
-  /** Pre-filled date chip (`YYYY-MM-DD`) for view-aware capture, or `null` for Inbox. */
+  /** Pre-filled date chip (`YYYY-MM-DD` or `YYYY-MM`) for view-aware capture, or `null` for Inbox. */
   defaultDate: string | null;
   /** Pre-filled status chip for view-aware capture (`waiting` or `someday`), defaulting to `open`. */
   defaultStatus?: QuickCaptureStatus;
+  /** The view's active filter, pre-filled as Area and Tag chips. */
+  filter?: Readonly<ViewFilterSearch>;
   placeholder: string;
   autoFocus?: boolean;
   onCreated?: () => void;
@@ -22,6 +27,7 @@ export interface QuickCaptureProps {
 export function QuickCapture({
   defaultDate,
   defaultStatus = "open",
+  filter = {},
   placeholder,
   autoFocus = false,
   onCreated,
@@ -29,10 +35,26 @@ export function QuickCapture({
   const [title, setTitle] = useState("");
   const [activeDate, setActiveDate] = useState<string | null>(defaultDate);
   const [activeStatus, setActiveStatus] = useState<QuickCaptureStatus>(defaultStatus);
+  const [removedAreaId, setRemovedAreaId] = useState<string>();
+  const [removedTagId, setRemovedTagId] = useState<string>();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const draftKeyRef = useRef<string>(createIdempotencyKey());
+  const lastAttemptRef = useRef<{ idempotencyKey: string; content: string } | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const createMutation = useCreateEntryMutation();
+  const { data: areas = [] } = useAreasQuery();
+  const { data: tags = [] } = useTagsQuery();
+
+  // A removed chip stays away only until its filter changes.
+  if (removedAreaId !== undefined && removedAreaId !== filter.areaId) {
+    setRemovedAreaId(undefined);
+  }
+  if (removedTagId !== undefined && removedTagId !== filter.tagId) {
+    setRemovedTagId(undefined);
+  }
+
+  // Only what a chip can name is sent, so an unknown filter is never applied silently.
+  const activeArea = areas.find(({ id }) => id === filter.areaId && id !== removedAreaId);
+  const activeTag = tags.find(({ id }) => id === filter.tagId && id !== removedTagId);
 
   // React's autoFocus runs before a surrounding dialog opens, when the input cannot take focus.
   useEffect(() => {
@@ -41,26 +63,29 @@ export function QuickCapture({
     }
   }, [autoFocus]);
 
-  function clearError() {
-    if (errorMessage !== null) {
-      draftKeyRef.current = createIdempotencyKey();
-      setErrorMessage(null);
-    }
-  }
-
   function handleTitleChange(value: string) {
     setTitle(value);
-    clearError();
+    setErrorMessage(null);
   }
 
   function handleClearDate() {
     setActiveDate(null);
-    clearError();
+    setErrorMessage(null);
   }
 
   function handleClearStatus() {
     setActiveStatus("open");
-    clearError();
+    setErrorMessage(null);
+  }
+
+  function handleClearArea() {
+    setRemovedAreaId(filter.areaId);
+    setErrorMessage(null);
+  }
+
+  function handleClearTag() {
+    setRemovedTagId(filter.tagId);
+    setErrorMessage(null);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -70,19 +95,29 @@ export function QuickCapture({
       return;
     }
     setErrorMessage(null);
+    const body: CreateEntryRequest = {
+      title: trimmed,
+      date: activeDate,
+      status: activeStatus,
+      areaId: activeArea?.id,
+      tags: activeTag === undefined ? undefined : [activeTag.name],
+    };
+    // An unchanged retry keeps its key, so a save whose answer was lost is not repeated.
+    const content = JSON.stringify(body);
+    if (lastAttemptRef.current?.content !== content) {
+      lastAttemptRef.current = { idempotencyKey: createIdempotencyKey(), content };
+    }
     try {
       await createMutation.mutateAsync({
-        idempotencyKey: draftKeyRef.current,
-        body: {
-          title: trimmed,
-          date: activeDate,
-          status: activeStatus,
-        },
+        idempotencyKey: lastAttemptRef.current.idempotencyKey,
+        body,
       });
-      draftKeyRef.current = createIdempotencyKey();
+      lastAttemptRef.current = null;
       setTitle("");
       setActiveDate(defaultDate);
       setActiveStatus(defaultStatus);
+      setRemovedAreaId(undefined);
+      setRemovedTagId(undefined);
       onCreated?.();
     } catch (error: unknown) {
       setErrorMessage(error instanceof Error ? error.message : "Could not save entry.");
@@ -120,41 +155,65 @@ export function QuickCapture({
         ) : null}
 
         {hasStatusChip ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-secondary-foreground">
-            {activeStatus === "waiting" ? (
-              <Hourglass className="size-3" />
-            ) : (
-              <Sparkles className="size-3" />
-            )}
-            {activeStatus === "waiting" ? "Waiting" : "Someday"}
-            <button
-              type="button"
-              aria-label="Clear default status"
-              onClick={handleClearStatus}
-              className="ml-0.5 rounded-full p-1.5 hover:bg-background/60"
-            >
-              <X className="size-3" />
-            </button>
-          </span>
+          <CaptureChip
+            icon={activeStatus === "waiting" ? Hourglass : Sparkles}
+            label={activeStatus === "waiting" ? "Waiting" : "Someday"}
+            clearLabel="Clear default status"
+            onClear={handleClearStatus}
+          />
         ) : null}
 
         {activeDate !== null ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-secondary-foreground">
-            <Calendar className="size-3" />
-            {formatDisplayDate(activeDate)}
-            <button
-              type="button"
-              aria-label="Clear default date"
-              onClick={handleClearDate}
-              className="ml-0.5 rounded-full p-1.5 hover:bg-background/60"
-            >
-              <X className="size-3" />
-            </button>
-          </span>
+          <CaptureChip
+            icon={Calendar}
+            label={formatDisplayDate(activeDate)}
+            clearLabel="Clear default date"
+            onClear={handleClearDate}
+          />
+        ) : null}
+
+        {activeArea !== undefined ? (
+          <CaptureChip
+            label={activeArea.name}
+            clearLabel="Clear default area"
+            onClear={handleClearArea}
+          />
+        ) : null}
+
+        {activeTag !== undefined ? (
+          <CaptureChip
+            label={`#${activeTag.name}`}
+            clearLabel="Clear default tag"
+            onClear={handleClearTag}
+          />
         ) : null}
 
         {errorMessage ? <span className="text-destructive">{errorMessage}</span> : null}
       </div>
     </form>
+  );
+}
+
+interface CaptureChipProps {
+  icon?: LucideIcon;
+  label: string;
+  clearLabel: string;
+  onClear: () => void;
+}
+
+function CaptureChip({ icon: Icon, label, clearLabel, onClear }: Readonly<CaptureChipProps>) {
+  return (
+    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-secondary-foreground">
+      {Icon ? <Icon className="size-3 shrink-0" /> : null}
+      <span className="truncate">{label}</span>
+      <button
+        type="button"
+        aria-label={clearLabel}
+        onClick={onClear}
+        className="ml-0.5 shrink-0 rounded-full p-1.5 hover:bg-background/60"
+      >
+        <X className="size-3" />
+      </button>
+    </span>
   );
 }

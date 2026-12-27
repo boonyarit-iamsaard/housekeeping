@@ -174,6 +174,7 @@ function FutureLogPage() {
                           <QuickCapture
                             key={month}
                             defaultDate={month}
+                            filter={{ areaId, tagId }}
                             placeholder={`Add an entry for ${heading}...`}
                             autoFocus
                           />

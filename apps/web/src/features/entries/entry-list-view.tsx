@@ -73,6 +73,7 @@ export function EntryListView({
           <QuickCapture
             defaultDate={quickCapture.defaultDate}
             defaultStatus={quickCapture.defaultStatus}
+            filter={{ areaId, tagId }}
             placeholder={quickCapture.placeholder}
           />
         ) : null}

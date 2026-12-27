@@ -251,6 +251,7 @@ function CalendarPage() {
         <CaptureDialog
           open
           defaultDate={addingTo}
+          filter={{ areaId, tagId }}
           heading={formatAddToDateLabel(addingTo)}
           onClose={() => setAddingTo(null)}
         />
