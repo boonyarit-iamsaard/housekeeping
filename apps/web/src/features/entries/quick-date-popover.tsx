@@ -1,8 +1,10 @@
 import type { DatePrecision } from "@housekeeping/domain/entry";
-import { Calendar, Inbox } from "lucide-react";
+import { Calendar as CalendarIcon, Inbox } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
+import { MonthGrid } from "@/components/ui/month-grid";
 import { cn } from "@/core/ui/cn";
 import { useEscapeLayer } from "@/core/ui/escape-stack";
 import type { EntryDateDraft } from "./date-draft";
@@ -129,63 +131,66 @@ export function QuickDatePopover({
             : "p-2 text-muted-foreground",
         )}
       >
-        <Calendar className={isBulk ? "size-3.5 @max-lg:hidden" : "size-4"} />
+        <CalendarIcon className={isBulk ? "size-3.5 @max-lg:hidden" : "size-4"} />
         {isBulk ? "Set date" : null}
       </button>
 
       {open ? (
         <div
           // Opens on the side of its button with more room, and scrolls when even that is short.
-          className="fixed z-50 my-1 max-h-[calc(100%-0.5rem)] w-60 overflow-y-auto rounded-lg border bg-background p-1.5 shadow-lg [position-anchor:--date-menu] [position-area:bottom_span-left] [position-try:most-height_flip-block]"
-          role="menu"
+          className="fixed z-50 my-1 max-h-[calc(100%-0.5rem)] w-max overflow-y-auto rounded-lg border bg-background p-1.5 shadow-lg sm:flex [position-anchor:--date-menu] [position-area:bottom_span-left] [position-try:most-height_flip-block]"
+          role="group"
+          aria-label="Date options"
         >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handlePreset(today)}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
-          >
-            Today
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handlePreset(getLocalTomorrow(today))}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
-          >
-            Tomorrow
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handlePreset(getLocalNextWeek(today))}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
-          >
-            Next week
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handlePreset(getLocalNextMonth(today))}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
-          >
-            Next month
-          </button>
-          {isBulk ? null : (
+          <div role="menu" className="sm:w-36">
             <button
               type="button"
               role="menuitem"
-              onClick={() => handlePreset(null)}
-              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+              onClick={() => handlePreset(today)}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
             >
-              <Inbox className="size-3.5" />
-              Clear (Inbox)
+              Today
             </button>
-          )}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handlePreset(getLocalTomorrow(today))}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
+            >
+              Tomorrow
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handlePreset(getLocalNextWeek(today))}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
+            >
+              Next week
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handlePreset(getLocalNextMonth(today))}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
+            >
+              Next month
+            </button>
+            {isBulk ? null : (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => handlePreset(null)}
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <Inbox className="size-3.5" />
+                Clear (Inbox)
+              </button>
+            )}
+          </div>
 
-          <div className="my-1.5 border-t border-border" />
+          <div className="my-1.5 border-t sm:mx-1.5 sm:my-0 sm:border-t-0 sm:border-l" />
 
-          <div className="space-y-2 px-1.5 pb-1">
+          <div className="space-y-2 p-1">
             <div className="flex gap-1" role="group" aria-label="Date precision">
               <Button
                 type="button"
@@ -211,14 +216,11 @@ export function QuickDatePopover({
 
             {draft.precision === "day" ? (
               <div className="space-y-1.5">
-                <Input
-                  aria-label="Custom date"
-                  type="date"
+                <Calendar
+                  label="Custom date"
                   value={draft.date}
-                  onChange={(event) =>
-                    setDraft((prev) => setEntryDateValue(prev, event.target.value))
-                  }
-                  className="h-8"
+                  today={today}
+                  onSelect={(nextDate) => setDraft((prev) => setEntryDateValue(prev, nextDate))}
                 />
                 {isBulk ? null : (
                   <Input
@@ -234,14 +236,12 @@ export function QuickDatePopover({
               </div>
             ) : null}
             {draft.precision === "month" ? (
-              <Input
-                aria-label="Custom month"
-                type="month"
+              <MonthGrid
+                label="Custom month"
                 value={draft.date}
-                onChange={(event) =>
-                  setDraft((prev) => setEntryDateValue(prev, event.target.value))
-                }
-                className="h-8"
+                today={today}
+                onSelect={(month) => setDraft((prev) => setEntryDateValue(prev, month))}
+                className="w-77 md:w-70"
               />
             ) : null}
 

@@ -1,7 +1,14 @@
 import { addCalendarDays, addCalendarMonths } from "@housekeeping/domain/entry";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { localToday, signUpToToday } from "./helpers.ts";
+import {
+  chooseDate,
+  expectChosen,
+  localToday,
+  pickDate,
+  shownDate,
+  signUpToToday,
+} from "./helpers.ts";
 
 async function createStaleEntry(page: Page, title: string) {
   const tenDaysAgo = addCalendarDays(localToday(), -10);
@@ -15,7 +22,7 @@ async function createStaleEntry(page: Page, title: string) {
     .getByRole("complementary", { name: "Entry details" })
     .or(page.getByRole("dialog", { name: "Entry details" }));
   await expect(detail).toBeVisible();
-  await detail.getByLabel("Date value").fill(tenDaysAgo);
+  await chooseDate(detail.getByRole("button", { name: /^Date:/ }), tenDaysAgo);
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
 }
@@ -55,7 +62,7 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
 
   // Apply a future month via the Month precision control to clear the entry from Stale.
   const nextYearMonth = `${Number(localToday().slice(0, 4)) + 1}-01`;
-  await page.getByLabel("Custom month").fill(nextYearMonth);
+  await pickDate(page.getByLabel("Custom month"), nextYearMonth);
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByText("Renew passport", { exact: true })).toBeHidden();
   await expect(mainNav.getByLabel("1 Stale")).toHaveCount(0);
@@ -93,7 +100,7 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   // Day mode + Time Apply moves entry to Today with time; Clear (Inbox) clears date and time.
   await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Re-date Cleared chip inbox note" }).click();
-  await page.getByLabel("Custom date").fill(localToday());
+  await pickDate(page.getByLabel("Custom date"), localToday());
   await page.getByLabel("Custom time").fill("14:30");
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeHidden();
@@ -203,7 +210,7 @@ test("date and time precision transitions match between quick date popover and d
 
   await page.getByRole("button", { name: "Re-date Plan quarterly review" }).click();
   await page.getByRole("button", { name: "Month", exact: true }).click();
-  await page.getByLabel("Custom month").fill(nextMonth);
+  await pickDate(page.getByLabel("Custom month"), nextMonth);
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByText("Plan quarterly review", { exact: true })).toBeHidden();
 
@@ -216,21 +223,21 @@ test("date and time precision transitions match between quick date popover and d
   // QuickDatePopover: Month -> Day preserves the chosen non-current month as YYYY-MM-01.
   await page.getByRole("button", { name: "Re-date Plan quarterly review" }).click();
   await page.getByRole("button", { name: "Day", exact: true }).click();
-  await expect(page.getByLabel("Custom date")).toHaveValue(`${nextMonth}-01`);
+  await expectChosen(page.getByLabel("Custom date"), `${nextMonth}-01`);
 
   // Switching Day (with time) -> Month clears time and preserves the month.
   await page.getByLabel("Custom time").fill("10:30");
   await page.getByRole("button", { name: "Month", exact: true }).click();
-  await expect(page.getByLabel("Custom month")).toHaveValue(nextMonth);
+  await expectChosen(page.getByLabel("Custom month"), nextMonth);
   await page.getByRole("button", { name: "Day", exact: true }).click();
-  await expect(page.getByLabel("Custom date")).toHaveValue(`${nextMonth}-01`);
+  await expectChosen(page.getByLabel("Custom date"), `${nextMonth}-01`);
   await expect(page.getByLabel("Custom time")).toHaveValue("");
 
   // QuickDatePopover: switching to current month then Day defaults to today.
   await page.getByRole("button", { name: "Month", exact: true }).click();
-  await page.getByLabel("Custom month").fill(currentMonth);
+  await pickDate(page.getByLabel("Custom month"), currentMonth);
   await page.getByRole("button", { name: "Day", exact: true }).click();
-  await expect(page.getByLabel("Custom date")).toHaveValue(today);
+  await expectChosen(page.getByLabel("Custom date"), today);
   await page.keyboard.press("Escape");
 
   // EntryDetailSheet: month -> day preserves the chosen non-current month as YYYY-MM-01.
@@ -238,20 +245,22 @@ test("date and time precision transitions match between quick date popover and d
   const detail = page
     .getByRole("complementary", { name: "Entry details" })
     .or(page.getByRole("dialog", { name: "Entry details" }));
-  await expect(detail.getByLabel("Month value")).toHaveValue(nextMonth);
+  await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate(nextMonth));
   await detail.getByRole("button", { name: "day", exact: true }).click();
-  await expect(detail.getByLabel("Date value")).toHaveValue(`${nextMonth}-01`);
+  await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(
+    shownDate(`${nextMonth}-01`),
+  );
 
   // Switching to current month then day defaults to today.
   await detail.getByRole("button", { name: "month", exact: true }).click();
-  await detail.getByLabel("Month value").fill(currentMonth);
+  await chooseDate(detail.getByRole("button", { name: /^Date:/ }), currentMonth);
   await detail.getByRole("button", { name: "day", exact: true }).click();
-  await expect(detail.getByLabel("Date value")).toHaveValue(today);
+  await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate(today));
 
   // Switching day (with time) -> month clears time and saves month precision with no time.
   await detail.getByLabel("Time").fill("16:15");
   await detail.getByRole("button", { name: "month", exact: true }).click();
-  await expect(detail.getByLabel("Month value")).toHaveValue(currentMonth);
+  await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate(currentMonth));
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
 

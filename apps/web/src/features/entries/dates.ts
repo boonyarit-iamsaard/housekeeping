@@ -4,6 +4,7 @@ import {
   formatLocalCalendarDate,
   isValidIsoMonth,
 } from "@housekeeping/domain/entry";
+import { toLocalDate } from "@/core/ui/local-date";
 
 /**
  * Formats the browser's current local calendar date as `YYYY-MM-DD`.
@@ -49,17 +50,8 @@ export function formatMonthHeading(isoMonth: string): string {
   return formatIsoMonth(isoMonth, "long");
 }
 
-function toLocalCalendarDate(isoDate: string): Date {
-  const year = Number(isoDate.slice(0, 4));
-  const month = Number(isoDate.slice(5, 7));
-  const day = Number(isoDate.slice(8, 10));
-  return new Date(year, month - 1, day);
-}
-
 export function formatWeekdayShort(isoDate: string): string {
-  return new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(
-    toLocalCalendarDate(isoDate),
-  );
+  return new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(toLocalDate(isoDate));
 }
 
 export function formatFullDayHeading(isoDate: string): string {
@@ -67,7 +59,7 @@ export function formatFullDayHeading(isoDate: string): string {
     weekday: "long",
     day: "numeric",
     month: "long",
-  }).format(toLocalCalendarDate(isoDate));
+  }).format(toLocalDate(isoDate));
 }
 
 export function formatAddToDateLabel(date: string): string {
@@ -81,5 +73,5 @@ export function formatDayRangeHeading(startIsoDate: string, endIsoDate: string):
     day: "numeric",
     month: "short",
     year: "numeric",
-  }).formatRange(toLocalCalendarDate(startIsoDate), toLocalCalendarDate(endIsoDate));
+  }).formatRange(toLocalDate(startIsoDate), toLocalDate(endIsoDate));
 }

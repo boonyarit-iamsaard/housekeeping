@@ -1,7 +1,7 @@
 import { addCalendarDays, addCalendarMonths } from "@housekeeping/domain/entry";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { localToday, seedEntries, signUpToToday } from "./helpers.ts";
+import { localToday, seedEntries, shownDate, signUpToToday } from "./helpers.ts";
 
 function calendarDay(page: Page, date: string) {
   return page.locator(`[data-calendar-day="${date}"]`);
@@ -517,7 +517,9 @@ test("dragging in Week replans Planned entries, refuses the rest, and can be und
   await entryCard(page, "Chase quote").click();
   const detail = page.getByRole("complementary", { name: "Entry details" });
   await expect(detail.getByLabel("Status", { exact: true })).toHaveValue("waiting");
-  await expect(detail.getByLabel("Deadline")).toHaveValue("2026-05-02");
+  await expect(detail.getByRole("button", { name: /^Deadline:/ })).toHaveText(
+    shownDate("2026-05-02"),
+  );
   await detail.getByRole("button", { name: "Close entry details" }).click();
 
   // A month-list Event becomes Fixed on its new day, and then stays put.
@@ -572,7 +574,7 @@ test("a failed move returns the entry with an error, and details offer the same 
   await detail.getByLabel("Title").fill("Water the plants");
   await entry.dragTo(friday);
   await expect(alert).toHaveCount(0);
-  await expect(detail.getByLabel("Date value")).toHaveValue("2026-05-01");
+  await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate("2026-05-01"));
   await expect(detail.getByLabel("Title")).toHaveValue("Water the plants");
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(plannedList(page, "2026-05-01").getByText("Water the plants")).toBeVisible();
@@ -582,7 +584,7 @@ test("a failed move returns the entry with an error, and details offer the same 
   await page.keyboard.press("Enter");
   await detail.getByRole("button", { name: "month", exact: true }).focus();
   await page.keyboard.press("Enter");
-  await expect(detail.getByLabel("Month value")).toHaveValue("2026-05");
+  await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate("2026-05"));
   await detail.getByLabel("Title").focus();
   await page.keyboard.press("Enter");
   await expect(

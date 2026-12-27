@@ -1,5 +1,5 @@
 import { devices, expect, test } from "@playwright/test";
-import { seedEntries, signUpToToday } from "./helpers.ts";
+import { seedEntries, shownDate, signUpToToday } from "./helpers.ts";
 
 // A week that touches two months, far enough back that today never falls inside it.
 const DATE = "2026-04-29";
@@ -39,7 +39,7 @@ test("desktop Week adds to a day and to each Any day list by keyboard", async ({
   // Everything but the Date is the normal capture default.
   await added.click();
   const detail = page.getByRole("complementary", { name: "Entry details" });
-  await expect(detail.getByLabel("Date value")).toHaveValue("2026-05-02");
+  await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate("2026-05-02"));
   await expect(detail.getByRole("combobox", { name: "Type" })).toHaveValue("task");
   await expect(detail.getByRole("combobox", { name: "Status" })).toHaveValue("open");
   await expect(detail.getByRole("combobox", { name: "Area" }).locator("option:checked")).toHaveText(

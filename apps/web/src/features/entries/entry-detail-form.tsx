@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import type { SubmitEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -293,57 +294,47 @@ export function EntryDetailForm({
           ))}
         </div>
 
-        {draft.dateDraft.precision === "day" ? (
+        {draft.dateDraft.precision === "none" ? null : (
           <div className="grid grid-cols-2 gap-3">
-            <Input
-              aria-label="Date value"
-              type="date"
+            <DatePicker
+              label="Date"
+              precision={draft.dateDraft.precision}
               value={draft.dateDraft.date}
-              onChange={(event) =>
+              today={today}
+              onSelect={(date) =>
                 onChangeDraft((prev) => ({
                   ...prev,
-                  dateDraft: setEntryDateValue(prev.dateDraft, event.target.value),
+                  dateDraft: setEntryDateValue(prev.dateDraft, date),
                 }))
               }
             />
-            <Input
-              aria-label="Time"
-              type="time"
-              value={draft.dateDraft.time}
-              onChange={(event) =>
-                onChangeDraft((prev) => ({
-                  ...prev,
-                  dateDraft: setEntryTimeValue(prev.dateDraft, event.target.value),
-                }))
-              }
-            />
+            {draft.dateDraft.precision === "day" ? (
+              <Input
+                aria-label="Time"
+                type="time"
+                value={draft.dateDraft.time}
+                onChange={(event) =>
+                  onChangeDraft((prev) => ({
+                    ...prev,
+                    dateDraft: setEntryTimeValue(prev.dateDraft, event.target.value),
+                  }))
+                }
+              />
+            ) : null}
           </div>
-        ) : null}
-        {draft.dateDraft.precision === "month" ? (
-          <Input
-            aria-label="Month value"
-            type="month"
-            value={draft.dateDraft.date}
-            onChange={(event) =>
-              onChangeDraft((prev) => ({
-                ...prev,
-                dateDraft: setEntryDateValue(prev.dateDraft, event.target.value),
-              }))
-            }
-          />
-        ) : null}
+        )}
       </div>
 
       <div className="space-y-1.5">
         <Label htmlFor="entry-detail-deadline">Deadline</Label>
         <div className="flex gap-2">
-          <Input
+          <DatePicker
             id="entry-detail-deadline"
-            type="date"
+            label="Deadline"
+            precision="day"
             value={draft.deadline}
-            onChange={(event) =>
-              onChangeDraft((prev) => ({ ...prev, deadline: event.target.value }))
-            }
+            today={today}
+            onSelect={(deadline) => onChangeDraft((prev) => ({ ...prev, deadline }))}
           />
           {draft.deadline.length > 0 ? (
             <Button

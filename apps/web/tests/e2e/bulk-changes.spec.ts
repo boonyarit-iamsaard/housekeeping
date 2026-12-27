@@ -1,7 +1,7 @@
 import { addCalendarDays, addCalendarMonths } from "@housekeeping/domain/entry";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { localToday, seedEntries, signUpToToday } from "./helpers.ts";
+import { localToday, pickDate, seedEntries, signUpToToday } from "./helpers.ts";
 
 function row(page: Page, title: string) {
   return page.getByRole("row").filter({ hasText: title });
@@ -91,17 +91,17 @@ test("a bulk Date change takes a day or a month, and Undo brings back Date and T
     "Next month",
   ]);
   await expect(bar.getByLabel("Custom time")).toHaveCount(0);
-  await bar.getByLabel("Custom date").fill(today);
+  await pickDate(bar.getByLabel("Custom date"), addCalendarDays(today, -1));
   await bar.getByRole("button", { name: "Apply" }).click();
-  // The Dentist already had this Date and keeps its Time.
-  await expect(toast).toContainText('Updated date for "Report"');
+  // The Report already had this Date; the Dentist moves and keeps its Time.
+  await expect(toast).toContainText('Updated date for "Dentist"');
   await expect(table.getByText("09:30")).toBeVisible();
-  await expect(table.getByText("1d overdue")).toHaveCount(0);
+  await expect(table.getByText("1d overdue")).toHaveCount(2);
 
   await page.getByRole("checkbox", { name: "Select all loaded entries" }).check();
   await setDate.click();
   await bar.getByRole("button", { name: "Month", exact: true }).click();
-  await bar.getByLabel("Custom month").fill(nextMonth);
+  await pickDate(bar.getByLabel("Custom month"), nextMonth);
   await bar.getByRole("button", { name: "Apply" }).click();
   await expect(toast).toContainText("Updated date for 2 entries");
   await expect(page.getByText("Nothing planned for today.")).toBeVisible();
