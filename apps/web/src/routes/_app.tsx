@@ -16,8 +16,8 @@ import { cn } from "@/core/ui/cn";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
 import type { NavBadgeCounts, NavItemSpec, ResolvedNavBadge } from "@/core/ui/navigation";
 import { getMoreSheetBadge, getNavBadge, NAV_ITEMS, NAV_SECTIONS } from "@/core/ui/navigation";
+import { CaptureDialog } from "@/features/entries/capture-dialog";
 import { EntryDetailHost } from "@/features/entries/entry-detail-host";
-import { GlobalCaptureDialog } from "@/features/entries/global-capture-dialog";
 import { useEntryCountsQuery } from "@/features/entries/queries";
 import { UndoProvider } from "@/features/entries/undo-context";
 import { useOpenEntry } from "@/features/entries/use-open-entry";
@@ -310,7 +310,7 @@ function AppLayout() {
           </div>
         </ModalOverlay>
 
-        <GlobalCaptureDialog open={captureOpen} onClose={() => setCaptureOpen(false)} />
+        <CaptureDialog open={captureOpen} onClose={() => setCaptureOpen(false)} />
       </div>
     </UndoProvider>
   );

@@ -394,10 +394,10 @@ test("a past week spanning two months shows closed entries and both Any day list
 
   await expect(page.getByRole("region", { name: /^Any day/ })).toHaveCount(2);
   await expect(
-    page.getByRole("region", { name: "Any day in April 2026" }).getByRole("button"),
+    page.getByRole("region", { name: "Any day in April 2026" }).getByRole("listitem"),
   ).toHaveText(["April goal"]);
   await expect(
-    page.getByRole("region", { name: "Any day in May 2026" }).getByRole("button"),
+    page.getByRole("region", { name: "Any day in May 2026" }).getByRole("listitem"),
   ).toHaveText(["May goal"]);
 
   await page.getByRole("button", { name: "Previous week" }).click();
@@ -446,9 +446,13 @@ test("a busy week scrolls to every entry and stays usable with details docked", 
   await expect(lastErrand).toBeInViewport({ ratio: 1 });
   await expect(column.getByRole("heading", { level: 3 })).toBeInViewport({ ratio: 1 });
 
-  const longButton = page.locator('[data-calendar-day="2026-04-16"]').getByRole("button");
+  const longButton = page
+    .locator('[data-calendar-day="2026-04-16"]')
+    .getByRole("listitem")
+    .getByRole("button");
   const monthButton = page
     .getByRole("region", { name: "Any day in April 2026" })
+    .getByRole("listitem")
     .getByRole("button");
   for (const element of [longButton, monthButton, page.locator("html")]) {
     expect(await element.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
@@ -508,7 +512,7 @@ test("dragging in Week replans Planned entries, refuses the rest, and can be und
     await card(title).dragTo(day("2026-05-01"));
   }
   await page.getByRole("button", { name: /Deadline: Chase quote/ }).dragTo(day("2026-05-01"));
-  await expect(day("2026-05-01").getByRole("button")).toHaveCount(0);
+  await expect(day("2026-05-01").getByRole("listitem")).toHaveCount(0);
   expect(patches).toEqual([]);
 
   // A day to today, then Undo back to the past day.
@@ -520,7 +524,7 @@ test("dragging in Week replans Planned entries, refuses the rest, and can be und
 
   // A Waiting entry to a later month: only its Date changes.
   await card("Chase quote").dragTo(may);
-  await expect(may.getByRole("button")).toHaveText(["Chase quote"]);
+  await expect(may.getByRole("listitem")).toHaveText(["Chase quote"]);
   await expect(toast).toContainText('Updated date for "Chase quote"');
   await expect(page.getByRole("button", { name: /Deadline: Chase quote/ })).toBeVisible();
   await card("Chase quote").click();
