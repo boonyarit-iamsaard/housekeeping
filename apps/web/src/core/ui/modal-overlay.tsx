@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useLayoutEffect, useRef } from "react";
 import { cn } from "./cn";
 import { useEscapeLayer } from "./escape-stack";
+import { ModalContainerContext } from "./modal-container";
 
 interface ModalDialogProps {
   onClose: () => void;
@@ -59,7 +60,9 @@ function ModalDialog({
         backdropClassName,
       )}
     >
-      <div className={cn("sheet-enter", panelClassName)}>{children}</div>
+      <ModalContainerContext value={dialogRef}>
+        <div className={cn("sheet-enter", panelClassName)}>{children}</div>
+      </ModalContainerContext>
     </dialog>
   );
 }

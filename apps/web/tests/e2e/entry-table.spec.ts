@@ -217,7 +217,7 @@ test("the date menu of a low row stays inside the window", async ({ page }) => {
     await lowRow.scrollIntoViewIfNeeded();
     await lowRow.hover();
     await lowRow.getByRole("button", { name: /^Re-date/ }).click();
-    const menu = page.getByRole("menu");
+    const menu = page.getByRole("group", { name: "Date options" });
     await expect(menu).toBeInViewport({ ratio: 1 });
     const apply = menu.getByRole("button", { name: "Apply" });
     await apply.scrollIntoViewIfNeeded();
@@ -225,7 +225,7 @@ test("the date menu of a low row stays inside the window", async ({ page }) => {
     await menu.getByRole("menuitem", { name: "Today" }).scrollIntoViewIfNeeded();
     await expect(menu.getByRole("menuitem", { name: "Today" })).toBeInViewport({ ratio: 1 });
   }
-  await page.getByRole("menu").getByRole("button", { name: "Apply" }).click();
+  await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByRole("status")).toContainText("Updated date");
 });
 

@@ -1,6 +1,6 @@
 import { addCalendarMonths } from "@housekeeping/domain/entry";
 import { expect, test } from "@playwright/test";
-import { localToday, seedEntries, signUpToToday } from "./helpers.ts";
+import { chooseDate, localToday, seedEntries, signUpToToday } from "./helpers.ts";
 
 test("future log: 12-month horizon, inline month capture, ordering, year jump, and closed toggle", async ({
   page,
@@ -60,7 +60,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await targetSection.getByText("First of month review").click();
   let detail = page.getByRole("complementary", { name: "Entry details" });
   await detail.getByRole("button", { name: "day", exact: true }).click();
-  await detail.getByLabel("Date value").fill(`${targetMonth}-01`);
+  await chooseDate(detail.getByRole("button", { name: /^Date:/ }), `${targetMonth}-01`);
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
 
@@ -70,7 +70,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await targetSection.getByText("Mid-month dentist").click();
   detail = page.getByRole("complementary", { name: "Entry details" });
   await detail.getByRole("button", { name: "day", exact: true }).click();
-  await detail.getByLabel("Date value").fill(`${targetMonth}-15`);
+  await chooseDate(detail.getByRole("button", { name: /^Date:/ }), `${targetMonth}-15`);
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
 
@@ -94,7 +94,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await page.getByText("Sabbatical planning").click();
   detail = page.getByRole("complementary", { name: "Entry details" });
   await detail.getByRole("button", { name: "month", exact: true }).click();
-  await detail.getByLabel("Month value").fill(futureYearMonth);
+  await chooseDate(detail.getByRole("button", { name: /^Date:/ }), futureYearMonth);
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
 
