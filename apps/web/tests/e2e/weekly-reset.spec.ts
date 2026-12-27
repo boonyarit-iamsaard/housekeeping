@@ -55,7 +55,7 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   const nextYearMonth = `${Number(localToday().slice(0, 4)) + 1}-01`;
   await page.getByLabel("Custom month").fill(nextYearMonth);
   await page.getByRole("button", { name: "Apply" }).click();
-  await expect(page.getByText("Renew passport")).toBeHidden();
+  await expect(page.getByText("Renew passport", { exact: true })).toBeHidden();
   await expect(mainNav.getByLabel("1 Stale")).toHaveCount(0);
 
   // Waiting view: clearable Waiting default chip.
@@ -70,7 +70,7 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   await page.getByRole("button", { name: "Clear default status" }).click();
   await page.getByLabel("Entry title").fill("Cleared chip inbox note");
   await page.getByLabel("Entry title").press("Enter");
-  await expect(page.getByText("Cleared chip inbox note")).toBeHidden();
+  await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeHidden();
   await expect(mainNav.getByLabel("2 in Inbox")).toBeVisible();
 
   // Someday view: clearable Someday default chip.
@@ -84,44 +84,44 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   // 1-click inline transitions: Inbox -> Waiting -> Someday -> Drop.
   await mainNav.getByRole("link", { name: /Inbox/ }).click();
   await expect(page).toHaveURL(/\/inbox$/);
-  await expect(page.getByText("Global capture from stale")).toBeVisible();
+  await expect(page.getByText("Global capture from stale", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Move Global capture from stale to Waiting" }).click();
-  await expect(page.getByText("Global capture from stale")).toBeHidden();
+  await expect(page.getByText("Global capture from stale", { exact: true })).toBeHidden();
 
   // Day mode + Time Apply moves entry to Today with time; Clear (Inbox) clears date and time.
-  await expect(page.getByText("Cleared chip inbox note")).toBeVisible();
+  await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Re-date Cleared chip inbox note" }).click();
   await page.getByLabel("Custom date").fill(localToday());
   await page.getByLabel("Custom time").fill("14:30");
   await page.getByRole("button", { name: "Apply" }).click();
-  await expect(page.getByText("Cleared chip inbox note")).toBeHidden();
+  await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeHidden();
 
   await mainNav.getByRole("link", { name: "Today" }).click();
   await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByText("Cleared chip inbox note")).toBeVisible();
+  await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeVisible();
   await expect(page.getByText("14:30")).toBeVisible();
   await page.getByRole("button", { name: "Re-date Cleared chip inbox note" }).click();
   await page.getByRole("menuitem", { name: "Clear (Inbox)" }).click();
-  await expect(page.getByText("Cleared chip inbox note")).toBeHidden();
+  await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeHidden();
 
   await mainNav.getByRole("link", { name: /Inbox/ }).click();
   await expect(page).toHaveURL(/\/inbox$/);
-  await expect(page.getByText("Cleared chip inbox note")).toBeVisible();
+  await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeVisible();
   await expect(page.getByText("14:30")).toHaveCount(0);
 
   await mainNav.getByRole("link", { name: "Waiting" }).click();
-  await expect(page.getByText("Global capture from stale")).toBeVisible();
+  await expect(page.getByText("Global capture from stale", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Move Global capture from stale to Someday" }).click();
-  await expect(page.getByText("Global capture from stale")).toBeHidden();
+  await expect(page.getByText("Global capture from stale", { exact: true })).toBeHidden();
 
   await mainNav.getByRole("link", { name: "Someday" }).click();
-  await expect(page.getByText("Global capture from stale")).toBeVisible();
+  await expect(page.getByText("Global capture from stale", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Drop Global capture from stale" }).click();
-  await expect(page.getByText("Global capture from stale")).toBeHidden();
+  await expect(page.getByText("Global capture from stale", { exact: true })).toBeHidden();
 
   // 1-tap Done inside a review view removes the entry from Someday.
   await page.getByRole("button", { name: "Mark Learn woodworking done" }).click();
-  await expect(page.getByText("Learn woodworking")).toBeHidden();
+  await expect(page.getByText("Learn woodworking", { exact: true })).toBeHidden();
 });
 
 test("a Waiting entry with a past date shows in Today, marked as Waiting and not overdue", async ({
@@ -174,13 +174,13 @@ test("mobile weekly reset: More menu badge, navigation links, and 1-tap Drop", a
   // Navigate to Stale, open the entry bottom sheet, drop via sheet action, and verify badge clears.
   await moreSheet.getByRole("link", { name: /Stale/ }).click();
   await expect(page).toHaveURL(/\/stale$/);
-  await expect(page.getByText("Fix leaky faucet")).toBeVisible();
-  await page.getByText("Fix leaky faucet").click();
+  await expect(page.getByText("Fix leaky faucet", { exact: true })).toBeVisible();
+  await page.getByText("Fix leaky faucet", { exact: true }).click();
   const detailSheet = page.getByRole("dialog", { name: "Entry details" });
   await expect(detailSheet).toBeVisible();
   await detailSheet.getByRole("button", { name: "Dropped" }).click();
   await expect(detailSheet).toBeHidden();
-  await expect(page.getByText("Fix leaky faucet")).toBeHidden();
+  await expect(page.getByText("Fix leaky faucet", { exact: true })).toBeHidden();
   await expect(mobileNav.getByLabel("1 Stale")).toHaveCount(0);
 });
 
@@ -197,19 +197,19 @@ test("date and time precision transitions match between quick date popover and d
   const todayInput = page.getByLabel("Entry title");
   await todayInput.fill("Plan quarterly review");
   await todayInput.press("Enter");
-  await expect(page.getByText("Plan quarterly review")).toBeVisible();
+  await expect(page.getByText("Plan quarterly review", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Re-date Plan quarterly review" }).click();
   await page.getByRole("button", { name: "Month", exact: true }).click();
   await page.getByLabel("Custom month").fill(nextMonth);
   await page.getByRole("button", { name: "Apply" }).click();
-  await expect(page.getByText("Plan quarterly review")).toBeHidden();
+  await expect(page.getByText("Plan quarterly review", { exact: true })).toBeHidden();
 
   // Open Future Log so the month-precision entry is visible.
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
   await mainNav.getByRole("link", { name: "Future Log" }).click();
   await expect(page).toHaveURL(/\/future-log$/);
-  await expect(page.getByText("Plan quarterly review")).toBeVisible();
+  await expect(page.getByText("Plan quarterly review", { exact: true })).toBeVisible();
 
   // QuickDatePopover: Month -> Day preserves the chosen non-current month as YYYY-MM-01.
   await page.getByRole("button", { name: "Re-date Plan quarterly review" }).click();
@@ -232,7 +232,7 @@ test("date and time precision transitions match between quick date popover and d
   await page.keyboard.press("Escape");
 
   // EntryDetailSheet: month -> day preserves the chosen non-current month as YYYY-MM-01.
-  await page.getByText("Plan quarterly review").click();
+  await page.getByText("Plan quarterly review", { exact: true }).click();
   const detail = page
     .getByRole("complementary", { name: "Entry details" })
     .or(page.getByRole("dialog", { name: "Entry details" }));
@@ -253,6 +253,6 @@ test("date and time precision transitions match between quick date popover and d
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
 
-  await expect(page.getByText("Plan quarterly review")).toBeVisible();
+  await expect(page.getByText("Plan quarterly review", { exact: true })).toBeVisible();
   await expect(page.getByText("16:15")).toHaveCount(0);
 });

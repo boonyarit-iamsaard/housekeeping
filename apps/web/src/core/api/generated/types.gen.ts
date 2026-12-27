@@ -109,6 +109,21 @@ export type CreateEntryRequest = {
     deadline?: string | null;
 };
 
+export type BatchUpdateEntriesResponse = {
+    items: Array<Entry>;
+};
+
+export type BatchUpdateEntryItem = {
+    id: string;
+    status?: EntryStatus;
+    date?: string | null;
+    time?: string | null;
+};
+
+export type BatchUpdateEntriesRequest = {
+    items: Array<BatchUpdateEntryItem>;
+};
+
 export type UpdateEntryRequest = {
     title?: string;
     body?: string;
@@ -452,6 +467,43 @@ export type CreateEntryResponses = {
 };
 
 export type CreateEntryResponse = CreateEntryResponses[keyof CreateEntryResponses];
+
+export type BatchUpdateEntriesData = {
+    body: BatchUpdateEntriesRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/entries/batch';
+};
+
+export type BatchUpdateEntriesErrors = {
+    /**
+     * Authentication required
+     */
+    401: ProblemDetails;
+    /**
+     * Resource not found
+     */
+    404: ProblemDetails;
+    /**
+     * Command is invalid
+     */
+    422: ProblemDetails;
+    /**
+     * Internal server error
+     */
+    500: ProblemDetails;
+};
+
+export type BatchUpdateEntriesError = BatchUpdateEntriesErrors[keyof BatchUpdateEntriesErrors];
+
+export type BatchUpdateEntriesResponses = {
+    /**
+     * Updated Entries
+     */
+    200: BatchUpdateEntriesResponse;
+};
+
+export type BatchUpdateEntriesResponse2 = BatchUpdateEntriesResponses[keyof BatchUpdateEntriesResponses];
 
 export type DeleteEntryData = {
     body?: never;

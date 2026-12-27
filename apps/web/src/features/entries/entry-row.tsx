@@ -14,6 +14,8 @@ import { cn } from "@/core/ui/cn";
 import { formatDisplayDate, getLocalToday } from "./dates";
 import { useUpdateEntryMutation } from "./queries";
 import { QuickDatePopover } from "./quick-date-popover";
+import { useUndo } from "./use-undo";
+import { createEntryUndoAction } from "./undo-model";
 
 export interface EntryRowProps {
   entry: Entry;
@@ -23,6 +25,7 @@ export interface EntryRowProps {
 
 export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRowProps>) {
   const updateMutation = useUpdateEntryMutation();
+  const { showUndo } = useUndo();
   const today = getLocalToday();
   const isDone = entry.status === "done";
   const isDropped = entry.status === "dropped";
@@ -30,17 +33,25 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
   const isSomeday = entry.status === "someday";
 
   async function handleSetStatus(nextStatus: EntryStatus) {
-    await updateMutation.mutateAsync({
+    const updated = await updateMutation.mutateAsync({
       id: entry.id,
       body: { status: nextStatus },
     });
+    const action = createEntryUndoAction({ entry, next: updated });
+    if (action !== null) {
+      showUndo(action);
+    }
   }
 
   async function handleApplyDate(patch: Readonly<{ date: string | null; time?: string | null }>) {
-    await updateMutation.mutateAsync({
+    const updated = await updateMutation.mutateAsync({
       id: entry.id,
       body: patch,
     });
+    const action = createEntryUndoAction({ entry, next: updated });
+    if (action !== null) {
+      showUndo(action);
+    }
   }
 
   return (

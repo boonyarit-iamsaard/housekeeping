@@ -79,6 +79,7 @@ describe("OpenAPI document", () => {
 
     expect(listUndocumentedRoutes(app.routes, document.paths)).toEqual([]);
     expect(publishedOperationIds(document).sort()).toEqual([
+      "batchUpdateEntries",
       "createArea",
       "createEntry",
       "deleteArea",

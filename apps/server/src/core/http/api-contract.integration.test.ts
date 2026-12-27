@@ -51,6 +51,7 @@ describe("API contract integration", () => {
     const validation = await new Validator().validate(document);
     expect(validation.valid).toBe(true);
     expect(publishedOperationIds(document).sort()).toEqual([
+      "batchUpdateEntries",
       "createArea",
       "createEntry",
       "deleteArea",

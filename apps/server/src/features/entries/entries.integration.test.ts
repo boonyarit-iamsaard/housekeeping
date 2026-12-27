@@ -8,6 +8,7 @@ import { PROBLEM_MEDIA_TYPE } from "../../core/http/problem-details.ts";
 import { areaListResponseSchema, areaSummarySchema } from "../areas/areas.routes.ts";
 import { tagListResponseSchema } from "../tags/tags.routes.ts";
 import {
+  batchUpdateEntriesResponseSchema,
   entryCountsResponseSchema,
   entryListResponseSchema,
   entrySchema,
@@ -565,5 +566,134 @@ describe("areas and tags API integration", () => {
       headers: { cookie },
     });
     expect(delMissingRes.status).toBe(404);
+  });
+
+  it("PATCH /v1/entries/batch updates entries atomically and enforces auth, ownership, limits, and rollback", async () => {
+    const app = createServerApp();
+    const cookie = await signUpAndGetCookie(app, "http-batch");
+    const otherCookie = await signUpAndGetCookie(app, "http-batch-other");
+
+    // 401 when unauthenticated.
+    const unauthRes = await app.request(`${BASE_URL}/v1/entries/batch`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        items: [{ id: "00000000-0000-0000-0000-000000000000", status: "done" }],
+      }),
+    });
+    expect(unauthRes.status).toBe(401);
+    expect(unauthRes.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+
+    const e1Res = await createEntryRequest(app, {
+      cookie,
+      body: { title: "Batch one", date: "2026-04-15" },
+    });
+    const e2Res = await createEntryRequest(app, {
+      cookie,
+      body: { title: "Batch two", date: "2026-04-16", time: "09:00" },
+    });
+    const otherRes = await createEntryRequest(app, {
+      cookie: otherCookie,
+      body: { title: "Other batch entry" },
+    });
+    expect(e1Res.status).toBe(201);
+    expect(e2Res.status).toBe(201);
+    expect(otherRes.status).toBe(201);
+
+    const e1 = await parseJson(e1Res, entrySchema);
+    const e2 = await parseJson(e2Res, entrySchema);
+    const other = await parseJson(otherRes, entrySchema);
+
+    // 200 updates multiple entries in one transaction.
+    const okRes = await app.request(`${BASE_URL}/v1/entries/batch`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({
+        items: [
+          { id: e1.id, status: "waiting", date: "2026-04-20", time: "15:30" },
+          { id: e2.id, status: "done", date: null, time: null },
+        ],
+      }),
+    });
+    expect(okRes.status).toBe(200);
+    const okBody = await parseJson(okRes, batchUpdateEntriesResponseSchema);
+    expect(okBody.items).toHaveLength(2);
+    expect(okBody.items[0]?.status).toBe("waiting");
+    expect(okBody.items[0]?.date).toBe("2026-04-20");
+    expect(okBody.items[0]?.time).toBe("15:30");
+    expect(okBody.items[1]?.status).toBe("done");
+    expect(okBody.items[1]?.date).toBeNull();
+    expect(okBody.items[1]?.closedAt).not.toBeNull();
+
+    // 404 when any entry belongs to another user, rolling back earlier items.
+    const crossUserRes = await app.request(`${BASE_URL}/v1/entries/batch`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({
+        items: [
+          { id: e1.id, status: "dropped" },
+          { id: other.id, status: "done" },
+        ],
+      }),
+    });
+    expect(crossUserRes.status).toBe(404);
+    expect(crossUserRes.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+
+    // 422 on invalid-time-date, rolling back earlier items.
+    const invalidTimeRes = await app.request(`${BASE_URL}/v1/entries/batch`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({
+        items: [
+          { id: e1.id, status: "dropped" },
+          { id: e2.id, time: "11:00" },
+        ],
+      }),
+    });
+    expect(invalidTimeRes.status).toBe(422);
+    const invalidTimeProblem = await invalidTimeRes.json();
+    expect(invalidTimeProblem.errors).toEqual([
+      { pointer: "#/items/1/time", code: "invalid-time-date" },
+    ]);
+
+    // Verify e1 was not modified by either failed batch.
+    const e1AfterRes = await app.request(`${BASE_URL}/v1/entries/${e1.id}`, {
+      headers: { cookie },
+    });
+    expect((await parseJson(e1AfterRes, entrySchema)).status).toBe("waiting");
+
+    // 422 on empty batch, > 500 items, and duplicate ids.
+    const emptyRes = await app.request(`${BASE_URL}/v1/entries/batch`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ items: [] }),
+    });
+    expect(emptyRes.status).toBe(422);
+
+    const tooManyRes = await app.request(`${BASE_URL}/v1/entries/batch`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({
+        items: Array.from({ length: 501 }, (_, idx) => ({
+          id: `00000000-0000-0000-0000-${String(idx).padStart(12, "0")}`,
+          status: "done",
+        })),
+      }),
+    });
+    expect(tooManyRes.status).toBe(422);
+
+    const dupRes = await app.request(`${BASE_URL}/v1/entries/batch`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({
+        items: [
+          { id: e1.id, status: "open" },
+          { id: e1.id, status: "done" },
+        ],
+      }),
+    });
+    expect(dupRes.status).toBe(422);
+    const dupProblem = await dupRes.json();
+    expect(dupProblem.errors).toEqual([{ pointer: "#/items/1/id", code: "duplicate-id" }]);
   });
 });

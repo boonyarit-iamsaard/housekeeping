@@ -19,6 +19,7 @@ import { getMoreSheetBadge, getNavBadge, NAV_ITEMS, NAV_SECTIONS } from "@/core/
 import { EntryDetailHost } from "@/features/entries/entry-detail-host";
 import { GlobalCaptureDialog } from "@/features/entries/global-capture-dialog";
 import { useEntryCountsQuery } from "@/features/entries/queries";
+import { UndoProvider } from "@/features/entries/undo-context";
 import { useOpenEntry } from "@/features/entries/use-open-entry";
 
 export interface AppSearch {
@@ -147,168 +148,170 @@ function AppLayout() {
   }
 
   return (
-    <div className="flex min-h-dvh">
-      {/* Desktop left sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col overflow-y-auto border-r bg-card pb-safe-0 pt-safe-0 md:flex">
-        <p className="px-5 pb-3 pt-5 text-sm font-semibold">Housekeeping</p>
+    <UndoProvider>
+      <div className="flex min-h-dvh">
+        {/* Desktop left sidebar */}
+        <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col overflow-y-auto border-r bg-card pb-safe-0 pt-safe-0 md:flex">
+          <p className="px-5 pb-3 pt-5 text-sm font-semibold">Housekeeping</p>
 
-        <nav className="flex-1 space-y-5 px-2.5 pb-4" aria-label="Main navigation">
-          {NAV_SECTIONS.map((section) => {
-            const items = NAV_ITEMS.filter((item) => item.section === section.id);
-            return (
-              <div key={section.id}>
-                {section.heading ? (
-                  <p className="px-2.5 pb-1 text-xs text-muted-foreground">{section.heading}</p>
-                ) : null}
+          <nav className="flex-1 space-y-5 px-2.5 pb-4" aria-label="Main navigation">
+            {NAV_SECTIONS.map((section) => {
+              const items = NAV_ITEMS.filter((item) => item.section === section.id);
+              return (
+                <div key={section.id}>
+                  {section.heading ? (
+                    <p className="px-2.5 pb-1 text-xs text-muted-foreground">{section.heading}</p>
+                  ) : null}
 
-                {items.map((item) => (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    activeProps={{
-                      className:
-                        "bg-secondary text-secondary-foreground font-medium hover:bg-secondary",
-                    }}
-                    className="flex h-8 items-center justify-between rounded-md px-2.5 text-sm transition-colors hover:bg-muted"
-                  >
-                    <NavRowContent
-                      item={item}
-                      badge={getNavBadge(item, badgeCounts)}
-                      variant="sidebar"
-                    />
-                  </Link>
-                ))}
-              </div>
-            );
-          })}
-        </nav>
+                  {items.map((item) => (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      activeProps={{
+                        className:
+                          "bg-secondary text-secondary-foreground font-medium hover:bg-secondary",
+                      }}
+                      className="flex h-8 items-center justify-between rounded-md px-2.5 text-sm transition-colors hover:bg-muted"
+                    >
+                      <NavRowContent
+                        item={item}
+                        badge={getNavBadge(item, badgeCounts)}
+                        variant="sidebar"
+                      />
+                    </Link>
+                  ))}
+                </div>
+              );
+            })}
+          </nav>
 
-        <div className="space-y-2 border-t p-3">
-          <p className="truncate px-1 text-xs text-muted-foreground">{session.user.email}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-full justify-start"
-            onClick={handleSignOut}
-            disabled={signingOut}
-          >
-            <LogOut className="size-4" />
-            {signingOut ? "Signing out..." : "Sign out"}
-          </Button>
+          <div className="space-y-2 border-t p-3">
+            <p className="truncate px-1 text-xs text-muted-foreground">{session.user.email}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full justify-start"
+              onClick={handleSignOut}
+              disabled={signingOut}
+            >
+              <LogOut className="size-4" />
+              {signingOut ? "Signing out..." : "Sign out"}
+            </Button>
+          </div>
+        </aside>
+
+        {/* Main content area */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="z-20 flex items-center justify-between bg-background px-4 pb-2 pt-safe-5 md:sticky md:top-0 md:h-[calc(3.5rem+env(safe-area-inset-top))] md:border-b md:px-6 md:pb-0 md:pt-safe-0">
+            <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight md:text-base md:font-semibold">
+              {currentItem?.label}
+            </h1>
+            <Button
+              type="button"
+              size="sm"
+              className="hidden md:inline-flex"
+              onClick={() => setCaptureOpen(true)}
+            >
+              <Plus className="size-4" />
+              New entry
+            </Button>
+          </header>
+
+          <main className="flex-1 pb-safe-36 md:pb-safe-6">
+            <Outlet />
+          </main>
         </div>
-      </aside>
 
-      {/* Main content area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="z-20 flex items-center justify-between bg-background px-4 pb-2 pt-safe-5 md:sticky md:top-0 md:h-[calc(3.5rem+env(safe-area-inset-top))] md:border-b md:px-6 md:pb-0 md:pt-safe-0">
-          <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight md:text-base md:font-semibold">
-            {currentItem?.label}
-          </h1>
-          <Button
-            type="button"
-            size="sm"
-            className="hidden md:inline-flex"
-            onClick={() => setCaptureOpen(true)}
-          >
-            <Plus className="size-4" />
-            New entry
-          </Button>
-        </header>
+        <EntryDetailHost entryId={openEntryId} onClose={closeEntry} />
 
-        <main className="flex-1 pb-safe-36 md:pb-safe-6">
-          <Outlet />
-        </main>
-      </div>
-
-      <EntryDetailHost entryId={openEntryId} onClose={closeEntry} />
-
-      {/* Phone floating + global capture button */}
-      <button
-        type="button"
-        aria-label="Capture entry"
-        onClick={() => setCaptureOpen(true)}
-        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-40 flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95 md:hidden"
-      >
-        <Plus className="size-6" />
-      </button>
-
-      {/* Phone bottom navigation bar */}
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-4 border-t bg-background px-safe pb-safe-0 md:hidden"
-      >
-        {mobileBarItems.map((item) => (
-          <Link
-            key={item.to}
-            to={item.to}
-            activeProps={{ className: "text-primary font-semibold" }}
-            className="flex flex-col items-center justify-center gap-1 text-[11px] text-muted-foreground"
-          >
-            <MobileTabIcon icon={item.icon} badge={getNavBadge(item, badgeCounts)} />
-            <span>{item.label}</span>
-          </Link>
-        ))}
-
+        {/* Phone floating + global capture button */}
         <button
           type="button"
-          aria-label="More"
-          aria-expanded={moreOpen}
-          onClick={() => setMoreOpen(true)}
-          className={cn(
-            "flex flex-col items-center justify-center gap-1 text-[11px]",
-            currentItem?.mobilePlacement === "more"
-              ? "font-semibold text-primary"
-              : "text-muted-foreground",
-          )}
+          aria-label="Capture entry"
+          onClick={() => setCaptureOpen(true)}
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-40 flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95 md:hidden"
         >
-          <MobileTabIcon icon={MoreHorizontal} badge={moreBadge} />
-          <span>More</span>
+          <Plus className="size-6" />
         </button>
-      </nav>
 
-      {/* Phone More menu sheet */}
-      <ModalOverlay
-        open={moreOpen}
-        onClose={() => setMoreOpen(false)}
-        ariaLabel="More views"
-        backdropClassName="items-end justify-center"
-        panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl bg-background px-4 pb-safe-8 pt-3 shadow-xl"
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">More views</h2>
-          <button
-            type="button"
-            aria-label="Close more views"
-            onClick={() => setMoreOpen(false)}
-            className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-
-        <div className="divide-y">
-          {mobileMoreItems.map((item) => (
+        {/* Phone bottom navigation bar */}
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-4 border-t bg-background px-safe pb-safe-0 md:hidden"
+        >
+          {mobileBarItems.map((item) => (
             <Link
               key={item.to}
               to={item.to}
-              onClick={() => setMoreOpen(false)}
-              className="flex h-13 items-center justify-between text-base"
+              activeProps={{ className: "text-primary font-semibold" }}
+              className="flex flex-col items-center justify-center gap-1 text-[11px] text-muted-foreground"
             >
-              <NavRowContent item={item} badge={getNavBadge(item, badgeCounts)} variant="sheet" />
+              <MobileTabIcon icon={item.icon} badge={getNavBadge(item, badgeCounts)} />
+              <span>{item.label}</span>
             </Link>
           ))}
-        </div>
 
-        <div className="flex items-center justify-between gap-3 border-t pt-4">
-          <p className="truncate text-sm text-muted-foreground">{session.user.email}</p>
-          <Button variant="outline" size="sm" onClick={handleSignOut} disabled={signingOut}>
-            <LogOut className="size-4" />
-            {signingOut ? "Signing out..." : "Sign out"}
-          </Button>
-        </div>
-      </ModalOverlay>
+          <button
+            type="button"
+            aria-label="More"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen(true)}
+            className={cn(
+              "flex flex-col items-center justify-center gap-1 text-[11px]",
+              currentItem?.mobilePlacement === "more"
+                ? "font-semibold text-primary"
+                : "text-muted-foreground",
+            )}
+          >
+            <MobileTabIcon icon={MoreHorizontal} badge={moreBadge} />
+            <span>More</span>
+          </button>
+        </nav>
 
-      <GlobalCaptureDialog open={captureOpen} onClose={() => setCaptureOpen(false)} />
-    </div>
+        {/* Phone More menu sheet */}
+        <ModalOverlay
+          open={moreOpen}
+          onClose={() => setMoreOpen(false)}
+          ariaLabel="More views"
+          backdropClassName="items-end justify-center"
+          panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl bg-background px-4 pb-safe-8 pt-3 shadow-xl"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">More views</h2>
+            <button
+              type="button"
+              aria-label="Close more views"
+              onClick={() => setMoreOpen(false)}
+              className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+
+          <div className="divide-y">
+            {mobileMoreItems.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => setMoreOpen(false)}
+                className="flex h-13 items-center justify-between text-base"
+              >
+                <NavRowContent item={item} badge={getNavBadge(item, badgeCounts)} variant="sheet" />
+              </Link>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between gap-3 border-t pt-4">
+            <p className="truncate text-sm text-muted-foreground">{session.user.email}</p>
+            <Button variant="outline" size="sm" onClick={handleSignOut} disabled={signingOut}>
+              <LogOut className="size-4" />
+              {signingOut ? "Signing out..." : "Sign out"}
+            </Button>
+          </div>
+        </ModalOverlay>
+
+        <GlobalCaptureDialog open={captureOpen} onClose={() => setCaptureOpen(false)} />
+      </div>
+    </UndoProvider>
   );
 }
