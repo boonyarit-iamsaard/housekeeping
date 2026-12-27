@@ -26,6 +26,7 @@ import {
   getLocalToday,
 } from "@/features/entries/dates";
 import { useCalendarEntriesQuery } from "@/features/entries/queries";
+import { useMoveCalendarEntry } from "@/features/entries/use-move-calendar-entry";
 import { useOpenEntry } from "@/features/entries/use-open-entry";
 import { ViewFilters } from "@/features/entries/view-filters";
 
@@ -106,16 +107,18 @@ function CalendarPage() {
     areaId: areaId || undefined,
     tagId: tagId || undefined,
   });
+  const { entries, pendingMoves, moveError, dismissMoveError, moveEntry } =
+    useMoveCalendarEntry(data);
 
   const organized = useMemo(
     () =>
-      data === undefined
+      entries === undefined
         ? null
-        : organizeCalendarEntries(data, {
+        : organizeCalendarEntries(entries, {
             days,
             months: mode === "week" ? getCalendarRangeMonths(start, end) : [month],
           }),
-    [data, days, mode, start, end, month],
+    [entries, days, mode, start, end, month],
   );
 
   function updateSearch(patch: Readonly<Partial<CalendarSearch>>) {
@@ -221,6 +224,15 @@ function CalendarPage() {
         </div>
       ) : null}
 
+      {moveError !== null ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3 px-4 py-2 md:px-6">
+          <p className="text-sm text-destructive">{moveError}</p>
+          <Button type="button" variant="outline" size="sm" onClick={dismissMoveError}>
+            Dismiss
+          </Button>
+        </div>
+      ) : null}
+
       {isLoading ? (
         <p className="px-4 pt-4 text-sm text-muted-foreground md:px-6">Loading...</p>
       ) : null}
@@ -230,8 +242,10 @@ function CalendarPage() {
           today={today}
           organized={organized}
           openEntryId={openEntryId}
+          pendingMoves={pendingMoves}
           onOpenEntry={openEntry}
           onAddEntry={setAddingTo}
+          onMoveEntry={moveEntry}
         />
       ) : null}
 

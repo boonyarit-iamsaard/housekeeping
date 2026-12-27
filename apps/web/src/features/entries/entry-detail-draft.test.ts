@@ -3,6 +3,7 @@ import type { Entry } from "@/core/api/generated/types.gen";
 import {
   createEntryDetailDraft,
   isEntryDetailDraftDirty,
+  rebaseEntryDetailDraftDate,
   toUpdateEntryRequest,
 } from "./entry-detail-draft";
 
@@ -114,6 +115,27 @@ describe("isEntryDetailDraftDirty", () => {
     const edited = { ...base, title: "Changed" };
     expect(isEntryDetailDraftDirty(entry, edited)).toBe(true);
     expect(isEntryDetailDraftDirty(entry, { ...edited, title: entry.title })).toBe(false);
+  });
+});
+
+describe("rebaseEntryDetailDraftDate", () => {
+  const baseline = makeEntry({ date: "2026-04-15", time: null });
+  const next = makeEntry({ date: "2026-05", time: null });
+
+  it("takes the newer Date and keeps the other unsaved edits", () => {
+    const draft = { ...createEntryDetailDraft(baseline), title: "Changed" };
+    expect(rebaseEntryDetailDraftDate({ draft, baseline, next })).toEqual({
+      ...draft,
+      dateDraft: { precision: "month", date: "2026-05" },
+    });
+  });
+
+  it("keeps a Date the owner has edited", () => {
+    const draft = {
+      ...createEntryDetailDraft(baseline),
+      dateDraft: { precision: "day" as const, date: "2026-04-20", time: "" },
+    };
+    expect(rebaseEntryDetailDraftDate({ draft, baseline, next })).toEqual(draft);
   });
 });
 

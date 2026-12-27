@@ -7,7 +7,11 @@ import { useEscapeLayer } from "@/core/ui/escape-stack";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
 import { useMediaQuery } from "@/core/ui/use-media-query";
 import type { EntryDetailDraft } from "./entry-detail-draft";
-import { createEntryDetailDraft, isEntryDetailDraftDirty } from "./entry-detail-draft";
+import {
+  createEntryDetailDraft,
+  isEntryDetailDraftDirty,
+  rebaseEntryDetailDraftDate,
+} from "./entry-detail-draft";
 import { EntryDetailForm } from "./entry-detail-form";
 import { isEntryNotFoundProblem, useEntryQuery } from "./queries";
 import type { CloseEntryOptions } from "./use-open-entry";
@@ -51,6 +55,17 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
         draft: createEntryDetailDraft(entry),
         confirmingDelete: false,
         errorMessage: null,
+      });
+    } else if (session.baseline.date !== entry.date || session.baseline.time !== entry.time) {
+      // Dragged in Calendar while other edits are unsaved: saving must not put the old Date back.
+      setSession({
+        ...session,
+        baseline: { ...session.baseline, date: entry.date, time: entry.time },
+        draft: rebaseEntryDetailDraftDate({
+          draft: session.draft,
+          baseline: session.baseline,
+          next: entry,
+        }),
       });
     }
   }
