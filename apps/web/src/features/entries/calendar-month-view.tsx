@@ -1,10 +1,11 @@
 import type { CalendarDayAppearance, CalendarDayBucket } from "@housekeeping/domain/calendar";
-import { isClosedEntryStatus, isDeadlineUrgent } from "@housekeeping/domain/entry";
-import { AlertTriangle, Calendar, Clock, FileText, X } from "lucide-react";
+import { isClosedEntryStatus } from "@housekeeping/domain/entry";
+import { X } from "lucide-react";
 import { useState } from "react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
+import { CalendarEntryButton } from "./calendar-entry-button";
 import { formatFullDayHeading, formatWeekdayShort } from "./dates";
 
 const MAX_CELL_ENTRIES = 3;
@@ -19,86 +20,6 @@ export interface CalendarMonthViewProps {
   openEntryId: string | undefined;
   onSelectDay: (day: string) => void;
   onOpenEntry: (id: string) => void;
-}
-
-function renderEntryLeadingIcon({
-  entry,
-  isDeadline,
-  closed,
-}: Readonly<{ entry: Entry; isDeadline: boolean; closed: boolean }>) {
-  if (isDeadline) {
-    return (
-      <AlertTriangle
-        className={cn("size-3 shrink-0", closed ? "text-muted-foreground" : "text-destructive")}
-        aria-label="Deadline"
-      />
-    );
-  }
-  if (entry.type === "event") {
-    return <Calendar className="size-3 shrink-0 text-primary" aria-label="Event" />;
-  }
-  if (entry.type === "note") {
-    return <FileText className="size-3 shrink-0 text-muted-foreground" aria-label="Note" />;
-  }
-  return null;
-}
-
-function CalendarEntryButton({
-  appearance,
-  today,
-  selected,
-  compact = false,
-  onSelect,
-}: Readonly<{
-  appearance: CalendarDayAppearance<Entry>;
-  today: string;
-  selected: boolean;
-  compact?: boolean;
-  onSelect: () => void;
-}>) {
-  const { entry, isDeadline, isDate } = appearance;
-  const closed = isClosedEntryStatus(entry.status);
-  const urgentDeadline =
-    isDeadline &&
-    !closed &&
-    isDeadlineUrgent({
-      status: entry.status,
-      deadline: entry.deadline,
-      today,
-    });
-
-  return (
-    <button
-      type="button"
-      data-entry-trigger={entry.id}
-      aria-current={selected ? "true" : undefined}
-      onClick={onSelect}
-      className={cn(
-        "flex w-full min-w-0 items-center gap-1.5 rounded text-left transition-colors",
-        compact ? "px-1.5 py-0.5 text-xs" : "px-3 py-2 text-sm",
-        selected && "bg-secondary/70",
-        !selected &&
-          entry.type === "event" &&
-          !closed &&
-          "bg-secondary/50 text-secondary-foreground hover:bg-secondary/70",
-        !selected && (entry.type !== "event" || closed) && "hover:bg-muted",
-        isDeadline && !closed && (urgentDeadline ? "text-destructive" : "text-foreground"),
-      )}
-    >
-      {renderEntryLeadingIcon({ entry, isDeadline, closed })}
-
-      {isDate && entry.time !== null ? (
-        <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground">
-          {!compact ? <Clock className="size-3" /> : null}
-          {entry.time}
-        </span>
-      ) : null}
-
-      <span className={cn("truncate", closed && "text-muted-foreground line-through")}>
-        {isDeadline ? `Deadline: ${entry.title}` : entry.title}
-      </span>
-    </button>
-  );
 }
 
 function AnyDayEntryList({
@@ -317,7 +238,7 @@ export function CalendarMonthView({
                           appearance={item}
                           today={today}
                           selected={item.entry.id === openEntryId}
-                          compact
+                          variant="cell"
                           onSelect={() => onOpenEntry(item.entry.id)}
                         />
                       </li>
@@ -337,7 +258,7 @@ export function CalendarMonthView({
                           appearance={item}
                           today={today}
                           selected={item.entry.id === openEntryId}
-                          compact
+                          variant="cell"
                           onSelect={() => onOpenEntry(item.entry.id)}
                         />
                       </li>

@@ -69,3 +69,11 @@ export function formatFullDayHeading(isoDate: string): string {
     month: "long",
   }).format(toLocalCalendarDate(isoDate));
 }
+
+export function formatDayRangeHeading(startIsoDate: string, endIsoDate: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).formatRange(toLocalCalendarDate(startIsoDate), toLocalCalendarDate(endIsoDate));
+}

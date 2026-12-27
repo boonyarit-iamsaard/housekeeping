@@ -5,6 +5,7 @@ import {
   getCalendarEntryAppearances,
   getCalendarMonthGridDays,
   getCalendarRangeMonths,
+  getCalendarWeekDays,
   isFixedOnCalendarDay,
   organizeCalendarEntries,
   startOfCalendarWeek,
@@ -37,6 +38,19 @@ describe("calendar week and month boundaries", () => {
     expect(startOfCalendarWeek("2026-04-19")).toBe("2026-04-13");
     // Cross-year: 2026-01-01 is Thursday -> week starts 2025-12-29
     expect(startOfCalendarWeek("2026-01-01")).toBe("2025-12-29");
+  });
+
+  it("lists the Monday-to-Sunday days of the week holding a date", () => {
+    // 2026-05-03 is the Sunday of a week that starts in April
+    expect(getCalendarWeekDays("2026-05-03")).toEqual([
+      "2026-04-27",
+      "2026-04-28",
+      "2026-04-29",
+      "2026-04-30",
+      "2026-05-01",
+      "2026-05-02",
+      "2026-05-03",
+    ]);
   });
 
   it("builds whole Monday-first month grids (28, 35, or 42 days)", () => {
