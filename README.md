@@ -54,6 +54,11 @@ other than the demo account (`demo@housekeeping.localhost`); pass
 demo account on re-run and prints its email and fixed fake password. Run
 `pnpm db:fresh --seed` to reset the database and seed it in one step.
 
+## Code quality scan
+
+`pnpm sonar:scan` runs an optional SonarQube scan and exports its findings; see
+[docs/development/local-sonar-scan.md](docs/development/local-sonar-scan.md).
+
 ## Layout
 
 | Path                | Contents                                                           |

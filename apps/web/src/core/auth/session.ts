@@ -23,7 +23,7 @@ export function sessionQuery() {
 }
 
 export function readSession(queryClient: QueryClient): Promise<Session | null> {
-  return queryClient.fetchQuery({ ...sessionQuery(), staleTime: "static" });
+  return queryClient.query({ ...sessionQuery(), staleTime: "static" });
 }
 
 /**

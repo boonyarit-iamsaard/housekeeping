@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Calendar, Hourglass, Plus, Sparkles, X } from "lucide-react";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,7 +88,7 @@ export function QuickCapture({
     setErrorMessage(null);
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = title.trim();
     if (trimmed.length === 0 || createMutation.isPending) {

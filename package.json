@@ -36,10 +36,13 @@
     "db:seed": "pnpm --filter @housekeeping/seed db:seed",
     "db:studio": "pnpm --filter @housekeeping/database db:studio",
     "password:reset": "pnpm --filter @housekeeping/server password:reset",
+    "sonar:scan": "tsx scripts/sonar-scan.ts",
+    "sonar:clean": "tsx scripts/sonar-clean.ts",
     "prepare": "husky || true",
     "security:audit": "pnpm audit --audit-level moderate && pnpm audit signatures"
   },
   "devDependencies": {
+    "@sonar/scan": "^5.1.0",
     "@types/node": "^24",
     "husky": "^9.1.7",
     "markdownlint-cli": "0.50.1",

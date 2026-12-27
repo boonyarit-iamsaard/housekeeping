@@ -13,6 +13,10 @@ test-results/
 playwright-report/
 apps/web/shots/
 
+# Local Sonar scan
+/.sonar-reports/
+/.scannerwork/
+
 # Editor and OS files
 .idea/
 .DS_Store

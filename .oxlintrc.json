@@ -7,6 +7,8 @@
     ".turbo/**",
     "test-results/**",
     "playwright-report/**",
+    ".sonar-reports/**",
+    ".scannerwork/**",
     "**/routeTree.gen.ts",
     "**/openapi.gen.ts",
     "packages/database/drizzle/meta/**",
@@ -33,7 +35,17 @@
     "unicorn/prefer-node-protocol": "error",
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }],
-    "react/self-closing-comp": "error"
+    "react/self-closing-comp": "error",
+    "react/no-unstable-nested-components": "error",
+    "react/exhaustive-deps": "error",
+    "react/function-component-definition": "error",
+    "typescript/no-deprecated": "error",
+    "typescript/no-unsafe-type-assertion": "error",
+    "typescript/prefer-as-const": "error",
+    "default-param-last": "error",
+    "one-var": ["error", "never"],
+    "unicorn/prefer-number-properties": "error",
+    "oxc/no-barrel-file": ["error", { "threshold": 0 }]
   },
   "overrides": [
     {
@@ -64,6 +76,72 @@
       "rules": {
         "unicorn/filename-case": "off",
         "react/only-export-components": "off"
+      }
+    },
+    {
+      "files": ["apps/web/src/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "(^|/)\\.\\.(/|$)",
+                "message": "Use ./ for a module in the same directory and the @/ alias for anything else."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    // The last matching override replaces the rule's options, so this one repeats the parent pattern.
+    {
+      "files": ["apps/web/src/{components,core}/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "(^|/)\\.\\.(/|$)",
+                "message": "Use ./ for a module in the same directory and the @/ alias for anything else."
+              },
+              {
+                "regex": "^@/features(/|$)",
+                "message": "components and core never import features. Move the code into components or core, or pass it in from the feature."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/src/**/*.{ts,tsx}"],
+      "excludeFiles": ["apps/web/src/features/entries/queries.ts", "**/*.test.{ts,tsx}"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "invalidateQueries",
+            "message": "Only features/entries/queries.ts changes cached reads. Call one of its mutation hooks, or add the cache change there."
+          },
+          {
+            "property": "removeQueries",
+            "message": "Only features/entries/queries.ts changes cached reads. Call one of its mutation hooks, or add the cache change there."
+          },
+          {
+            "property": "resetQueries",
+            "message": "Only features/entries/queries.ts changes cached reads. Call one of its mutation hooks, or add the cache change there."
+          },
+          {
+            "property": "setQueryData",
+            "message": "Only features/entries/queries.ts changes cached reads. Call one of its mutation hooks, or add the cache change there."
+          },
+          {
+            "property": "setQueriesData",
+            "message": "Only features/entries/queries.ts changes cached reads. Call one of its mutation hooks, or add the cache change there."
+          }
+        ]
       }
     }
   ]

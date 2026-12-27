@@ -110,6 +110,10 @@ The development machine runs out of memory before CPU, and containers share a
 test suite: never run two at once, nor two copies of one (including across
 parallel subagents).
 
+A local Sonar scan (`pnpm sonar:scan`) runs alone: never beside tests, builds,
+another scan, or any other container-backed task. See
+[docs/development/local-sonar-scan.md](docs/development/local-sonar-scan.md).
+
 ## Agent skills
 
 ### Issue tracker
