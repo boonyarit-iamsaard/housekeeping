@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import type { Entry, EntryType } from "@/core/api/generated/types.gen";
-import { EntryDetailSheet } from "@/features/entries/entry-detail-sheet";
+import type { EntryType } from "@/core/api/generated/types.gen";
 import { EntryRow } from "@/features/entries/entry-row";
 import { LoadMoreButton } from "@/features/entries/load-more-button";
 import type { AllStatusFilter } from "@/features/entries/queries";
 import { useAllEntriesInfiniteQuery } from "@/features/entries/queries";
+import { useOpenEntry } from "@/features/entries/use-open-entry";
 import { ViewFilters } from "@/features/entries/view-filters";
 import { ViewStatus } from "@/features/entries/view-status";
 
@@ -33,7 +33,7 @@ function AllPage() {
   const [typeFilter, setTypeFilter] = useState<EntryType | "">("");
   const [areaId, setAreaId] = useState("");
   const [tagId, setTagId] = useState("");
-  const [selectedEntry, setSelectedEntry] = useState<Entry | null>(null);
+  const { openEntryId, openEntry } = useOpenEntry();
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -164,7 +164,11 @@ function AllPage() {
           <ul className="divide-y border-b" aria-label="All entries">
             {entries.map((entry) => (
               <li key={entry.id}>
-                <EntryRow entry={entry} onSelect={setSelectedEntry} />
+                <EntryRow
+                  entry={entry}
+                  selected={entry.id === openEntryId}
+                  onSelect={(selected) => openEntry(selected.id)}
+                />
               </li>
             ))}
           </ul>
@@ -174,8 +178,6 @@ function AllPage() {
           ) : null}
         </div>
       ) : null}
-
-      <EntryDetailSheet entry={selectedEntry} onClose={() => setSelectedEntry(null)} />
     </div>
   );
 }

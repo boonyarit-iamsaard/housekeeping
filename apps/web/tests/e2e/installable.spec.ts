@@ -95,7 +95,7 @@ test("controls stay inside the phone's safe areas", async ({ page }) => {
   await page.getByLabel("Entry title").fill("Water the plants");
   await page.getByLabel("Entry title").press("Enter");
   await page.getByText("Water the plants").click();
-  const detail = page.getByRole("dialog", { name: "Edit entry" });
+  const detail = page.getByRole("dialog", { name: "Entry details" });
   async function scrollDetail(top: number) {
     await detail.evaluate((node, y) => node.firstElementChild?.scrollTo(0, y), top);
   }

@@ -1,0 +1,236 @@
+import { useBlocker } from "@tanstack/react-router";
+import { X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import type { Entry } from "@/core/api/generated/types.gen";
+import { ApiProblemError } from "@/core/api/http";
+import { useEscapeLayer } from "@/core/ui/escape-stack";
+import { ModalOverlay } from "@/core/ui/modal-overlay";
+import { useMediaQuery } from "@/core/ui/use-media-query";
+import type { EntryDetailDraft } from "./entry-detail-draft";
+import { createEntryDetailDraft, isEntryDetailDraftDirty } from "./entry-detail-draft";
+import { EntryDetailForm } from "./entry-detail-form";
+import { useEntryQuery } from "./queries";
+import type { CloseEntryOptions } from "./use-open-entry";
+
+export interface EntryDetailHostProps {
+  entryId: string | undefined;
+  onClose: (options?: Readonly<CloseEntryOptions>) => void;
+}
+
+interface DraftSession {
+  baseline: Entry;
+  draft: EntryDetailDraft;
+  confirmingDelete: boolean;
+  errorMessage: string | null;
+}
+
+function isNotFoundProblem(error: unknown): boolean {
+  return (
+    error instanceof ApiProblemError &&
+    (error.problem.status === 404 || error.problem.status === 400)
+  );
+}
+
+export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostProps>) {
+  const isDocked = useMediaQuery("(min-width: 80rem)");
+  const { data: entry, isLoading, error, refetch } = useEntryQuery(entryId);
+  const [session, setSession] = useState<DraftSession | null>(null);
+  const bypassBlockRef = useRef(false);
+  const prevEntryIdRef = useRef<string | undefined>(undefined);
+
+  // Reset bypass flag when switching entries or closing.
+  useEffect(() => {
+    bypassBlockRef.current = false;
+  }, [entryId]);
+
+  // Synchronize draft session with the fetched entry while preserving unsaved edits.
+  if (entryId === undefined && session !== null) {
+    setSession(null);
+  } else if (entry !== undefined && entry.id === entryId) {
+    if (session === null || session.baseline.id !== entry.id) {
+      setSession({
+        baseline: entry,
+        draft: createEntryDetailDraft(entry),
+        confirmingDelete: false,
+        errorMessage: null,
+      });
+    } else if (
+      session.baseline.updatedAt !== entry.updatedAt &&
+      !isEntryDetailDraftDirty(session.baseline, session.draft)
+    ) {
+      setSession({
+        baseline: entry,
+        draft: createEntryDetailDraft(entry),
+        confirmingDelete: false,
+        errorMessage: null,
+      });
+    }
+  }
+
+  const activeSession = session !== null && session.baseline.id === entryId ? session : null;
+  const isDirty =
+    activeSession !== null && isEntryDetailDraftDirty(activeSession.baseline, activeSession.draft);
+
+  const blocker = useBlocker({
+    shouldBlockFn: () => isDirty && !bypassBlockRef.current,
+    withResolver: true,
+    enableBeforeUnload: isDirty,
+  });
+
+  // Escape closes the docked pane when no modal/popover/listbox is stacked above it.
+  useEscapeLayer(isDocked && entryId !== undefined, () => {
+    onClose();
+  });
+
+  // Return focus to the row trigger when details close.
+  useEffect(() => {
+    const prevId = prevEntryIdRef.current;
+    prevEntryIdRef.current = entryId;
+    if (prevId !== undefined && entryId === undefined) {
+      requestAnimationFrame(() => {
+        if (document.querySelector("dialog[open]") !== null) {
+          return;
+        }
+        const trigger = document.querySelector<HTMLElement>(
+          `[data-entry-trigger="${CSS.escape(prevId)}"]`,
+        );
+        trigger?.focus();
+      });
+    }
+  }, [entryId]);
+
+  function handleSaved() {
+    bypassBlockRef.current = true;
+    onClose();
+  }
+
+  function handleDeleted() {
+    bypassBlockRef.current = true;
+    onClose({ replace: true });
+  }
+
+  function renderContent() {
+    return (
+      <div className="flex min-h-full flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold">Entry details</h2>
+          <button
+            type="button"
+            aria-label="Close entry details"
+            onClick={() => onClose()}
+            className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        {activeSession !== null ? (
+          <EntryDetailForm
+            entry={activeSession.baseline}
+            draft={activeSession.draft}
+            isDirty={isDirty}
+            confirmingDelete={activeSession.confirmingDelete}
+            errorMessage={activeSession.errorMessage}
+            onChangeDraft={(updater) =>
+              setSession((prev) => (prev === null ? prev : { ...prev, draft: updater(prev.draft) }))
+            }
+            onChangeConfirmingDelete={(confirmingDelete) =>
+              setSession((prev) => (prev === null ? prev : { ...prev, confirmingDelete }))
+            }
+            onChangeErrorMessage={(errorMessage) =>
+              setSession((prev) => (prev === null ? prev : { ...prev, errorMessage }))
+            }
+            onSaved={handleSaved}
+            onDeleted={handleDeleted}
+            onClose={() => onClose()}
+          />
+        ) : null}
+
+        {activeSession === null && isLoading ? (
+          <p className="text-sm text-muted-foreground">Loading entry...</p>
+        ) : null}
+
+        {activeSession === null && error && isNotFoundProblem(error) ? (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Entry not found. It may have been deleted or the link may be invalid.
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={() => onClose()}>
+              Close
+            </Button>
+          </div>
+        ) : null}
+
+        {activeSession === null && error && !isNotFoundProblem(error) ? (
+          <div className="space-y-3">
+            <p className="text-sm text-destructive">{error.message}</p>
+            <div className="flex gap-2">
+              <Button type="button" size="sm" onClick={() => refetch()}>
+                Retry
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => onClose()}>
+                Close
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {isDocked && entryId !== undefined ? (
+        <aside
+          aria-label="Entry details"
+          className="sticky top-0 h-dvh w-96 shrink-0 overflow-y-auto border-l bg-background p-5 pb-safe-5"
+        >
+          {renderContent()}
+        </aside>
+      ) : null}
+
+      {!isDocked ? (
+        <ModalOverlay
+          open={entryId !== undefined}
+          onClose={() => onClose()}
+          ariaLabel="Entry details"
+          backdropClassName="items-end justify-end md:items-stretch"
+          panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl bg-background p-5 pb-safe-5 shadow-xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:border-l"
+        >
+          {renderContent()}
+        </ModalOverlay>
+      ) : null}
+
+      <ModalOverlay
+        open={blocker.status === "blocked"}
+        onClose={() => blocker.reset?.()}
+        ariaLabel="Unsaved changes"
+        backdropClassName="items-center justify-center p-4"
+        panelClassName="w-full max-w-sm rounded-xl border bg-background p-5 shadow-xl"
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <h2 className="text-base font-semibold">Unsaved changes</h2>
+            <p className="text-sm text-muted-foreground">
+              You have unsaved edits to this entry. Discard them?
+            </p>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => blocker.reset?.()}>
+              Keep editing
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => blocker.proceed?.()}
+            >
+              Discard changes
+            </Button>
+          </div>
+        </div>
+      </ModalOverlay>
+    </>
+  );
+}

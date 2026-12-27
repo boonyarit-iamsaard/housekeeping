@@ -11,7 +11,9 @@ async function createStaleEntry(page: Page, title: string) {
   await expect(page.getByText(title)).toBeVisible();
 
   await page.getByText(title).click();
-  const detail = page.getByRole("dialog", { name: "Edit entry" });
+  const detail = page
+    .getByRole("complementary", { name: "Entry details" })
+    .or(page.getByRole("dialog", { name: "Entry details" }));
   await expect(detail).toBeVisible();
   await detail.getByLabel("Date value").fill(tenDaysAgo);
   await detail.getByRole("button", { name: "Save" }).click();
@@ -169,11 +171,15 @@ test("mobile weekly reset: More menu badge, navigation links, and 1-tap Drop", a
   await expect(moreSheet.getByRole("link", { name: "All" })).toBeVisible();
   await expect(moreSheet.getByRole("link", { name: "Areas" })).toBeVisible();
 
-  // Navigate to Stale, drop the entry via 1-tap inline action, and verify badge clears.
+  // Navigate to Stale, open the entry bottom sheet, drop via sheet action, and verify badge clears.
   await moreSheet.getByRole("link", { name: /Stale/ }).click();
   await expect(page).toHaveURL(/\/stale$/);
   await expect(page.getByText("Fix leaky faucet")).toBeVisible();
-  await page.getByRole("button", { name: "Drop Fix leaky faucet" }).click();
+  await page.getByText("Fix leaky faucet").click();
+  const detailSheet = page.getByRole("dialog", { name: "Entry details" });
+  await expect(detailSheet).toBeVisible();
+  await detailSheet.getByRole("button", { name: "Dropped" }).click();
+  await expect(detailSheet).toBeHidden();
   await expect(page.getByText("Fix leaky faucet")).toBeHidden();
   await expect(mobileNav.getByLabel("1 Stale")).toHaveCount(0);
 });
@@ -227,7 +233,9 @@ test("date and time precision transitions match between quick date popover and d
 
   // EntryDetailSheet: month -> day preserves the chosen non-current month as YYYY-MM-01.
   await page.getByText("Plan quarterly review").click();
-  const detail = page.getByRole("dialog", { name: "Edit entry" });
+  const detail = page
+    .getByRole("complementary", { name: "Entry details" })
+    .or(page.getByRole("dialog", { name: "Entry details" }));
   await expect(detail.getByLabel("Month value")).toHaveValue(nextMonth);
   await detail.getByRole("button", { name: "day", exact: true }).click();
   await expect(detail.getByLabel("Date value")).toHaveValue(`${nextMonth}-01`);

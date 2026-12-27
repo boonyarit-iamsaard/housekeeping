@@ -17,10 +17,11 @@ import { QuickDatePopover } from "./quick-date-popover";
 
 export interface EntryRowProps {
   entry: Entry;
+  selected?: boolean;
   onSelect: (entry: Entry) => void;
 }
 
-export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
+export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRowProps>) {
   const updateMutation = useUpdateEntryMutation();
   const today = getLocalToday();
   const isDone = entry.status === "done";
@@ -43,14 +44,19 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
   }
 
   return (
-    <div className="relative flex items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/60 md:items-center md:px-6 md:py-1.5">
+    <div
+      className={cn(
+        "relative flex items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/60 md:items-center md:px-6 md:py-1.5",
+        selected && "bg-secondary/60",
+      )}
+    >
       <button
         type="button"
         aria-label={isDone ? `Reopen ${entry.title}` : `Mark ${entry.title} done`}
         onClick={() => handleSetStatus(isDone ? "open" : "done")}
         disabled={updateMutation.isPending}
         className={cn(
-          "relative mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors after:absolute after:-inset-2.5 md:mt-0",
+          "relative mt-0.5 hidden size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors after:absolute after:-inset-2.5 md:mt-0 md:flex",
           isDone
             ? "border-primary bg-primary text-primary-foreground"
             : "border-input hover:border-primary",
@@ -61,6 +67,8 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
 
       <button
         type="button"
+        data-entry-trigger={entry.id}
+        aria-current={selected ? "true" : undefined}
         onClick={() => onSelect(entry)}
         className="min-w-0 flex-1 rounded-sm text-left md:flex md:items-center md:gap-4"
       >
@@ -147,7 +155,7 @@ export function EntryRow({ entry, onSelect }: Readonly<EntryRowProps>) {
         </div>
       </button>
 
-      <div className="flex shrink-0 items-center gap-0.5">
+      <div className="hidden shrink-0 items-center gap-0.5 md:flex">
         <QuickDatePopover
           entryTitle={entry.title}
           date={entry.date}

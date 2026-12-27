@@ -71,7 +71,7 @@ test("tag suggestions and the date menu work by keyboard", async ({ page }) => {
     await expect(page.getByText(name)).toBeVisible();
   }
 
-  const detail = page.getByRole("dialog", { name: "Edit entry" });
+  const detail = page.getByRole("complementary", { name: "Entry details" });
   await page.getByText("First entry").click();
   await detail.getByLabel("Add tag").fill("errands");
   await detail.getByLabel("Add tag").press("Enter");
@@ -98,6 +98,7 @@ test("tag suggestions and the date menu work by keyboard", async ({ page }) => {
   await expect(detail.getByLabel("Add tag")).toBeFocused();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Discard changes" }).click();
   await expect(detail).toBeHidden();
 
   const redate = page.getByRole("button", { name: "Re-date Second entry" });
@@ -128,20 +129,17 @@ test("rows stay readable at 768px and reachable behind the phone capture button"
 
   await page.setViewportSize({ width: 390, height: 500 });
   await page.goto("/today");
-  await page.getByRole("button", { name: `Drop ${names[0]}` }).focus();
+  await page.getByRole("button", { name: new RegExp(names[0]) }).focus();
   for (const name of names) {
-    const drop = page.getByRole("button", { name: `Drop ${name}` });
-    await expect(drop).toBeFocused();
-    const covered = await drop.evaluate((node) => {
+    const rowButton = page.getByRole("button", { name: new RegExp(name) });
+    await expect(rowButton).toBeFocused();
+    const covered = await rowButton.evaluate((node) => {
       const box = node.getBoundingClientRect();
       const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
       return !node.contains(top);
     });
     expect(covered, `${name} is covered`).toBe(false);
-    // Next row: done, title, date, waiting, someday, drop.
-    for (let step = 0; step < 6; step += 1) {
-      await page.keyboard.press("Tab");
-    }
+    await page.keyboard.press("Tab");
   }
 });
 

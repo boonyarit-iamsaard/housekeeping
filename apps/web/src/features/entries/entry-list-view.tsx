@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { EntryDetailSheet } from "./entry-detail-sheet";
 import { EntryRow } from "./entry-row";
 import { LoadMoreButton } from "./load-more-button";
 import type { EntryView } from "./queries";
 import { useEntriesQuery } from "./queries";
 import type { QuickCaptureStatus } from "./quick-capture";
 import { QuickCapture } from "./quick-capture";
+import { useOpenEntry } from "./use-open-entry";
 import { ViewFilters } from "./view-filters";
 import { ViewStatus } from "./view-status";
 
@@ -36,7 +36,7 @@ export function EntryListView({
 }: Readonly<EntryListViewProps>) {
   const [areaId, setAreaId] = useState("");
   const [tagId, setTagId] = useState("");
-  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
+  const { openEntryId, openEntry } = useOpenEntry();
 
   const {
     data: entries = [],
@@ -51,10 +51,6 @@ export function EntryListView({
     tagId: tagId || undefined,
   });
 
-  const selectedEntry =
-    selectedEntryId === null
-      ? null
-      : (entries.find((entry) => entry.id === selectedEntryId) ?? null);
   const hasActiveFilters = areaId.length > 0 || tagId.length > 0;
 
   return (
@@ -89,7 +85,11 @@ export function EntryListView({
           <ul className="divide-y border-b" aria-label={listAriaLabel}>
             {entries.map((entry) => (
               <li key={entry.id}>
-                <EntryRow entry={entry} onSelect={(selected) => setSelectedEntryId(selected.id)} />
+                <EntryRow
+                  entry={entry}
+                  selected={entry.id === openEntryId}
+                  onSelect={(selected) => openEntry(selected.id)}
+                />
               </li>
             ))}
           </ul>
@@ -99,8 +99,6 @@ export function EntryListView({
           ) : null}
         </div>
       ) : null}
-
-      <EntryDetailSheet entry={selectedEntry} onClose={() => setSelectedEntryId(null)} />
     </div>
   );
 }

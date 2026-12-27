@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { useEscapeLayer } from "@/core/ui/escape-stack";
 import { formatMonthHeading, getLocalToday } from "@/features/entries/dates";
-import { EntryDetailSheet } from "@/features/entries/entry-detail-sheet";
 import { EntryRow } from "@/features/entries/entry-row";
 import { LoadMoreButton } from "@/features/entries/load-more-button";
 import { useFutureLogEntriesQuery } from "@/features/entries/queries";
 import { QuickCapture } from "@/features/entries/quick-capture";
+import { useOpenEntry } from "@/features/entries/use-open-entry";
 import { ViewFilters } from "@/features/entries/view-filters";
 import { ViewStatus } from "@/features/entries/view-status";
 
@@ -24,7 +24,7 @@ function FutureLogPage() {
   const [areaId, setAreaId] = useState("");
   const [tagId, setTagId] = useState("");
   const [addingMonth, setAddingMonth] = useState<string | null>(null);
-  const [selectedEntry, setSelectedEntry] = useState<Entry | null>(null);
+  const { openEntryId, openEntry } = useOpenEntry();
 
   const { data, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } =
     useFutureLogEntriesQuery({
@@ -187,7 +187,11 @@ function FutureLogPage() {
                         <ul className="divide-y" aria-label={`${heading} entries`}>
                           {monthEntries.map((entry) => (
                             <li key={entry.id}>
-                              <EntryRow entry={entry} onSelect={setSelectedEntry} />
+                              <EntryRow
+                                entry={entry}
+                                selected={entry.id === openEntryId}
+                                onSelect={(selected) => openEntry(selected.id)}
+                              />
                             </li>
                           ))}
                         </ul>
@@ -214,8 +218,6 @@ function FutureLogPage() {
           ) : null}
         </div>
       ) : null}
-
-      <EntryDetailSheet entry={selectedEntry} onClose={() => setSelectedEntry(null)} />
     </div>
   );
 }
