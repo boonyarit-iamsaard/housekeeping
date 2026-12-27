@@ -1,23 +1,15 @@
 import { isDeadlineUrgent } from "@housekeeping/domain/entry";
-import {
-  AlertTriangle,
-  ArrowDown,
-  ArrowUp,
-  Ban,
-  Calendar,
-  Check,
-  Clock,
-  FileText,
-  Hourglass,
-  Sparkles,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import type { Entry, EntryStatus } from "@/core/api/generated/types.gen";
+import { AlertTriangle, ArrowDown, ArrowUp, Calendar, Clock, FileText } from "lucide-react";
+import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
+import { BulkActions } from "./bulk-actions";
 import { formatDisplayDate, getLocalToday } from "./dates";
 import { EntryDoneToggle, EntryRowActions } from "./entry-row-actions";
 import type { EntrySort, EntrySortColumn, SortDirection } from "./queries";
+import { STATUS_DISPLAY } from "./status-display";
+import { useBulkEntryChange } from "./use-bulk-entry-change";
 import { useEntryRowPatch } from "./use-entry-row-patch";
+import { useEntrySelection } from "./use-entry-selection";
 
 // The Area column makes room for the row actions once the table is wide enough.
 const COLUMNS: readonly { id: EntrySortColumn; label: string; className?: string }[] = [
@@ -27,14 +19,6 @@ const COLUMNS: readonly { id: EntrySortColumn; label: string; className?: string
   { id: "date", label: "Date", className: "w-21" },
   { id: "deadline", label: "Deadline", className: "w-20" },
 ];
-
-const STATUS_DISPLAY: Record<EntryStatus, { label: string; icon: LucideIcon | null }> = {
-  open: { label: "Open", icon: null },
-  waiting: { label: "Waiting", icon: Hourglass },
-  someday: { label: "Someday", icon: Sparkles },
-  done: { label: "Done", icon: Check },
-  dropped: { label: "Dropped", icon: Ban },
-};
 
 const ARIA_SORT = { asc: "ascending", desc: "descending" } as const satisfies Record<
   SortDirection,
@@ -59,37 +43,91 @@ export function EntryTable({
   sort,
   onSortChange,
 }: Readonly<EntryTableProps>) {
+  const selection = useEntrySelection(entries);
+  const bulkChange = useBulkEntryChange({
+    selected: selection.selected,
+    onChanged: selection.clear,
+  });
+  const selectedIds = new Set(selection.selected.map((entry) => entry.id));
+  const isAllSelected = selectedIds.size === entries.length;
+
   return (
-    <div className="@container">
-      <table aria-label={label} className="w-full table-fixed border-b text-left text-sm">
-        <thead className="border-b text-xs text-muted-foreground">
-          <tr>
-            <th scope="col" className="w-13">
-              <span className="sr-only">Done</span>
-            </th>
-            {COLUMNS.map((column) => (
-              <EntryColumnHeader
-                key={column.id}
-                column={column.id}
-                label={column.label}
-                className={column.className}
-                sort={sort}
-                onSortChange={onSortChange}
+    <div>
+      <BulkActions
+        selected={selection.selected}
+        isFull={selection.isFull}
+        isPending={bulkChange.isPending}
+        error={bulkChange.error}
+        onApply={bulkChange.apply}
+        onRetry={bulkChange.retry}
+        onClear={() => {
+          bulkChange.dismissError();
+          selection.clear();
+        }}
+      />
+      <div className="@container">
+        {/* The scroll margin keeps a focused control clear of the sticky bulk actions. */}
+        <table
+          aria-label={label}
+          className="w-full table-fixed border-b text-left text-sm [&_:is(button,input)]:scroll-mt-14"
+        >
+          <thead className="border-b text-xs text-muted-foreground">
+            <tr>
+              <th scope="col" className="w-10 @4xl:w-12">
+                <label className="flex h-9 items-center pl-4 @4xl:pl-6">
+                  <input
+                    ref={(input) => {
+                      if (input !== null) {
+                        input.indeterminate = selectedIds.size > 0 && !isAllSelected;
+                      }
+                    }}
+                    type="checkbox"
+                    aria-label="Select all loaded entries"
+                    checked={isAllSelected}
+                    disabled={bulkChange.isPending}
+                    onChange={() => {
+                      bulkChange.dismissError();
+                      selection.toggleAll();
+                    }}
+                    className="size-4"
+                  />
+                </label>
+              </th>
+              <th scope="col" className="w-8 @4xl:w-9">
+                <span className="sr-only">Done</span>
+              </th>
+              {COLUMNS.map((column) => (
+                <EntryColumnHeader
+                  key={column.id}
+                  column={column.id}
+                  label={column.label}
+                  className={column.className}
+                  sort={sort}
+                  onSortChange={onSortChange}
+                />
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {entries.map((entry) => (
+              <EntryTableRow
+                key={entry.id}
+                entry={entry}
+                selected={entry.id === openEntryId}
+                checked={selectedIds.has(entry.id)}
+                checkDisabled={
+                  bulkChange.isPending || (selection.isFull && !selectedIds.has(entry.id))
+                }
+                onToggleChecked={() => {
+                  bulkChange.dismissError();
+                  selection.toggle(entry);
+                }}
+                onOpen={() => onOpenEntry(entry.id)}
               />
             ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {entries.map((entry) => (
-            <EntryTableRow
-              key={entry.id}
-              entry={entry}
-              selected={entry.id === openEntryId}
-              onOpen={() => onOpenEntry(entry.id)}
-            />
-          ))}
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -147,11 +185,23 @@ function EntryColumnHeader({
 
 interface EntryTableRowProps {
   entry: Entry;
+  /** Its details are open. */
   selected: boolean;
+  /** It is part of the bulk selection. */
+  checked: boolean;
+  checkDisabled: boolean;
+  onToggleChecked: () => void;
   onOpen: () => void;
 }
 
-function EntryTableRow({ entry, selected, onOpen }: Readonly<EntryTableRowProps>) {
+function EntryTableRow({
+  entry,
+  selected,
+  checked,
+  checkDisabled,
+  onToggleChecked,
+  onOpen,
+}: Readonly<EntryTableRowProps>) {
   const { applyRowPatch, isPending } = useEntryRowPatch(entry);
   const today = getLocalToday();
   const isClosed = entry.status === "done" || entry.status === "dropped";
@@ -161,10 +211,23 @@ function EntryTableRow({ entry, selected, onOpen }: Readonly<EntryTableRowProps>
     <tr
       className={cn(
         "group/row relative transition-colors hover:bg-muted/60",
-        selected && "bg-secondary/60",
+        (selected || checked) && "bg-secondary/60",
       )}
     >
-      <td className="h-11 pl-6">
+      <td className="h-11">
+        <label className="relative z-10 flex h-10 items-center pl-4 @4xl:pl-6">
+          <input
+            type="checkbox"
+            aria-label={`Select ${entry.title}`}
+            checked={checked}
+            disabled={checkDisabled}
+            onChange={onToggleChecked}
+            className="size-4"
+          />
+        </label>
+      </td>
+
+      <td className="pl-1">
         <div className="relative z-10 w-5">
           <EntryDoneToggle entry={entry} isPending={isPending} onPatch={applyRowPatch} />
         </div>

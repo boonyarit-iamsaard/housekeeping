@@ -30,7 +30,13 @@ export async function signUpToToday(
 
 export async function seedEntries(
   page: Page,
-  entries: readonly { title: string; status?: "waiting"; date?: string; deadline?: string }[],
+  entries: readonly {
+    title: string;
+    status?: "waiting";
+    date?: string;
+    time?: string;
+    deadline?: string;
+  }[],
 ) {
   await page.evaluate(
     async ({ apiOrigin, payloads }) => {

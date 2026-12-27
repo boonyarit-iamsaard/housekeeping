@@ -3,9 +3,8 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useBatchUpdateEntriesMutation } from "./queries";
-import type { UndoAction } from "./undo-model";
+import type { EntryUndoPair, UndoAction } from "./undo-model";
 import { createEntryUndoAction } from "./undo-model";
-import type { EntryUndoPair } from "./use-undo";
 import { UndoContext } from "./use-undo";
 
 const UNDO_TIMEOUT_MS = 8000;
@@ -36,8 +35,8 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
   }, []);
 
   const showEntryUndo = useCallback(
-    (pair: Readonly<EntryUndoPair>) => {
-      const nextAction = createEntryUndoAction(pair);
+    (...pairs: readonly Readonly<EntryUndoPair>[]) => {
+      const nextAction = createEntryUndoAction(...pairs);
       if (nextAction !== null) {
         showUndo(nextAction);
       }

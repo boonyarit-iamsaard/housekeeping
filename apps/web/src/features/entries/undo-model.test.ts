@@ -97,4 +97,21 @@ describe("createEntryUndoAction", () => {
       })?.message,
     ).toBe('Updated date for "Water plants"');
   });
+
+  it("restores each entry of a bulk change to its own values and skips unchanged ones", () => {
+    const open = makeEntry({ id: "a", status: "open", date: "2026-04-15", time: "08:00" });
+    const waiting = makeEntry({ id: "b", status: "waiting", date: "2026-05" });
+    const done = makeEntry({ id: "c", status: "done", date: null });
+    const action = createEntryUndoAction(
+      ...[open, waiting, done].map((entry) => ({
+        entry,
+        next: { ...entry, status: "done" as const },
+      })),
+    );
+    expect(action?.message).toBe("Marked 2 entries done");
+    expect(action?.items).toEqual([
+      { id: "a", status: "open", date: "2026-04-15", time: "08:00" },
+      { id: "b", status: "waiting", date: "2026-05", time: null },
+    ]);
+  });
 });
