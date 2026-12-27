@@ -239,3 +239,31 @@ export function organizeCalendarEntries<T extends CalendarEntryInput>(
 
   return { byDay, byMonth };
 }
+
+/** Judged on the entry's own Date: a Fixed entry stays put, while a month list never fixes one. */
+export function canDragCalendarEntry(
+  entry: Pick<CalendarEntryInput, "status" | "type" | "date" | "time" | "deadline">,
+): boolean {
+  if ((entry.status !== "open" && entry.status !== "waiting") || entry.date === null) {
+    return false;
+  }
+  return isValidIsoMonth(entry.date) || !isFixedOnCalendarDay(entry, entry.date);
+}
+
+/** `target` is a day (`YYYY-MM-DD`) or a month's "Any day" list (`YYYY-MM`). */
+export function canDropCalendarEntry({
+  entry,
+  target,
+  today,
+}: Readonly<{
+  entry: Parameters<typeof canDragCalendarEntry>[0];
+  target: string;
+  today: string;
+}>): boolean {
+  if (!canDragCalendarEntry(entry) || target === entry.date) {
+    return false;
+  }
+  return isValidIsoMonth(target)
+    ? target >= today.slice(0, 7)
+    : isValidIsoDate(target) && target >= today;
+}

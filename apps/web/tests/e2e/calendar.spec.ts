@@ -458,3 +458,153 @@ test("a busy week scrolls to every entry and stays usable with details docked", 
   await longButton.click();
   await expect(detail.getByLabel("Title")).toHaveValue(longWord);
 });
+
+test("dragging in Week replans Planned entries, refuses the rest, and can be undone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // A Wednesday whose week holds past days, later days and two months.
+  await page.clock.setFixedTime(new Date(2026, 3, 29, 10));
+  await signUpToToday(page, { prefix: "cal-drag", name: "Calendar Drag" });
+
+  await seedEntries(page, [
+    { title: "Late chore", date: "2026-04-27" },
+    { title: "Chase quote", status: "waiting", date: "2026-04-29", deadline: "2026-05-02" },
+    { title: "Dentist", type: "event", date: "2026-04-30", time: "14:30" },
+    { title: "Filed taxes", status: "done", date: "2026-04-29" },
+    { title: "Dropped trip", status: "dropped", date: "2026-04" },
+    { title: "Street fair", type: "event", date: "2026-04" },
+  ]);
+  const patches: unknown[] = [];
+  page.on("request", (request) => {
+    // Undo goes through the batch operation instead.
+    if (request.method() === "PATCH" && !request.url().endsWith("/batch")) {
+      patches.push(request.postDataJSON());
+    }
+  });
+
+  await page.goto("/calendar");
+  const day = (date: string) => page.locator(`[data-calendar-day="${date}"]`);
+  const planned = (date: string) => page.getByRole("list", { name: `${date} Planned` });
+  const card = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
+  const april = page.getByRole("region", { name: "Any day in April 2026" });
+  const may = page.getByRole("region", { name: "Any day in May 2026" });
+  const toast = page.getByRole("status");
+
+  // Allowed targets show while dragging; past days, and the day it is on, do not take the drop.
+  await card("Late chore").hover();
+  await page.mouse.down();
+  await day("2026-04-28").hover();
+  await day("2026-04-28").hover();
+  await expect(page.locator('[data-drop="allowed"]')).toHaveCount(7);
+  await expect(page.locator('[data-drop="refused"]')).toHaveCount(1);
+  await expect(day("2026-04-28")).toHaveAttribute("data-drop", "refused");
+  await page.mouse.up();
+  await expect(page.locator("[data-drop]")).toHaveCount(0);
+  await expect(planned("2026-04-27").getByRole("button")).toHaveText(["Late chore"]);
+
+  // Fixed and closed entries, and a Deadline's own card, do not move.
+  for (const title of [/Dentist/, "Filed taxes", "Dropped trip"]) {
+    await card(title).dragTo(day("2026-05-01"));
+  }
+  await page.getByRole("button", { name: /Deadline: Chase quote/ }).dragTo(day("2026-05-01"));
+  await expect(day("2026-05-01").getByRole("button")).toHaveCount(0);
+  expect(patches).toEqual([]);
+
+  // A day to today, then Undo back to the past day.
+  await card("Late chore").dragTo(day("2026-04-29"));
+  await expect(planned("2026-04-29").getByText("Late chore")).toBeVisible();
+  await expect(toast).toContainText('Updated date for "Late chore"');
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(planned("2026-04-27").getByText("Late chore")).toBeVisible();
+
+  // A Waiting entry to a later month: only its Date changes.
+  await card("Chase quote").dragTo(may);
+  await expect(may.getByRole("button")).toHaveText(["Chase quote"]);
+  await expect(toast).toContainText('Updated date for "Chase quote"');
+  await expect(page.getByRole("button", { name: /Deadline: Chase quote/ })).toBeVisible();
+  await card("Chase quote").click();
+  const detail = page.getByRole("complementary", { name: "Entry details" });
+  await expect(detail.getByLabel("Status", { exact: true })).toHaveValue("waiting");
+  await expect(detail.getByLabel("Deadline")).toHaveValue("2026-05-02");
+  await detail.getByRole("button", { name: "Close entry details" }).click();
+
+  // A month-list Event becomes Fixed on its new day, and then stays put.
+  await page.getByRole("button", { name: /Street fair/ }).dragTo(day("2026-05-01"));
+  await expect(
+    page.getByRole("list", { name: "2026-05-01 Fixed" }).getByText("Street fair"),
+  ).toBeVisible();
+  await expect(april.getByText("Street fair")).toHaveCount(0);
+  await expect(toast).toContainText('Updated date for "Street fair"');
+  await page.getByRole("button", { name: /Street fair/ }).dragTo(day("2026-05-02"));
+  await expect(day("2026-05-02").getByText("Street fair")).toHaveCount(0);
+
+  expect(patches).toEqual([{ date: "2026-04-29" }, { date: "2026-05" }, { date: "2026-05-01" }]);
+});
+
+test("a failed move returns the entry with an error, and details offer the same change by keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.clock.setFixedTime(new Date(2026, 3, 29, 10));
+  await signUpToToday(page, { prefix: "cal-fail", name: "Calendar Fail" });
+  await seedEntries(page, [{ title: "Water plants", date: "2026-04-29" }]);
+
+  await page.goto("/calendar");
+  const entry = page.getByRole("button", { name: "Water plants", exact: true });
+  const planned = (date: string) => page.getByRole("list", { name: `${date} Planned` });
+  const friday = page.locator('[data-calendar-day="2026-05-01"]');
+  let failMove = () => {};
+  const held = new Promise<void>((resolve) => {
+    failMove = resolve;
+  });
+  await page.route(/\/v1\/entries\/[^/?]+/, async (route) => {
+    if (route.request().method() !== "PATCH") {
+      await route.fallback();
+      return;
+    }
+    await held;
+    await route.abort();
+  });
+  await entry.dragTo(friday);
+  await expect(planned("2026-05-01").getByText("Water plants")).toBeVisible();
+  failMove();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText('Could not move "Water plants"');
+  await expect(planned("2026-04-29").getByText("Water plants")).toBeVisible();
+  await expect(planned("2026-05-01")).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await page.unrouteAll();
+
+  // Unsaved edits in the docked details keep the Date set by a drag.
+  await entry.click();
+  const detail = page.getByRole("complementary", { name: "Entry details" });
+  await detail.getByLabel("Title").fill("Water the plants");
+  await entry.dragTo(friday);
+  await expect(alert).toHaveCount(0);
+  await expect(detail.getByLabel("Date value")).toHaveValue("2026-05-01");
+  await expect(detail.getByLabel("Title")).toHaveValue("Water the plants");
+  await detail.getByRole("button", { name: "Save" }).click();
+  await expect(planned("2026-05-01").getByText("Water the plants")).toBeVisible();
+
+  // The same change from details, by keyboard only.
+  await planned("2026-05-01").getByRole("button").focus();
+  await page.keyboard.press("Enter");
+  await detail.getByRole("button", { name: "month", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(detail.getByLabel("Month value")).toHaveValue("2026-05");
+  await detail.getByLabel("Title").focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("region", { name: "Any day in May 2026" }).getByText("Water the plants"),
+  ).toBeVisible();
+
+  // Month and the phone offer no dragging.
+  await page.goto("/calendar?mode=month");
+  await expect(page.locator("[data-calendar-day]").first()).toBeVisible();
+  await expect(page.locator('[draggable="true"]')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/calendar?mode=week");
+  await expect(page.getByRole("region", { name: "Selected day" })).toBeVisible();
+  await expect(page.locator('[draggable="true"]')).toHaveCount(0);
+});
