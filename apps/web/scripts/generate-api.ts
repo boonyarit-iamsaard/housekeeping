@@ -91,6 +91,7 @@ function findDiffs(
 ): string[] {
   const paths = new Set([...expected.keys(), ...actual.keys()]);
   const diffs: string[] = [];
+  // Code-unit order keeps the output the same everywhere; localeCompare varies by locale.
   for (const path of [...paths].sort((a, b) => (a < b ? -1 : 1))) {
     if (expected.get(path) !== actual.get(path)) {
       diffs.push(path);

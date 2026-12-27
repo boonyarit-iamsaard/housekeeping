@@ -174,6 +174,7 @@ export function buildFutureLogMonths({
       months.add(month);
     }
   }
+  // Code-unit order is already chronological for ISO months; localeCompare varies by locale.
   return [...months].sort((a, b) => (a < b ? -1 : 1));
 }
 
