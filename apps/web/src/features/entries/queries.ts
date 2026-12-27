@@ -12,6 +12,7 @@ import {
   createEntry,
   deleteArea,
   deleteEntry,
+  getEntry,
   getEntryCounts,
   listAreas,
   listEntries,
@@ -32,8 +33,7 @@ import type {
   UpdateAreaRequest,
   UpdateEntryRequest,
 } from "@/core/api/generated/types.gen";
-import type { ApiProblemError } from "@/core/api/http";
-import { createIdempotencyKey, unwrapApiResponse } from "@/core/api/http";
+import { ApiProblemError, createIdempotencyKey, unwrapApiResponse } from "@/core/api/http";
 import { getLocalToday } from "./dates";
 
 export type EntryView = "today" | "inbox" | "waiting" | "someday" | "stale";
@@ -94,6 +94,7 @@ export const entryKeys = {
       filters.limit ?? 50,
     ] as const,
   counts: (today: string) => ["entries", "counts", today] as const,
+  detail: (id: string, today: string) => ["entries", "detail", id, today] as const,
   areas: ["areas"] as const,
   tags: ["tags"] as const,
 };
@@ -218,6 +219,32 @@ export function useEntryCountsQuery(today = getLocalToday()) {
     queryFn: async () => {
       const response = await getEntryCounts({
         client: getApiClient(),
+        query: { today },
+      });
+      return unwrapApiResponse(response);
+    },
+  });
+}
+
+export function isEntryNotFoundProblem(error: unknown): boolean {
+  return (
+    error instanceof ApiProblemError &&
+    (error.problem.status === 400 || error.problem.status === 404)
+  );
+}
+
+export function useEntryQuery(entryId: string | undefined, today = getLocalToday()) {
+  return useQuery<Entry, ApiProblemError>({
+    queryKey: entryKeys.detail(entryId ?? "", today),
+    enabled: entryId !== undefined,
+    retry: (failureCount, error) => !isEntryNotFoundProblem(error) && failureCount < 2,
+    queryFn: async () => {
+      if (entryId === undefined) {
+        throw new Error("Entry id is required");
+      }
+      const response = await getEntry({
+        client: getApiClient(),
+        path: { id: entryId },
         query: { today },
       });
       return unwrapApiResponse(response);

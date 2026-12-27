@@ -45,7 +45,10 @@ function ModalDialog({
     <dialog
       ref={dialogRef}
       aria-label={ariaLabel}
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose();

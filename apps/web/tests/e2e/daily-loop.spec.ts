@@ -37,7 +37,7 @@ test("desktop daily loop: capture, Inbox badge, quick re-date, detail edit, Done
   await expect(page).toHaveURL(/\/today$/);
   await page.getByText("Read architecture notes").click();
 
-  const detail = page.getByRole("dialog", { name: "Edit entry" });
+  const detail = page.getByRole("complementary", { name: "Entry details" });
   await expect(detail).toBeVisible();
   await detail.getByLabel("Title").fill("Read BuJo notes");
   await detail.getByLabel("Body").fill("Key ideas for v1.");
@@ -80,7 +80,7 @@ test("mobile daily loop: bottom bar badge, FAB capture, and detail bottom sheet"
   await mobileNav.getByRole("link", { name: /Inbox/ }).click();
   await expect(page).toHaveURL(/\/inbox$/);
   await page.getByText("Mobile inbox idea").click();
-  await expect(page.getByRole("dialog", { name: "Edit entry" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Entry details" })).toBeVisible();
 });
 
 test("detail sheet reflects live query updates for the selected entry", async ({ page }) => {
@@ -92,7 +92,7 @@ test("detail sheet reflects live query updates for the selected entry", async ({
   await expect(page.getByText("Original title")).toBeVisible();
 
   await page.getByText("Original title").click();
-  const detail = page.getByRole("dialog", { name: "Edit entry" });
+  const detail = page.getByRole("complementary", { name: "Entry details" });
   await expect(detail.getByLabel("Title")).toHaveValue("Original title");
 
   await page.evaluate(async (apiOrigin) => {

@@ -1,0 +1,217 @@
+import { expect, test } from "@playwright/test";
+import { signUpToToday } from "./helpers.ts";
+
+test("detail layouts adapt across 1280px docked, 768px overlay, and 390px sheet while preserving unsaved edits", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUpToToday(page, { prefix: "detail-layout", name: "Detail Layout Owner" });
+
+  const todayInput = page.getByLabel("Entry title");
+  await todayInput.fill("Plan summer trip");
+  await todayInput.press("Enter");
+  await expect(page.getByText("Plan summer trip")).toBeVisible();
+
+  await page.getByText("Plan summer trip").click();
+  const docked = page.getByRole("complementary", { name: "Entry details" });
+  await expect(docked).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Entry details" })).toHaveCount(0);
+
+  await docked.getByLabel("Title").fill("Plan autumn trip");
+  await docked.getByLabel("Body").fill("Check train times");
+
+  // Resize to 768px overlay: edits survive and dialog opens.
+  await page.setViewportSize({ width: 768, height: 900 });
+  const overlay = page.getByRole("dialog", { name: "Entry details" });
+  await expect(overlay).toBeVisible();
+  await expect(docked).toHaveCount(0);
+  await expect(overlay.getByLabel("Title")).toHaveValue("Plan autumn trip");
+  await expect(overlay.getByLabel("Body")).toHaveValue("Check train times");
+
+  // Resize to 390px bottom sheet: edits survive and phone quick actions appear.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(overlay).toBeVisible();
+  await expect(overlay.getByLabel("Title")).toHaveValue("Plan autumn trip");
+  await expect(overlay.getByRole("group", { name: "Quick status" })).toBeVisible();
+
+  // Resize back to 1280px docked and save.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(docked).toBeVisible();
+  await expect(docked.getByLabel("Title")).toHaveValue("Plan autumn trip");
+  await docked.getByRole("button", { name: "Save" }).click();
+  await expect(docked).toHaveCount(0);
+  await expect(page.getByText("Plan autumn trip")).toBeVisible();
+});
+
+test("phone rows omit inline status/re-date actions and move them into the bottom sheet", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUpToToday(page, { prefix: "detail-phone", name: "Phone Owner" });
+
+  const todayInput = page.getByLabel("Entry title");
+  await todayInput.fill("Call dentist");
+  await todayInput.press("Enter");
+  await expect(page.getByText("Call dentist")).toBeVisible();
+
+  await expect(page.getByRole("button", { name: "Mark Call dentist done" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Re-date Call dentist" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Move Call dentist to Waiting" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Move Call dentist to Someday" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Drop Call dentist" })).toBeHidden();
+
+  await page.getByText("Call dentist").click();
+  const sheet = page.getByRole("dialog", { name: "Entry details" });
+  await expect(sheet).toBeVisible();
+
+  const quickStatus = sheet.getByRole("group", { name: "Quick status" });
+  await expect(quickStatus.getByRole("button", { name: "Done" })).toBeVisible();
+  await expect(quickStatus.getByRole("button", { name: "Waiting" })).toBeVisible();
+  await expect(quickStatus.getByRole("button", { name: "Someday" })).toBeVisible();
+  await expect(quickStatus.getByRole("button", { name: "Dropped" })).toBeVisible();
+  await expect(sheet.getByRole("group", { name: "Quick date" })).toBeVisible();
+
+  await quickStatus.getByRole("button", { name: "Done" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText("Call dentist")).toBeHidden();
+});
+
+test("open entry lives in the page address, survives refresh, loads off-list entries, and handles unknown ids", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUpToToday(page, { prefix: "detail-url", name: "URL Owner" });
+
+  // Capture one entry in Today and one in Inbox via global capture.
+  await page.getByLabel("Entry title").fill("Today task");
+  await page.getByLabel("Entry title").press("Enter");
+  await expect(page.getByText("Today task")).toBeVisible();
+
+  await page.getByRole("button", { name: "New entry" }).click();
+  const capture = page.getByRole("dialog", { name: "Capture entry" });
+  await capture.getByLabel("Entry title").fill("Inbox secret");
+  await capture.getByLabel("Entry title").press("Enter");
+  await expect(capture).toBeHidden();
+
+  // Grab Inbox entry id by opening it in Inbox, then navigate back to Today with ?entry=<id>.
+  const mainNav = page.getByRole("navigation", { name: "Main navigation" });
+  await mainNav.getByRole("link", { name: /Inbox/ }).click();
+  await page.getByText("Inbox secret").click();
+  await expect(page).toHaveURL(/\?entry=/);
+  const inboxUrl = new URL(page.url());
+  const inboxEntryId = inboxUrl.searchParams.get("entry");
+  expect(inboxEntryId).toBeTruthy();
+
+  await page.goto(`/today?entry=${inboxEntryId}`);
+  const docked = page.getByRole("complementary", { name: "Entry details" });
+  await expect(docked.getByLabel("Title")).toHaveValue("Inbox secret");
+
+  // Refresh keeps it open.
+  await page.reload();
+  await expect(docked.getByLabel("Title")).toHaveValue("Inbox secret");
+
+  // Unknown entry id shows a clear message.
+  await page.goto("/today?entry=00000000-0000-0000-0000-000000000000");
+  await expect(docked.getByText(/Entry not found/)).toBeVisible();
+  await docked.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page).toHaveURL(/\/today$/);
+});
+
+test("unsaved edits guard switching, closing, Back, and navigation while clean closes without asking", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUpToToday(page, { prefix: "detail-dirty", name: "Dirty Owner" });
+
+  const todayInput = page.getByLabel("Entry title");
+  for (const name of ["Entry Alpha", "Entry Beta"]) {
+    await todayInput.fill(name);
+    await todayInput.press("Enter");
+    await expect(page.getByText(name)).toBeVisible();
+  }
+
+  // Without edits, switching, Back, and closing do not ask.
+  await page.getByText("Entry Alpha").click();
+  const docked = page.getByRole("complementary", { name: "Entry details" });
+  await expect(docked.getByLabel("Title")).toHaveValue("Entry Alpha");
+
+  await page.getByText("Entry Beta").click();
+  await expect(docked.getByLabel("Title")).toHaveValue("Entry Beta");
+  await expect(page.getByRole("dialog", { name: "Unsaved changes" })).toHaveCount(0);
+
+  await page.goBack();
+  await expect(docked.getByLabel("Title")).toHaveValue("Entry Alpha");
+  await expect(page.getByRole("dialog", { name: "Unsaved changes" })).toHaveCount(0);
+
+  await docked.getByRole("button", { name: "Cancel" }).click();
+  await expect(docked).toHaveCount(0);
+
+  // With edits, closing, switching, Back, and navigation all ask first.
+  await page.getByText("Entry Alpha").click();
+  await docked.getByLabel("Title").fill("Entry Alpha edited");
+
+  const confirm = page.getByRole("dialog", { name: "Unsaved changes" });
+
+  // 1. Close button -> Keep editing preserves edits.
+  await docked.getByRole("button", { name: "Close entry details" }).click();
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Keep editing" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(docked.getByLabel("Title")).toHaveValue("Entry Alpha edited");
+
+  // 2. Switching to another entry -> Keep editing preserves edits.
+  await page.getByText("Entry Beta").click();
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Keep editing" }).click();
+  await expect(docked.getByLabel("Title")).toHaveValue("Entry Alpha edited");
+
+  // 3. Browser Back -> Keep editing preserves edits.
+  await page.goBack();
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Keep editing" }).click();
+  await expect(docked.getByLabel("Title")).toHaveValue("Entry Alpha edited");
+
+  // 4. Navigating to another view -> Discard changes proceeds.
+  const mainNav = page.getByRole("navigation", { name: "Main navigation" });
+  await mainNav.getByRole("link", { name: /Inbox/ }).click();
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(docked).toHaveCount(0);
+});
+
+test("overlay focus moves in, returns to row on close, and Escape closes only the topmost layer", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await signUpToToday(page, { prefix: "detail-focus", name: "Focus Owner" });
+
+  await page.getByLabel("Entry title").fill("Focus target");
+  await page.getByLabel("Entry title").press("Enter");
+  await expect(page.getByText("Focus target")).toBeVisible();
+
+  const rowTrigger = page.getByRole("button", { name: /^Focus target/ });
+  await rowTrigger.click();
+
+  const overlay = page.getByRole("dialog", { name: "Entry details" });
+  await expect(overlay).toBeVisible();
+  await expect(overlay.getByRole("button", { name: "Close entry details" })).toBeFocused();
+
+  // Dirty the form, press Escape -> opens Unsaved changes modal; Escape closes only the modal.
+  await overlay.getByLabel("Title").fill("Focus target edited");
+  await page.keyboard.press("Escape");
+  const confirm = page.getByRole("dialog", { name: "Unsaved changes" });
+  await expect(confirm).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(confirm).toBeHidden();
+  await expect(overlay).toBeVisible();
+  await expect(overlay.getByLabel("Title")).toHaveValue("Focus target edited");
+
+  // Discard changes closes the overlay and returns focus to the row trigger.
+  await page.keyboard.press("Escape");
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Discard changes" }).click();
+  await expect(overlay).toBeHidden();
+  await expect(rowTrigger).toBeFocused();
+});

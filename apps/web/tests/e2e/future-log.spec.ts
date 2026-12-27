@@ -58,7 +58,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await targetSection.getByLabel("Entry title").press("Enter");
   await expect(targetSection.getByText("First of month review")).toBeVisible();
   await targetSection.getByText("First of month review").click();
-  let detail = page.getByRole("dialog", { name: "Edit entry" });
+  let detail = page.getByRole("complementary", { name: "Entry details" });
   await detail.getByRole("button", { name: "day", exact: true }).click();
   await detail.getByLabel("Date value").fill(`${targetMonth}-01`);
   await detail.getByRole("button", { name: "Save" }).click();
@@ -68,7 +68,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await targetSection.getByLabel("Entry title").press("Enter");
   await expect(targetSection.getByText("Mid-month dentist")).toBeVisible();
   await targetSection.getByText("Mid-month dentist").click();
-  detail = page.getByRole("dialog", { name: "Edit entry" });
+  detail = page.getByRole("complementary", { name: "Entry details" });
   await detail.getByRole("button", { name: "day", exact: true }).click();
   await detail.getByLabel("Date value").fill(`${targetMonth}-15`);
   await detail.getByRole("button", { name: "Save" }).click();
@@ -92,7 +92,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await mainNav.getByRole("link", { name: /Inbox/ }).click();
   await expect(page).toHaveURL(/\/inbox$/);
   await page.getByText("Sabbatical planning").click();
-  detail = page.getByRole("dialog", { name: "Edit entry" });
+  detail = page.getByRole("complementary", { name: "Entry details" });
   await detail.getByRole("button", { name: "month", exact: true }).click();
   await detail.getByLabel("Month value").fill(futureYearMonth);
   await detail.getByRole("button", { name: "Save" }).click();
@@ -163,7 +163,7 @@ test("stacked Escape dismisses only the topmost overlay across Future Log, detai
 
   // Open Entry detail sheet on top of inline month capture; Escape closes only the detail sheet.
   await targetSection.getByText("Stacked escape entry").click();
-  const detail = page.getByRole("dialog", { name: "Edit entry" });
+  const detail = page.getByRole("complementary", { name: "Entry details" });
   await expect(detail).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(detail).toBeHidden();

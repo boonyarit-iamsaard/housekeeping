@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import type { Entry } from "@/core/api/generated/types.gen";
+import {
+  createEntryDetailDraft,
+  isEntryDetailDraftDirty,
+  toUpdateEntryRequest,
+} from "./entry-detail-draft";
+
+function makeEntry(overrides: Partial<Entry> = {}): Entry {
+  return {
+    id: "entry-1",
+    title: "Buy milk",
+    body: "2% organic",
+    type: "task",
+    status: "open",
+    area: { id: "area-personal", name: "Personal" },
+    tags: [{ id: "tag-1", name: "errands" }],
+    date: "2026-04-20",
+    time: "09:30",
+    deadline: "2026-04-25",
+    daysOverdue: null,
+    isStale: false,
+    closedAt: null,
+    createdAt: "2026-04-10T08:00:00Z",
+    updatedAt: "2026-04-10T08:00:00Z",
+    ...overrides,
+  };
+}
+
+describe("createEntryDetailDraft", () => {
+  it("builds a draft from an entry", () => {
+    const entry = makeEntry();
+    expect(createEntryDetailDraft(entry)).toEqual({
+      title: "Buy milk",
+      body: "2% organic",
+      type: "task",
+      status: "open",
+      areaId: "area-personal",
+      tags: ["errands"],
+      dateDraft: {
+        precision: "day",
+        date: "2026-04-20",
+        time: "09:30",
+      },
+      deadline: "2026-04-25",
+    });
+  });
+
+  it("maps null date and null deadline to none precision and empty string", () => {
+    const entry = makeEntry({ date: null, time: null, deadline: null, tags: [] });
+    expect(createEntryDetailDraft(entry)).toEqual({
+      title: "Buy milk",
+      body: "2% organic",
+      type: "task",
+      status: "open",
+      areaId: "area-personal",
+      tags: [],
+      dateDraft: { precision: "none" },
+      deadline: "",
+    });
+  });
+});
+
+describe("isEntryDetailDraftDirty", () => {
+  it("returns false for an unmodified draft", () => {
+    const entry = makeEntry();
+    const draft = createEntryDetailDraft(entry);
+    expect(isEntryDetailDraftDirty(entry, draft)).toBe(false);
+  });
+
+  it("detects edits to scalar fields, tags, dateDraft, and deadline", () => {
+    const entry = makeEntry();
+    const base = createEntryDetailDraft(entry);
+
+    expect(isEntryDetailDraftDirty(entry, { ...base, title: "Buy milk " })).toBe(true);
+    expect(isEntryDetailDraftDirty(entry, { ...base, body: "" })).toBe(true);
+    expect(isEntryDetailDraftDirty(entry, { ...base, type: "event" })).toBe(true);
+    expect(isEntryDetailDraftDirty(entry, { ...base, status: "waiting" })).toBe(true);
+    expect(isEntryDetailDraftDirty(entry, { ...base, areaId: "area-work" })).toBe(true);
+    expect(isEntryDetailDraftDirty(entry, { ...base, tags: ["errands", "urgent"] })).toBe(true);
+    expect(isEntryDetailDraftDirty(entry, { ...base, tags: [] })).toBe(true);
+    expect(isEntryDetailDraftDirty(entry, { ...base, deadline: "" })).toBe(true);
+    expect(isEntryDetailDraftDirty(entry, { ...base, dateDraft: { precision: "none" } })).toBe(
+      true,
+    );
+    expect(
+      isEntryDetailDraftDirty(entry, {
+        ...base,
+        dateDraft: { precision: "day", date: "2026-04-21", time: "09:30" },
+      }),
+    ).toBe(true);
+    expect(
+      isEntryDetailDraftDirty(entry, {
+        ...base,
+        dateDraft: { precision: "day", date: "2026-04-20", time: "" },
+      }),
+    ).toBe(true);
+  });
+
+  it("detects precision change even when resulting date patch is empty", () => {
+    const entry = makeEntry({ date: null, time: null });
+    const base = createEntryDetailDraft(entry);
+    expect(
+      isEntryDetailDraftDirty(entry, {
+        ...base,
+        dateDraft: { precision: "day", date: "", time: "" },
+      }),
+    ).toBe(true);
+  });
+
+  it("returns false when edits are reverted back to the original entry", () => {
+    const entry = makeEntry();
+    const base = createEntryDetailDraft(entry);
+    const edited = { ...base, title: "Changed" };
+    expect(isEntryDetailDraftDirty(entry, edited)).toBe(true);
+    expect(isEntryDetailDraftDirty(entry, { ...edited, title: entry.title })).toBe(false);
+  });
+});
+
+describe("toUpdateEntryRequest", () => {
+  it("returns an error when the trimmed title is empty", () => {
+    const draft = createEntryDetailDraft(makeEntry({ title: "   " }));
+    expect(toUpdateEntryRequest(draft)).toEqual({ ok: false, error: "Title is required." });
+  });
+
+  it("serializes trimmed title, tags, date patch, and nullable deadline", () => {
+    const draft = createEntryDetailDraft(
+      makeEntry({
+        title: "  Buy oat milk  ",
+        deadline: null,
+        date: "2026-05",
+        time: null,
+      }),
+    );
+    expect(toUpdateEntryRequest(draft)).toEqual({
+      ok: true,
+      value: {
+        title: "Buy oat milk",
+        body: "2% organic",
+        type: "task",
+        status: "open",
+        areaId: "area-personal",
+        tags: ["errands"],
+        date: "2026-05",
+        time: null,
+        deadline: null,
+      },
+    });
+  });
+});

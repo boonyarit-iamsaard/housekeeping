@@ -16,10 +16,27 @@ import { cn } from "@/core/ui/cn";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
 import type { NavBadgeCounts, NavItemSpec, ResolvedNavBadge } from "@/core/ui/navigation";
 import { getMoreSheetBadge, getNavBadge, NAV_ITEMS, NAV_SECTIONS } from "@/core/ui/navigation";
+import { EntryDetailHost } from "@/features/entries/entry-detail-host";
 import { GlobalCaptureDialog } from "@/features/entries/global-capture-dialog";
 import { useEntryCountsQuery } from "@/features/entries/queries";
+import { useOpenEntry } from "@/features/entries/use-open-entry";
+
+export interface AppSearch {
+  entry?: string;
+}
+
+function validateAppSearch(search: Record<string, unknown>): AppSearch {
+  if (typeof search.entry === "string") {
+    const trimmed = search.entry.trim();
+    if (trimmed.length > 0) {
+      return { entry: trimmed };
+    }
+  }
+  return {};
+}
 
 export const Route = createFileRoute("/_app")({
+  validateSearch: validateAppSearch,
   beforeLoad: async ({ context }) => {
     const session = await readSession(context.queryClient);
     if (!session) {
@@ -99,6 +116,7 @@ function AppLayout() {
   const [signingOut, setSigningOut] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const { openEntryId, closeEntry } = useOpenEntry();
   const { data: counts } = useEntryCountsQuery();
   const badgeCounts: NavBadgeCounts = {
     inbox: counts?.inbox ?? 0,
@@ -201,6 +219,8 @@ function AppLayout() {
           <Outlet />
         </main>
       </div>
+
+      <EntryDetailHost entryId={openEntryId} onClose={closeEntry} />
 
       {/* Phone floating + global capture button */}
       <button
