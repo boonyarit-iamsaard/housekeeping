@@ -3,7 +3,7 @@ import type { Entry } from "@/core/api/generated/types.gen";
 import {
   createEntryDetailDraft,
   isEntryDetailDraftDirty,
-  rebaseEntryDetailDraftDate,
+  rebaseEntryDetailDraft,
   toUpdateEntryRequest,
 } from "./entry-detail-draft";
 
@@ -118,13 +118,13 @@ describe("isEntryDetailDraftDirty", () => {
   });
 });
 
-describe("rebaseEntryDetailDraftDate", () => {
+describe("rebaseEntryDetailDraft", () => {
   const baseline = makeEntry({ date: "2026-04-15", time: null });
   const next = makeEntry({ date: "2026-05", time: null });
 
   it("takes the newer Date and keeps the other unsaved edits", () => {
     const draft = { ...createEntryDetailDraft(baseline), title: "Changed" };
-    expect(rebaseEntryDetailDraftDate({ draft, baseline, next })).toEqual({
+    expect(rebaseEntryDetailDraft({ draft, baseline, next })).toEqual({
       ...draft,
       dateDraft: { precision: "month", date: "2026-05" },
     });
@@ -135,7 +135,19 @@ describe("rebaseEntryDetailDraftDate", () => {
       ...createEntryDetailDraft(baseline),
       dateDraft: { precision: "day" as const, date: "2026-04-20", time: "" },
     };
-    expect(rebaseEntryDetailDraftDate({ draft, baseline, next })).toEqual(draft);
+    expect(rebaseEntryDetailDraft({ draft, baseline, next })).toEqual(draft);
+  });
+
+  it("takes the newer status, unless the owner has edited it", () => {
+    const done = makeEntry({ date: "2026-04-15", time: null, status: "done" });
+    const draft = { ...createEntryDetailDraft(baseline), title: "Changed" };
+    expect(rebaseEntryDetailDraft({ draft, baseline, next: done })).toEqual({
+      ...draft,
+      status: "done",
+    });
+
+    const edited = { ...draft, status: "someday" as const };
+    expect(rebaseEntryDetailDraft({ draft: edited, baseline, next: done })).toEqual(edited);
   });
 });
 

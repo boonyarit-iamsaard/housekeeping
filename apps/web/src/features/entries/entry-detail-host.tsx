@@ -10,7 +10,7 @@ import type { EntryDetailDraft } from "./entry-detail-draft";
 import {
   createEntryDetailDraft,
   isEntryDetailDraftDirty,
-  rebaseEntryDetailDraftDate,
+  rebaseEntryDetailDraft,
 } from "./entry-detail-draft";
 import { EntryDetailForm } from "./entry-detail-form";
 import { isEntryNotFoundProblem, useEntryQuery } from "./queries";
@@ -56,12 +56,22 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
         confirmingDelete: false,
         errorMessage: null,
       });
-    } else if (session.baseline.date !== entry.date || session.baseline.time !== entry.time) {
-      // Dragged in Calendar while other edits are unsaved: saving must not put the old Date back.
+    } else if (
+      session.baseline.status !== entry.status ||
+      session.baseline.date !== entry.date ||
+      session.baseline.time !== entry.time
+    ) {
+      // Changed from its row, in bulk or by dragging while other edits are unsaved: saving must
+      // not put the old values back.
       setSession({
         ...session,
-        baseline: { ...session.baseline, date: entry.date, time: entry.time },
-        draft: rebaseEntryDetailDraftDate({
+        baseline: {
+          ...session.baseline,
+          status: entry.status,
+          date: entry.date,
+          time: entry.time,
+        },
+        draft: rebaseEntryDetailDraft({
           draft: session.draft,
           baseline: session.baseline,
           next: entry,

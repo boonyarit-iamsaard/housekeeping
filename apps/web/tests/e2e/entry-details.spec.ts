@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signUpToToday } from "./helpers.ts";
+import { seedEntries, signUpToToday } from "./helpers.ts";
 
 test("detail layouts adapt across 1280px docked, 768px overlay, and 390px sheet while preserving unsaved edits", async ({
   page,
@@ -214,4 +214,51 @@ test("overlay focus moves in, returns to row on close, and Escape closes only th
   await confirm.getByRole("button", { name: "Discard changes" }).click();
   await expect(overlay).toBeHidden();
   await expect(rowTrigger).toBeFocused();
+});
+
+test("saving unsaved edits keeps a status changed from the row or in bulk, unless the form changed it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUpToToday(page, { prefix: "detail-status", name: "Status Owner" });
+  await seedEntries(page, [{ title: "Call bank" }]);
+  await page.goto("/all");
+  const row = page.getByRole("row").filter({ hasText: "Call bank" });
+  const docked = page.getByRole("complementary", { name: "Entry details" });
+  const status = docked.getByLabel("Status", { exact: true });
+  const save = docked.getByRole("button", { name: "Save" });
+
+  // From the row.
+  await page.getByText("Call bank").click();
+  await docked.getByLabel("Title").fill("Call bank today");
+  await row.getByRole("button", { name: "Mark Call bank done" }).click();
+  await expect(status).toHaveValue("done");
+  await expect(docked.getByLabel("Title")).toHaveValue("Call bank today");
+  await save.click();
+  await expect(docked).toHaveCount(0);
+  await expect(row.getByText("Call bank today")).toBeVisible();
+  await expect(row.getByRole("cell", { name: "Done", exact: true })).toBeVisible();
+
+  // In bulk.
+  await page.getByText("Call bank today").click();
+  await docked.getByLabel("Title").fill("Call bank tomorrow");
+  await row.getByRole("checkbox").check();
+  await page
+    .getByRole("group", { name: "Bulk actions" })
+    .getByRole("button", { name: "Waiting" })
+    .click();
+  await expect(status).toHaveValue("waiting");
+  await save.click();
+  await expect(docked).toHaveCount(0);
+  await expect(row.getByRole("cell", { name: "Waiting", exact: true })).toBeVisible();
+
+  // A status picked in the form is the owner's own edit.
+  await page.getByText("Call bank tomorrow").click();
+  await status.selectOption("someday");
+  await row.getByRole("button", { name: "Mark Call bank tomorrow done" }).click();
+  await expect(row.getByRole("cell", { name: "Done", exact: true })).toBeVisible();
+  await expect(status).toHaveValue("someday");
+  await save.click();
+  await expect(docked).toHaveCount(0);
+  await expect(row.getByRole("cell", { name: "Someday", exact: true })).toBeVisible();
 });
