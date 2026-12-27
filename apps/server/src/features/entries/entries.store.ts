@@ -19,6 +19,8 @@ import type { SQL } from "drizzle-orm";
 import { and, asc, eq, exists, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { isPgUniqueViolation } from "../../core/http/pg-errors.ts";
 import type {
+  BatchUpdateEntriesResponse,
+  BatchUpdateEntryItem,
   CreateEntryInput,
   EntriesCursor,
   EntryResponse,
@@ -32,6 +34,12 @@ export type EntryError =
   | { code: "area-not-found" }
   | { code: "invalid-time-date" }
   | { code: "idempotency-conflict" };
+
+export type BatchEntryError =
+  | { code: "not-found"; index: number }
+  | { code: "invalid-time-date"; index: number }
+  | { code: "invalid-batch-size" }
+  | { code: "duplicate-id"; index: number };
 
 interface RawEntryRow {
   id: string;
@@ -822,6 +830,121 @@ export async function updateEntry(
 export interface DeleteEntryOptions {
   userId: string;
   entryId: string;
+}
+
+export interface BatchUpdateEntriesOptions {
+  userId: string;
+  items: readonly BatchUpdateEntryItem[];
+  now?: Date;
+}
+
+export async function batchUpdateEntries(
+  db: Database,
+  { userId, items, now }: Readonly<BatchUpdateEntriesOptions>,
+): Promise<Result<BatchUpdateEntriesResponse, BatchEntryError>> {
+  if (items.length < 1 || items.length > 500) {
+    return err({ code: "invalid-batch-size" });
+  }
+
+  const seen = new Set<string>();
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    if (item === undefined) {
+      continue;
+    }
+    if (seen.has(item.id)) {
+      return err({ code: "duplicate-id", index });
+    }
+    seen.add(item.id);
+  }
+
+  const timestamp = now ?? new Date();
+  const ids = items.map((item) => item.id);
+
+  return db.transaction(async (tx) => {
+    const existingRows = await tx
+      .select()
+      .from(entries)
+      .where(and(eq(entries.userId, userId), inArray(entries.id, ids)));
+
+    const existingById = new Map(existingRows.map((row) => [row.id, row]));
+    const plannedUpdates: {
+      id: string;
+      status: EntryStatus;
+      dateValue: string | null;
+      datePrecision: DatePrecision | null;
+      time: string | null;
+      closedAt: Date | null;
+    }[] = [];
+
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index];
+      if (item === undefined) {
+        continue;
+      }
+      const existing = existingById.get(item.id);
+      if (existing === undefined) {
+        return err({ code: "not-found", index });
+      }
+      const transition = applyEntryMergePatch({
+        current: {
+          status: existing.status,
+          dateValue: existing.dateValue,
+          datePrecision: existing.datePrecision,
+          time: normalizeWallTime(existing.time),
+          closedAt: existing.closedAt,
+        },
+        patch: {
+          status: item.status,
+          date: item.date,
+          time: item.time,
+        },
+        now: timestamp,
+      });
+      if (!transition.ok) {
+        return err({ code: "invalid-time-date", index });
+      }
+      plannedUpdates.push({
+        id: item.id,
+        ...transition.value,
+      });
+    }
+
+    await Promise.all(
+      plannedUpdates.map((update) =>
+        tx
+          .update(entries)
+          .set({
+            status: update.status,
+            dateValue: update.dateValue,
+            datePrecision: update.datePrecision,
+            time: update.time,
+            closedAt: update.closedAt,
+            updatedAt: timestamp,
+          })
+          .where(and(eq(entries.id, update.id), eq(entries.userId, userId))),
+      ),
+    );
+
+    const updatedRows = await tx
+      .select(entrySelect)
+      .from(entries)
+      .innerJoin(areas, eq(areas.id, entries.areaId))
+      .where(and(eq(entries.userId, userId), inArray(entries.id, ids)));
+
+    const serialized = await serializeEntriesWithTags(tx, { rows: updatedRows });
+    const serializedById = new Map(serialized.map((entry) => [entry.id, entry]));
+    const ordered: EntryResponse[] = [];
+    for (const item of items) {
+      const entry = serializedById.get(item.id);
+      if (entry === undefined) {
+        return err({ code: "not-found", index: 0 });
+      }
+      ordered.push(entry);
+    }
+
+    return ok({ items: ordered });
+  });
 }
 
 export async function deleteEntry(

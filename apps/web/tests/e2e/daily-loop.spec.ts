@@ -29,13 +29,13 @@ test("desktop daily loop: capture, Inbox badge, quick re-date, detail edit, Done
   await expect(page.getByText("Read architecture notes")).toBeVisible();
   await page.getByRole("button", { name: "Re-date Read architecture notes" }).click();
   await page.getByRole("menuitem", { name: "Today" }).click();
-  await expect(page.getByText("Read architecture notes")).toBeHidden();
+  await expect(page.getByText("Read architecture notes", { exact: true })).toBeHidden();
   await expect(page.getByLabel("1 in Inbox")).toHaveCount(0);
 
   // Return to Today, open detail drawer, edit Title/Body/Area, save, reload.
   await page.getByRole("link", { name: "Today" }).first().click();
   await expect(page).toHaveURL(/\/today$/);
-  await page.getByText("Read architecture notes").click();
+  await page.getByText("Read architecture notes", { exact: true }).click();
 
   const detail = page.getByRole("complementary", { name: "Entry details" });
   await expect(detail).toBeVisible();
@@ -51,7 +51,7 @@ test("desktop daily loop: capture, Inbox badge, quick re-date, detail edit, Done
 
   // 1-tap Done removes the entry from Today.
   await page.getByRole("button", { name: "Mark Water plants done" }).click();
-  await expect(page.getByText("Water plants")).toBeHidden();
+  await expect(page.getByText("Water plants", { exact: true })).toBeHidden();
 
   // Hard-delete from the detail drawer removes the remaining entry.
   await page.getByText("Read BuJo notes").click();

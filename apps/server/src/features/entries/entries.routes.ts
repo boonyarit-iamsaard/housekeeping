@@ -14,6 +14,8 @@ import {
   createResourceParamMiddleware,
 } from "../../core/http/request-validation.ts";
 import {
+  batchUpdateEntriesRequestSchema,
+  batchUpdateEntriesResponseSchema,
   createEntryRequestSchema,
   entryCountsResponseSchema,
   entryIdParamSchema,
@@ -24,8 +26,9 @@ import {
   listEntriesQuerySchema,
   updateEntryRequestSchema,
 } from "./entries.schemas.ts";
-import type { EntryError } from "./entries.store.ts";
+import type { BatchEntryError, EntryError } from "./entries.store.ts";
 import {
+  batchUpdateEntries,
   countEntries,
   createEntry,
   deleteEntry,
@@ -72,6 +75,32 @@ function mapEntryError(c: Context<AuthenticatedEnv>, error: EntryError) {
     default: {
       const exhaustive: never = error;
       throw new Error(`Unhandled EntryError: ${JSON.stringify(exhaustive)}`);
+    }
+  }
+}
+
+function mapBatchEntryError(c: Context<AuthenticatedEnv>, error: BatchEntryError) {
+  switch (error.code) {
+    case "not-found":
+      return createProblemResponse(c, getProblemOptionsForStatus(404));
+    case "invalid-time-date":
+      return createProblemResponse(c, {
+        ...getProblemOptionsForStatus(422),
+        errors: [{ pointer: `#/items/${error.index}/time`, code: "invalid-time-date" }],
+      });
+    case "duplicate-id":
+      return createProblemResponse(c, {
+        ...getProblemOptionsForStatus(422),
+        errors: [{ pointer: `#/items/${error.index}/id`, code: "duplicate-id" }],
+      });
+    case "invalid-batch-size":
+      return createProblemResponse(c, {
+        ...getProblemOptionsForStatus(422),
+        errors: [{ pointer: "#/items", code: "invalid-batch-size" }],
+      });
+    default: {
+      const exhaustive: never = error;
+      throw new Error(`Unhandled BatchEntryError: ${JSON.stringify(exhaustive)}`);
     }
   }
 }
@@ -201,6 +230,42 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
 
           c.header("Location", result.value.location);
           return c.json(result.value.entry, 201);
+        },
+      )
+      .patch(
+        "/batch",
+        describeRoute({
+          operationId: "batchUpdateEntries",
+          summary: "Batch update Status, Date, and Time on Entries",
+          tags: ["Entries"],
+          responses: {
+            200: {
+              description: "Updated Entries",
+              content: {
+                "application/json": { schema: resolver(batchUpdateEntriesResponseSchema) },
+              },
+            },
+            401: describeProblemResponse(401),
+            404: describeProblemResponse(404),
+            422: describeProblemResponse(422),
+          },
+        }),
+        createCommandMiddleware<typeof batchUpdateEntriesRequestSchema, AuthenticatedEnv>(
+          batchUpdateEntriesRequestSchema,
+        ),
+        async (c) => {
+          if (db === undefined) {
+            throw new Error("Database is not configured");
+          }
+          const { items } = c.req.valid("json");
+          const result = await batchUpdateEntries(db, {
+            userId: c.get("session").user.id,
+            items,
+          });
+          if (!result.ok) {
+            return mapBatchEntryError(c, result.error);
+          }
+          return c.json(result.value, 200);
         },
       )
       .get(

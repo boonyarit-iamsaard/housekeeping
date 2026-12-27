@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateEntryData, CreateEntryErrors, CreateEntryResponses, DeleteAreaData, DeleteAreaErrors, DeleteAreaResponses, DeleteEntryData, DeleteEntryErrors, DeleteEntryResponses, DeleteTagData, DeleteTagErrors, DeleteTagResponses, GetEntryCountsData, GetEntryCountsErrors, GetEntryCountsResponses, GetEntryData, GetEntryErrors, GetEntryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetSignUpStatusData, GetSignUpStatusErrors, GetSignUpStatusResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListEntriesData, ListEntriesErrors, ListEntriesResponses, ListTagsData, ListTagsErrors, ListTagsResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateEntryData, UpdateEntryErrors, UpdateEntryResponses, UpdateTagData, UpdateTagErrors, UpdateTagResponses } from './types.gen';
+import type { BatchUpdateEntriesData, BatchUpdateEntriesErrors, BatchUpdateEntriesResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateEntryData, CreateEntryErrors, CreateEntryResponses, DeleteAreaData, DeleteAreaErrors, DeleteAreaResponses, DeleteEntryData, DeleteEntryErrors, DeleteEntryResponses, DeleteTagData, DeleteTagErrors, DeleteTagResponses, GetEntryCountsData, GetEntryCountsErrors, GetEntryCountsResponses, GetEntryData, GetEntryErrors, GetEntryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetSignUpStatusData, GetSignUpStatusErrors, GetSignUpStatusResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListEntriesData, ListEntriesErrors, ListEntriesResponses, ListTagsData, ListTagsErrors, ListTagsResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateEntryData, UpdateEntryErrors, UpdateEntryResponses, UpdateTagData, UpdateTagErrors, UpdateTagResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -77,6 +77,18 @@ export const listEntries = <ThrowOnError extends boolean = false>(options?: Opti
  */
 export const createEntry = <ThrowOnError extends boolean = false>(options: Options<CreateEntryData, ThrowOnError>): RequestResult<CreateEntryResponses, CreateEntryErrors, ThrowOnError> => (options.client ?? client).post<CreateEntryResponses, CreateEntryErrors, ThrowOnError>({
     url: '/v1/entries',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Batch update Status, Date, and Time on Entries
+ */
+export const batchUpdateEntries = <ThrowOnError extends boolean = false>(options: Options<BatchUpdateEntriesData, ThrowOnError>): RequestResult<BatchUpdateEntriesResponses, BatchUpdateEntriesErrors, ThrowOnError> => (options.client ?? client).patch<BatchUpdateEntriesResponses, BatchUpdateEntriesErrors, ThrowOnError>({
+    url: '/v1/entries/batch',
     ...options,
     headers: {
         'Content-Type': 'application/json',

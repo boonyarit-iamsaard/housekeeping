@@ -332,6 +332,48 @@ export const updateEntryRequestSchema = z
   })
   .meta({ id: "UpdateEntryRequest" });
 
+export const batchUpdateEntryItemSchema = z
+  .object({
+    id: z.string().uuid(),
+    status: entryStatusSchema.optional(),
+    date: entryDateStringSchema.nullable().optional(),
+    time: wallTimeStringSchema.nullable().optional(),
+  })
+  .meta({ id: "BatchUpdateEntryItem" });
+
+export const batchUpdateEntriesRequestSchema = z
+  .object({
+    items: z.array(batchUpdateEntryItemSchema).min(1).max(500),
+  })
+  .superRefine((data, ctx) => {
+    const seen = new Set<string>();
+    for (let index = 0; index < data.items.length; index += 1) {
+      const item = data.items[index];
+      if (item === undefined) {
+        continue;
+      }
+      if (seen.has(item.id)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["items", index, "id"],
+          message: "Duplicate entry id in batch",
+          params: { code: "duplicate-id" },
+        });
+      }
+      seen.add(item.id);
+    }
+  })
+  .meta({ id: "BatchUpdateEntriesRequest" });
+
+export const batchUpdateEntriesResponseSchema = z
+  .object({
+    items: z.array(entrySchema),
+  })
+  .meta({ id: "BatchUpdateEntriesResponse" });
+
 export type CreateEntryInput = z.infer<typeof createEntryRequestSchema>;
 export type UpdateEntryInput = z.infer<typeof updateEntryRequestSchema>;
+export type BatchUpdateEntryItem = z.infer<typeof batchUpdateEntryItemSchema>;
+export type BatchUpdateEntriesInput = z.infer<typeof batchUpdateEntriesRequestSchema>;
+export type BatchUpdateEntriesResponse = z.infer<typeof batchUpdateEntriesResponseSchema>;
 export type EntryResponse = z.infer<typeof entrySchema>;

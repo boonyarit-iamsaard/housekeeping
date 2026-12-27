@@ -1,0 +1,160 @@
+import { expect, test } from "@playwright/test";
+import { signUpToToday } from "./helpers.ts";
+
+test("row status and quick re-date changes can be undone", async ({ page }) => {
+  await signUpToToday(page, { prefix: "undo-row", name: "Undo Row Owner" });
+
+  const todayInput = page.getByLabel("Entry title");
+  await todayInput.fill("Water plants");
+  await todayInput.press("Enter");
+  await expect(page.getByText("Water plants")).toBeVisible();
+
+  // Mark Done -> Undo restores entry to Today.
+  const todayList = page.getByRole("list", { name: "Today entries" });
+  await page.getByRole("button", { name: "Mark Water plants done" }).click();
+  await expect(todayList.getByText("Water plants")).toBeHidden();
+
+  const statusToast = page.getByRole("status");
+  await expect(statusToast).toContainText('Marked "Water plants" done');
+  await statusToast.getByRole("button", { name: "Undo" }).click();
+  await expect(todayList.getByText("Water plants")).toBeVisible();
+  await expect(statusToast).toHaveCount(0);
+
+  // Quick re-date to Tomorrow -> Undo restores today's date.
+  await page.getByRole("button", { name: "Re-date Water plants" }).click();
+  await page.getByRole("menuitem", { name: "Tomorrow" }).click();
+  await expect(todayList.getByText("Water plants")).toBeHidden();
+  await expect(statusToast).toContainText('Updated date for "Water plants"');
+  await statusToast.getByRole("button", { name: "Undo" }).click();
+  await expect(todayList.getByText("Water plants")).toBeVisible();
+});
+
+test("saved form Undo restores only status/date/time, while non-status/date edits and delete offer no Undo", async ({
+  page,
+}) => {
+  await signUpToToday(page, { prefix: "undo-form", name: "Undo Form Owner" });
+
+  await page.getByLabel("Entry title").fill("Draft notes");
+  await page.getByLabel("Entry title").press("Enter");
+  await expect(page.getByText("Draft notes")).toBeVisible();
+
+  // Edit Title, Body, and Status -> Undo restores Status only, keeping Title & Body.
+  await page.getByText("Draft notes").click();
+  const docked = page.getByRole("complementary", { name: "Entry details" });
+  await docked.getByLabel("Title").fill("Final notes");
+  await docked.getByLabel("Body").fill("Preserved body");
+  await docked.getByLabel("Status", { exact: true }).selectOption("waiting");
+  await docked.getByRole("button", { name: "Save" }).click();
+  await expect(docked).toHaveCount(0);
+  const todayList = page.getByRole("list", { name: "Today entries" });
+  await expect(todayList.getByText("Final notes")).toBeVisible();
+  await expect(todayList.getByText("Waiting", { exact: true })).toBeVisible();
+
+  const statusToast = page.getByRole("status");
+  await expect(statusToast).toContainText('Moved "Final notes" to Waiting');
+  await statusToast.getByRole("button", { name: "Undo" }).click();
+
+  await expect(todayList.getByText("Final notes")).toBeVisible();
+  await expect(todayList.getByText("Waiting", { exact: true })).toHaveCount(0);
+  await todayList.getByText("Final notes").click();
+  await expect(docked.getByLabel("Title")).toHaveValue("Final notes");
+  await expect(docked.getByLabel("Body")).toHaveValue("Preserved body");
+  await expect(docked.getByLabel("Status", { exact: true })).toHaveValue("open");
+
+  // Edit only Title -> no Undo toast appears.
+  await docked.getByLabel("Title").fill("Final notes v2");
+  await docked.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Final notes v2")).toBeVisible();
+  await expect(statusToast).toHaveCount(0);
+
+  // Delete -> no Undo toast appears.
+  await page.getByText("Final notes v2").click();
+  await docked.getByRole("button", { name: "Delete" }).click();
+  await docked.getByRole("button", { name: "Confirm delete" }).click();
+  await expect(docked).toHaveCount(0);
+  await expect(statusToast).toHaveCount(0);
+});
+
+test("only the latest change can be undone", async ({ page }) => {
+  await signUpToToday(page, { prefix: "undo-latest", name: "Undo Latest Owner" });
+
+  const todayInput = page.getByLabel("Entry title");
+  for (const name of ["First task", "Second task"]) {
+    await todayInput.fill(name);
+    await todayInput.press("Enter");
+    await expect(page.getByText(name)).toBeVisible();
+  }
+
+  await page.getByRole("button", { name: "Mark First task done" }).click();
+  await page.getByRole("button", { name: "Mark Second task done" }).click();
+
+  const statusToast = page.getByRole("status");
+  await expect(statusToast).toContainText('Marked "Second task" done');
+  await statusToast.getByRole("button", { name: "Undo" }).click();
+
+  await expect(page.getByText("Second task")).toBeVisible();
+  await expect(page.getByText("First task")).toBeHidden();
+  await expect(statusToast).toHaveCount(0);
+});
+
+test("phone bottom sheet one-tap status change can be undone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUpToToday(page, { prefix: "undo-phone", name: "Undo Phone Owner" });
+
+  await page.getByLabel("Entry title").fill("Phone errand");
+  await page.getByLabel("Entry title").press("Enter");
+  await expect(page.getByText("Phone errand")).toBeVisible();
+
+  await page.getByText("Phone errand").click();
+  const sheet = page.getByRole("dialog", { name: "Entry details" });
+  await sheet.getByRole("button", { name: "Dropped" }).click();
+  await expect(sheet).toBeHidden();
+  const todayList = page.getByRole("list", { name: "Today entries" });
+  await expect(todayList.getByText("Phone errand")).toBeHidden();
+
+  const statusToast = page.getByRole("status");
+  await expect(statusToast).toContainText('Dropped "Phone errand"');
+  await statusToast.getByRole("button", { name: "Undo" }).click();
+  await expect(todayList.getByText("Phone errand")).toBeVisible();
+});
+
+test("failed Undo shows an error with Retry and works by keyboard", async ({ page }) => {
+  await signUpToToday(page, { prefix: "undo-retry", name: "Undo Retry Owner" });
+
+  await page.getByLabel("Entry title").fill("Retry task");
+  await page.getByLabel("Entry title").press("Enter");
+  await expect(page.getByText("Retry task")).toBeVisible();
+
+  let failOnce = true;
+  await page.route("**/v1/entries/batch", async (route) => {
+    if (failOnce) {
+      failOnce = false;
+      await route.fulfill({
+        status: 500,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          status: 500,
+          code: "internal-error",
+          title: "Server unavailable",
+        }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.getByRole("button", { name: "Mark Retry task done" }).click();
+  const statusToast = page.getByRole("status");
+  const undoButton = statusToast.getByRole("button", { name: "Undo" });
+  await undoButton.focus();
+  await expect(undoButton).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(statusToast).toContainText("Could not undo:");
+  const retryButton = statusToast.getByRole("button", { name: "Retry" });
+  await expect(retryButton).toBeVisible();
+  await retryButton.click();
+
+  await expect(page.getByText("Retry task")).toBeVisible();
+  await expect(statusToast).toHaveCount(0);
+});

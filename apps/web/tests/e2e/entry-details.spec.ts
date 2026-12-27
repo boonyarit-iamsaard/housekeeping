@@ -73,7 +73,7 @@ test("phone rows omit inline status/re-date actions and move them into the botto
 
   await quickStatus.getByRole("button", { name: "Done" }).click();
   await expect(sheet).toBeHidden();
-  await expect(page.getByText("Call dentist")).toBeHidden();
+  await expect(page.getByText("Call dentist", { exact: true })).toBeHidden();
 });
 
 test("open entry lives in the page address, survives refresh, loads off-list entries, and handles unknown ids", async ({

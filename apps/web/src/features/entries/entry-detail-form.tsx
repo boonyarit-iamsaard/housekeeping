@@ -18,6 +18,7 @@ import {
   useUpdateEntryMutation,
 } from "./queries";
 import { TagInput } from "./tag-input";
+import { useUndo } from "./use-undo";
 
 export interface EntryDetailFormProps {
   entry: Entry;
@@ -75,6 +76,7 @@ export function EntryDetailForm({
   const { data: availableTags = [] } = useTagsQuery();
   const updateMutation = useUpdateEntryMutation();
   const deleteMutation = useDeleteEntryMutation();
+  const { showEntryUndo, clearUndoForEntry } = useUndo();
 
   const today = getLocalToday();
   const datePresets = [
@@ -110,10 +112,11 @@ export function EntryDetailForm({
     }
     onChangeErrorMessage(null);
     try {
-      await updateMutation.mutateAsync({
+      const updated = await updateMutation.mutateAsync({
         id: entry.id,
         body: { status: nextStatus },
       });
+      showEntryUndo({ entry, next: updated });
       onSaved();
     } catch (error: unknown) {
       onChangeErrorMessage(error instanceof Error ? error.message : "Could not update entry.");
@@ -130,10 +133,11 @@ export function EntryDetailForm({
     onChangeErrorMessage(null);
 
     try {
-      await updateMutation.mutateAsync({
+      const updated = await updateMutation.mutateAsync({
         id: entry.id,
         body: requestResult.value,
       });
+      showEntryUndo({ entry, next: updated });
       onSaved();
     } catch (error: unknown) {
       onChangeErrorMessage(error instanceof Error ? error.message : "Could not update entry.");
@@ -144,6 +148,7 @@ export function EntryDetailForm({
     onChangeErrorMessage(null);
     try {
       await deleteMutation.mutateAsync(entry.id);
+      clearUndoForEntry(entry.id);
       onDeleted();
     } catch (error: unknown) {
       onChangeErrorMessage(error instanceof Error ? error.message : "Could not delete entry.");

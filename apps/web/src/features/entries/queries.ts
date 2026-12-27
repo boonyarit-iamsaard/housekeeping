@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { getApiClient } from "@/core/api/client";
 import {
+  batchUpdateEntries,
   createArea,
   createEntry,
   deleteArea,
@@ -22,6 +23,8 @@ import {
 } from "@/core/api/generated/sdk.gen";
 import type {
   Area,
+  BatchUpdateEntriesRequest,
+  BatchUpdateEntriesResponse,
   CreateAreaRequest,
   CreateEntryRequest,
   DeleteAreaResponse,
@@ -378,6 +381,22 @@ export function useDeleteEntryMutation() {
       const response = await deleteEntry({
         client: getApiClient(),
         path: { id },
+      });
+      return unwrapApiResponse(response);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: entryKeys.all });
+    },
+  });
+}
+
+export function useBatchUpdateEntriesMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<BatchUpdateEntriesResponse, ApiProblemError, BatchUpdateEntriesRequest>({
+    mutationFn: async (body) => {
+      const response = await batchUpdateEntries({
+        client: getApiClient(),
+        body,
       });
       return unwrapApiResponse(response);
     },

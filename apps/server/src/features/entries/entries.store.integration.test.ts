@@ -9,6 +9,7 @@ import type { CreateEntryInput } from "./entries.schemas.ts";
 import { decodeEntriesCursor, listEntriesViewSchema } from "./entries.schemas.ts";
 import type { ListEntriesOptions } from "./entries.store.ts";
 import {
+  batchUpdateEntries,
   countEntries,
   createEntry,
   deleteEntry,
@@ -818,6 +819,144 @@ describe("entries.store integration", () => {
           actual.stale,
         );
       }
+    });
+  });
+
+  it("batchUpdateEntries updates multiple entries atomically, records new closedAt, and rolls back on errors", async () => {
+    await withRollback(async (db) => {
+      const { userId, work } = await setupUser(db);
+      const other = await setupUser(db);
+
+      const t1 = new Date("2026-04-15T09:00:00.000Z");
+      const t2 = new Date("2026-04-15T10:00:00.000Z");
+      const t3 = new Date("2026-04-15T11:00:00.000Z");
+
+      const first = await createEntry(db, {
+        userId,
+        now: t1,
+        input: makeInput({
+          title: "First task",
+          body: "Keep body",
+          areaId: work.id,
+          tags: ["focus"],
+          deadline: "2026-04-30",
+          date: "2026-04-15",
+          time: "08:30",
+        }),
+      });
+      const second = await createEntry(db, {
+        userId,
+        now: t1,
+        input: makeInput({
+          title: "Second task",
+          status: "done",
+          date: "2026-04-15",
+        }),
+      });
+      const otherEntry = await createEntry(db, {
+        userId: other.userId,
+        now: t1,
+        input: makeInput({ title: "Other user task" }),
+      });
+
+      expect(first.ok && second.ok && otherEntry.ok).toBe(true);
+      if (!first.ok || !second.ok || !otherEntry.ok) {
+        return;
+      }
+      const id1 = first.value.entry.id;
+      const id2 = second.value.entry.id;
+      const otherId = otherEntry.value.entry.id;
+      expect(second.value.entry.closedAt).toBe(t1.toISOString());
+
+      // Batch update: change first to waiting + new date/time; reopen second.
+      const batchRes = await batchUpdateEntries(db, {
+        userId,
+        now: t2,
+        items: [
+          { id: id1, status: "waiting", date: "2026-04-20", time: "14:00" },
+          { id: id2, status: "open" },
+        ],
+      });
+      expect(batchRes.ok).toBe(true);
+      if (!batchRes.ok) {
+        return;
+      }
+      expect(batchRes.value.items).toHaveLength(2);
+      expect(batchRes.value.items[0]?.status).toBe("waiting");
+      expect(batchRes.value.items[0]?.date).toBe("2026-04-20");
+      expect(batchRes.value.items[0]?.time).toBe("14:00");
+      // Other fields stay untouched.
+      expect(batchRes.value.items[0]?.body).toBe("Keep body");
+      expect(batchRes.value.items[0]?.area.id).toBe(work.id);
+      expect(batchRes.value.items[0]?.tags.map((tag) => tag.name)).toEqual(["focus"]);
+      expect(batchRes.value.items[0]?.deadline).toBe("2026-04-30");
+
+      expect(batchRes.value.items[1]?.status).toBe("open");
+      expect(batchRes.value.items[1]?.closedAt).toBeNull();
+
+      // Restoring Done records a new closing time.
+      const restoreDone = await batchUpdateEntries(db, {
+        userId,
+        now: t3,
+        items: [{ id: id2, status: "done" }],
+      });
+      expect(restoreDone.ok).toBe(true);
+      if (restoreDone.ok) {
+        expect(restoreDone.value.items[0]?.closedAt).toBe(t3.toISOString());
+      }
+
+      // Rollback when an item belongs to another user: first item stays unchanged.
+      const crossUser = await batchUpdateEntries(db, {
+        userId,
+        items: [
+          { id: id1, status: "dropped" },
+          { id: otherId, status: "done" },
+        ],
+      });
+      expect(crossUser).toEqual({ ok: false, error: { code: "not-found", index: 1 } });
+
+      // Rollback when an item has invalid time without day date: first item stays unchanged.
+      const invalidTime = await batchUpdateEntries(db, {
+        userId,
+        items: [
+          { id: id1, status: "dropped" },
+          { id: id2, date: "2026-05", time: "10:00" },
+        ],
+      });
+      expect(invalidTime).toEqual({ ok: false, error: { code: "invalid-time-date", index: 1 } });
+
+      const firstAfterFailures = await getEntry(db, { userId, entryId: id1 });
+      expect(firstAfterFailures.ok).toBe(true);
+      if (firstAfterFailures.ok) {
+        expect(firstAfterFailures.value.status).toBe("waiting");
+      }
+
+      // Rejects empty batch, > 500 items, and duplicate ids.
+      expect(await batchUpdateEntries(db, { userId, items: [] })).toEqual({
+        ok: false,
+        error: { code: "invalid-batch-size" },
+      });
+      expect(
+        await batchUpdateEntries(db, {
+          userId,
+          items: Array.from({ length: 501 }, (_, idx) => ({
+            id: `00000000-0000-0000-0000-${String(idx).padStart(12, "0")}`,
+            status: "done",
+          })),
+        }),
+      ).toEqual({
+        ok: false,
+        error: { code: "invalid-batch-size" },
+      });
+      expect(
+        await batchUpdateEntries(db, {
+          userId,
+          items: [
+            { id: id1, status: "open" },
+            { id: id1, status: "done" },
+          ],
+        }),
+      ).toEqual({ ok: false, error: { code: "duplicate-id", index: 1 } });
     });
   });
 });

@@ -14,6 +14,7 @@ import { cn } from "@/core/ui/cn";
 import { formatDisplayDate, getLocalToday } from "./dates";
 import { useUpdateEntryMutation } from "./queries";
 import { QuickDatePopover } from "./quick-date-popover";
+import { useUndo } from "./use-undo";
 
 export interface EntryRowProps {
   entry: Entry;
@@ -23,24 +24,21 @@ export interface EntryRowProps {
 
 export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRowProps>) {
   const updateMutation = useUpdateEntryMutation();
+  const { showEntryUndo } = useUndo();
   const today = getLocalToday();
   const isDone = entry.status === "done";
   const isDropped = entry.status === "dropped";
   const isWaiting = entry.status === "waiting";
   const isSomeday = entry.status === "someday";
 
-  async function handleSetStatus(nextStatus: EntryStatus) {
-    await updateMutation.mutateAsync({
-      id: entry.id,
-      body: { status: nextStatus },
-    });
-  }
-
-  async function handleApplyDate(patch: Readonly<{ date: string | null; time?: string | null }>) {
-    await updateMutation.mutateAsync({
+  async function applyRowPatch(
+    patch: Readonly<{ status?: EntryStatus; date?: string | null; time?: string | null }>,
+  ) {
+    const updated = await updateMutation.mutateAsync({
       id: entry.id,
       body: patch,
     });
+    showEntryUndo({ entry, next: updated });
   }
 
   return (
@@ -53,7 +51,7 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
       <button
         type="button"
         aria-label={isDone ? `Reopen ${entry.title}` : `Mark ${entry.title} done`}
-        onClick={() => handleSetStatus(isDone ? "open" : "done")}
+        onClick={() => applyRowPatch({ status: isDone ? "open" : "done" })}
         disabled={updateMutation.isPending}
         className={cn(
           "relative mt-0.5 hidden size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors after:absolute after:-inset-2.5 md:mt-0 md:flex",
@@ -162,7 +160,7 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
           time={entry.time}
           today={today}
           disabled={updateMutation.isPending}
-          onApply={handleApplyDate}
+          onApply={applyRowPatch}
         />
 
         <button
@@ -173,7 +171,7 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
           }
           aria-pressed={isWaiting}
           disabled={updateMutation.isPending}
-          onClick={() => handleSetStatus(isWaiting ? "open" : "waiting")}
+          onClick={() => applyRowPatch({ status: isWaiting ? "open" : "waiting" })}
           className={cn(
             "rounded-md p-2 transition-colors disabled:opacity-50",
             isWaiting
@@ -192,7 +190,7 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
           }
           aria-pressed={isSomeday}
           disabled={updateMutation.isPending}
-          onClick={() => handleSetStatus(isSomeday ? "open" : "someday")}
+          onClick={() => applyRowPatch({ status: isSomeday ? "open" : "someday" })}
           className={cn(
             "rounded-md p-2 transition-colors disabled:opacity-50",
             isSomeday
@@ -209,7 +207,7 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
           aria-label={isDropped ? `Reopen ${entry.title}` : `Drop ${entry.title}`}
           aria-pressed={isDropped}
           disabled={updateMutation.isPending}
-          onClick={() => handleSetStatus(isDropped ? "open" : "dropped")}
+          onClick={() => applyRowPatch({ status: isDropped ? "open" : "dropped" })}
           className={cn(
             "rounded-md p-2 transition-colors disabled:opacity-50",
             isDropped
