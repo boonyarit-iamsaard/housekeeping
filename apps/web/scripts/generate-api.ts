@@ -91,7 +91,7 @@ function findDiffs(
 ): string[] {
   const paths = new Set([...expected.keys(), ...actual.keys()]);
   const diffs: string[] = [];
-  for (const path of [...paths].sort()) {
+  for (const path of [...paths].sort((a, b) => (a < b ? -1 : 1))) {
     if (expected.get(path) !== actual.get(path)) {
       diffs.push(path);
     }

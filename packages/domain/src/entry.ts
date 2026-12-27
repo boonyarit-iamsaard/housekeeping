@@ -174,7 +174,7 @@ export function buildFutureLogMonths({
       months.add(month);
     }
   }
-  return [...months].sort();
+  return [...months].sort((a, b) => (a < b ? -1 : 1));
 }
 
 export function diffCalendarDays(laterIsoDate: string, earlierIsoDate: string): number {
