@@ -122,9 +122,9 @@ export function EntryDetailForm({
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const requestOrError = toUpdateEntryRequest(draft);
-    if ("error" in requestOrError) {
-      onChangeErrorMessage(requestOrError.error);
+    const requestResult = toUpdateEntryRequest(draft);
+    if (!requestResult.ok) {
+      onChangeErrorMessage(requestResult.error);
       return;
     }
     onChangeErrorMessage(null);
@@ -132,7 +132,7 @@ export function EntryDetailForm({
     try {
       await updateMutation.mutateAsync({
         id: entry.id,
-        body: requestOrError,
+        body: requestResult.value,
       });
       onSaved();
     } catch (error: unknown) {
@@ -196,7 +196,7 @@ export function EntryDetailForm({
           rows={4}
           value={draft.body}
           onChange={(event) => onChangeDraft((prev) => ({ ...prev, body: event.target.value }))}
-          placeholder="Optional Markdown notes..."
+          placeholder="Optional Markdown details..."
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm"
         />
       </div>

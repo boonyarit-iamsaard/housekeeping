@@ -226,15 +226,18 @@ export function useEntryCountsQuery(today = getLocalToday()) {
   });
 }
 
+export function isEntryNotFoundProblem(error: unknown): boolean {
+  return (
+    error instanceof ApiProblemError &&
+    (error.problem.status === 400 || error.problem.status === 404)
+  );
+}
+
 export function useEntryQuery(entryId: string | undefined, today = getLocalToday()) {
   return useQuery<Entry, ApiProblemError>({
     queryKey: entryKeys.detail(entryId ?? "", today),
     enabled: entryId !== undefined,
-    retry: (failureCount, error) =>
-      !(
-        error instanceof ApiProblemError &&
-        (error.problem.status === 400 || error.problem.status === 404)
-      ) && failureCount < 2,
+    retry: (failureCount, error) => !isEntryNotFoundProblem(error) && failureCount < 2,
     queryFn: async () => {
       if (entryId === undefined) {
         throw new Error("Entry id is required");

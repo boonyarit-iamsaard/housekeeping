@@ -80,23 +80,28 @@ export function isEntryDetailDraftDirty(
   return !areDateDraftsEqual(draft.dateDraft, initial.dateDraft);
 }
 
-export function toUpdateEntryRequest(
-  draft: Readonly<EntryDetailDraft>,
-): UpdateEntryRequest | { error: string } {
+export type UpdateEntryRequestResult =
+  | { ok: true; value: UpdateEntryRequest }
+  | { ok: false; error: string };
+
+export function toUpdateEntryRequest(draft: Readonly<EntryDetailDraft>): UpdateEntryRequestResult {
   const trimmedTitle = draft.title.trim();
   if (trimmedTitle.length === 0) {
-    return { error: "Title is required." };
+    return { ok: false, error: "Title is required." };
   }
   const { date, time } = toEntryDatePatch(draft.dateDraft);
   return {
-    title: trimmedTitle,
-    body: draft.body,
-    type: draft.type,
-    status: draft.status,
-    areaId: draft.areaId,
-    tags: [...draft.tags],
-    date,
-    time,
-    deadline: draft.deadline.length > 0 ? draft.deadline : null,
+    ok: true,
+    value: {
+      title: trimmedTitle,
+      body: draft.body,
+      type: draft.type,
+      status: draft.status,
+      areaId: draft.areaId,
+      tags: [...draft.tags],
+      date,
+      time,
+      deadline: draft.deadline.length > 0 ? draft.deadline : null,
+    },
   };
 }

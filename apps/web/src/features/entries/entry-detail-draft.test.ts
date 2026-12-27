@@ -120,7 +120,7 @@ describe("isEntryDetailDraftDirty", () => {
 describe("toUpdateEntryRequest", () => {
   it("returns an error when the trimmed title is empty", () => {
     const draft = createEntryDetailDraft(makeEntry({ title: "   " }));
-    expect(toUpdateEntryRequest(draft)).toEqual({ error: "Title is required." });
+    expect(toUpdateEntryRequest(draft)).toEqual({ ok: false, error: "Title is required." });
   });
 
   it("serializes trimmed title, tags, date patch, and nullable deadline", () => {
@@ -133,15 +133,18 @@ describe("toUpdateEntryRequest", () => {
       }),
     );
     expect(toUpdateEntryRequest(draft)).toEqual({
-      title: "Buy oat milk",
-      body: "2% organic",
-      type: "task",
-      status: "open",
-      areaId: "area-personal",
-      tags: ["errands"],
-      date: "2026-05",
-      time: null,
-      deadline: null,
+      ok: true,
+      value: {
+        title: "Buy oat milk",
+        body: "2% organic",
+        type: "task",
+        status: "open",
+        areaId: "area-personal",
+        tags: ["errands"],
+        date: "2026-05",
+        time: null,
+        deadline: null,
+      },
     });
   });
 });

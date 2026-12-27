@@ -3,14 +3,13 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Entry } from "@/core/api/generated/types.gen";
-import { ApiProblemError } from "@/core/api/http";
 import { useEscapeLayer } from "@/core/ui/escape-stack";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
 import { useMediaQuery } from "@/core/ui/use-media-query";
 import type { EntryDetailDraft } from "./entry-detail-draft";
 import { createEntryDetailDraft, isEntryDetailDraftDirty } from "./entry-detail-draft";
 import { EntryDetailForm } from "./entry-detail-form";
-import { useEntryQuery } from "./queries";
+import { isEntryNotFoundProblem, useEntryQuery } from "./queries";
 import type { CloseEntryOptions } from "./use-open-entry";
 
 export interface EntryDetailHostProps {
@@ -23,13 +22,6 @@ interface DraftSession {
   draft: EntryDetailDraft;
   confirmingDelete: boolean;
   errorMessage: string | null;
-}
-
-function isNotFoundProblem(error: unknown): boolean {
-  return (
-    error instanceof ApiProblemError &&
-    (error.problem.status === 404 || error.problem.status === 400)
-  );
 }
 
 export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostProps>) {
@@ -48,17 +40,12 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
   if (entryId === undefined && session !== null) {
     setSession(null);
   } else if (entry !== undefined && entry.id === entryId) {
-    if (session === null || session.baseline.id !== entry.id) {
-      setSession({
-        baseline: entry,
-        draft: createEntryDetailDraft(entry),
-        confirmingDelete: false,
-        errorMessage: null,
-      });
-    } else if (
-      session.baseline.updatedAt !== entry.updatedAt &&
-      !isEntryDetailDraftDirty(session.baseline, session.draft)
-    ) {
+    const shouldResetSession =
+      session === null ||
+      session.baseline.id !== entry.id ||
+      (session.baseline.updatedAt !== entry.updatedAt &&
+        !isEntryDetailDraftDirty(session.baseline, session.draft));
+    if (shouldResetSession) {
       setSession({
         baseline: entry,
         draft: createEntryDetailDraft(entry),
@@ -151,7 +138,7 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
           <p className="text-sm text-muted-foreground">Loading entry...</p>
         ) : null}
 
-        {activeSession === null && error && isNotFoundProblem(error) ? (
+        {activeSession === null && error && isEntryNotFoundProblem(error) ? (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
               Entry not found. It may have been deleted or the link may be invalid.
@@ -162,7 +149,7 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
           </div>
         ) : null}
 
-        {activeSession === null && error && !isNotFoundProblem(error) ? (
+        {activeSession === null && error && !isEntryNotFoundProblem(error) ? (
           <div className="space-y-3">
             <p className="text-sm text-destructive">{error.message}</p>
             <div className="flex gap-2">
