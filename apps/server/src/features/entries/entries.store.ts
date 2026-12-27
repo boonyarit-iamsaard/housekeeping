@@ -75,7 +75,8 @@ function escapeLikePattern(raw: string): string {
 }
 
 function hashCreatePayload(payload: Readonly<Record<string, unknown>>): string {
-  const keys = Object.keys(payload).sort();
+  // Code-unit order, not localeCompare: the stored hash must not depend on the locale.
+  const keys = Object.keys(payload).sort((a, b) => (a < b ? -1 : 1));
   const canonical: Record<string, unknown> = {};
   for (const key of keys) {
     canonical[key] = payload[key];
