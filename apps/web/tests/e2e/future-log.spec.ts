@@ -1,6 +1,6 @@
 import { addCalendarMonths } from "@housekeeping/domain/entry";
 import { expect, test } from "@playwright/test";
-import { localToday, signUpToToday } from "./helpers.ts";
+import { localToday, seedEntries, signUpToToday } from "./helpers.ts";
 
 test("future log: 12-month horizon, inline month capture, ordering, year jump, and closed toggle", async ({
   page,
@@ -125,6 +125,35 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await toggle.uncheck();
   await expect(targetSection.getByText("First of month review")).toBeHidden();
   await expect(targetSection.getByText("Mid-month dentist")).toBeHidden();
+});
+
+test("future log filters live in the address, and invalid values fall back to defaults", async ({
+  page,
+}) => {
+  await signUpToToday(page, { prefix: "future-log", name: "Future Log Owner" });
+  const month = addCalendarMonths(localToday().slice(0, 7), 1);
+  await seedEntries(page, [
+    { title: "Book flights", date: month, tags: ["travel"] },
+    { title: "Renew lease", date: month },
+  ]);
+  await page.goto("/future-log?areaId=nope&tagId=1");
+  const entries = page.locator("[data-entry-trigger]");
+  await expect(entries).toHaveCount(2);
+
+  await page.getByLabel("Filter by tag").selectOption({ label: "#travel" });
+  await expect(entries).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByText("Book flights")).toBeVisible();
+  await expect(entries).toHaveCount(1);
+
+  await page.getByLabel("Filter by area").selectOption({ label: "Work" });
+  await expect(entries).toHaveCount(0);
+  await page.goBack();
+  await expect(entries).toHaveCount(1);
+  await page.goForward();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(entries).toHaveCount(2);
+  await expect(page).toHaveURL(/\/future-log$/);
 });
 
 test("mobile navigation exposes Future Log in the 4-tab bottom bar", async ({ page }) => {

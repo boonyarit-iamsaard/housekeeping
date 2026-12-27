@@ -28,16 +28,18 @@ export async function signUpToToday(
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
 }
 
-export async function seedEntries(
-  page: Page,
-  entries: readonly {
-    title: string;
-    status?: "waiting";
-    date?: string;
-    time?: string;
-    deadline?: string;
-  }[],
-) {
+export interface SeedPayload {
+  title: string;
+  type?: "task" | "event" | "note";
+  status?: "open" | "waiting" | "someday" | "done" | "dropped";
+  date?: string | null;
+  time?: string | null;
+  deadline?: string | null;
+  areaId?: string;
+  tags?: string[];
+}
+
+export async function seedEntries(page: Page, entries: readonly SeedPayload[]) {
   await page.evaluate(
     async ({ apiOrigin, payloads }) => {
       for (const payload of payloads) {

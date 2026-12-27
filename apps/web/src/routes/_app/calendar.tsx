@@ -23,51 +23,37 @@ import {
   formatAddToDateLabel,
   formatDayRangeHeading,
   formatMonthHeading,
-  getLocalToday,
 } from "@/features/entries/dates";
 import { useCalendarEntriesQuery } from "@/features/entries/queries";
+import { useLocalToday } from "@/features/entries/use-local-today";
 import { useMoveCalendarEntry } from "@/features/entries/use-move-calendar-entry";
 import { useOpenEntry } from "@/features/entries/use-open-entry";
 import { ViewFilters } from "@/features/entries/view-filters";
+import type { ViewFilterSearch } from "@/features/entries/view-search";
+import { validateViewFilterSearch } from "@/features/entries/view-search";
 
 const CALENDAR_MODES = { week: "Week", month: "Month" } as const;
 
 type CalendarMode = keyof typeof CALENDAR_MODES;
 
-export interface CalendarSearch {
+export interface CalendarSearch extends ViewFilterSearch {
   mode?: CalendarMode;
   date?: string;
-  areaId?: string;
-  tagId?: string;
 }
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function parseCalendarDay(value: unknown): string | undefined {
+  const text = typeof value === "string" ? value.trim() : "";
+  const day = isValidIsoMonth(text) ? `${text}-01` : text;
+  // Outside these years, the days around the date cannot be computed as four-digit years.
+  return isValidIsoDate(day) && day >= "1000" && day < "9999" ? day : undefined;
+}
 
 function validateCalendarSearch(search: Record<string, unknown>): CalendarSearch {
-  const result: CalendarSearch = {
-    mode: undefined,
-    date: undefined,
-    areaId: undefined,
-    tagId: undefined,
+  return {
+    mode: search.mode === "week" || search.mode === "month" ? search.mode : undefined,
+    date: parseCalendarDay(search.date),
+    ...validateViewFilterSearch(search),
   };
-  if (search.mode === "week" || search.mode === "month") {
-    result.mode = search.mode;
-  }
-  if (typeof search.date === "string") {
-    const trimmed = search.date.trim();
-    if (isValidIsoDate(trimmed)) {
-      result.date = trimmed;
-    } else if (isValidIsoMonth(trimmed)) {
-      result.date = `${trimmed}-01`;
-    }
-  }
-  if (typeof search.areaId === "string" && UUID_PATTERN.test(search.areaId.trim())) {
-    result.areaId = search.areaId.trim();
-  }
-  if (typeof search.tagId === "string" && UUID_PATTERN.test(search.tagId.trim())) {
-    result.tagId = search.tagId.trim();
-  }
-  return result;
 }
 
 export const Route = createFileRoute("/_app/calendar")({
@@ -76,7 +62,7 @@ export const Route = createFileRoute("/_app/calendar")({
 });
 
 function CalendarPage() {
-  const today = getLocalToday();
+  const today = useLocalToday();
   const search = Route.useSearch();
   const navigate = useNavigate();
   const { openEntryId, openEntry } = useOpenEntry();
@@ -86,12 +72,9 @@ function CalendarPage() {
   const isDesktop = useMediaQuery("(min-width: 48rem)");
   const mode: CalendarMode = isDesktop ? (search.mode ?? "week") : "month";
 
-  const selectedDay =
-    search.date !== undefined && isValidIsoDate(search.date) ? search.date : today;
+  const { areaId, tagId } = search;
+  const selectedDay = search.date ?? today;
   const month = selectedDay.slice(0, 7);
-  const areaId =
-    search.areaId !== undefined && UUID_PATTERN.test(search.areaId) ? search.areaId : "";
-  const tagId = search.tagId !== undefined && UUID_PATTERN.test(search.tagId) ? search.tagId : "";
 
   const days = useMemo(
     () => (mode === "week" ? getCalendarWeekDays(selectedDay) : getCalendarMonthGridDays(month)),
@@ -104,8 +87,8 @@ function CalendarPage() {
     start,
     end,
     today,
-    areaId: areaId || undefined,
-    tagId: tagId || undefined,
+    areaId,
+    tagId,
   });
   const { entries, pendingMoves, moveError, dismissMoveError, moveEntry } =
     useMoveCalendarEntry(data);
@@ -206,8 +189,8 @@ function CalendarPage() {
         </div>
 
         <ViewFilters
-          areaId={areaId}
-          tagId={tagId}
+          areaId={areaId ?? ""}
+          tagId={tagId ?? ""}
           onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
           onTagChange={(next) => updateSearch({ tagId: next || undefined })}
         />

@@ -31,7 +31,8 @@ function parseOption<T extends string>(options: readonly T[], value: unknown): T
 }
 
 function parseUuid(value: unknown): string | undefined {
-  return typeof value === "string" && UUID_PATTERN.test(value) ? value : undefined;
+  const text = typeof value === "string" ? value.trim() : "";
+  return UUID_PATTERN.test(text) ? text : undefined;
 }
 
 function parseSearchText(value: unknown): string | undefined {
@@ -45,6 +46,10 @@ function parseSearchText(value: unknown): string | undefined {
 }
 
 // Invalid values are returned as undefined, not left out, so that they replace the raw ones.
+export function validateViewFilterSearch(search: Record<string, unknown>): ViewFilterSearch {
+  return { areaId: parseUuid(search.areaId), tagId: parseUuid(search.tagId) };
+}
+
 export function validateEntryListSearch(search: Record<string, unknown>): EntryListSearch {
   const sort = parseOption(SORT_COLUMNS, search.sort);
   const direction = parseOption(SORT_DIRECTIONS, search.direction);
@@ -52,8 +57,7 @@ export function validateEntryListSearch(search: Record<string, unknown>): EntryL
   return {
     sort: isSorted ? sort : undefined,
     direction: isSorted ? direction : undefined,
-    areaId: parseUuid(search.areaId),
-    tagId: parseUuid(search.tagId),
+    ...validateViewFilterSearch(search),
   };
 }
 
@@ -62,8 +66,7 @@ export function validateAllEntriesSearch(search: Record<string, unknown>): AllEn
     q: parseSearchText(search.q),
     status: parseOption(STATUS_FILTERS, search.status),
     type: parseOption(ENTRY_TYPES, search.type),
-    areaId: parseUuid(search.areaId),
-    tagId: parseUuid(search.tagId),
+    ...validateViewFilterSearch(search),
   };
 }
 
