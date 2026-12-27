@@ -4,11 +4,17 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useBatchUpdateEntriesMutation } from "./queries";
 import type { UndoAction } from "./undo-model";
+import { createEntryUndoAction } from "./undo-model";
+import type { EntryUndoPair } from "./use-undo";
 import { UndoContext } from "./use-undo";
 
 const UNDO_TIMEOUT_MS = 8000;
 
-export function UndoProvider({ children }: Readonly<{ children: ReactNode }>) {
+export interface UndoProviderProps {
+  children: ReactNode;
+}
+
+export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
   const [action, setAction] = useState<UndoAction | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [hovered, setHovered] = useState(false);
@@ -28,6 +34,16 @@ export function UndoProvider({ children }: Readonly<{ children: ReactNode }>) {
     setHovered(false);
     setFocused(false);
   }, []);
+
+  const showEntryUndo = useCallback(
+    (pair: Readonly<EntryUndoPair>) => {
+      const nextAction = createEntryUndoAction(pair);
+      if (nextAction !== null) {
+        showUndo(nextAction);
+      }
+    },
+    [showUndo],
+  );
 
   const clearUndoForEntry = useCallback((entryId: string) => {
     setAction((current) => {
@@ -75,12 +91,13 @@ export function UndoProvider({ children }: Readonly<{ children: ReactNode }>) {
   }
 
   return (
-    <UndoContext.Provider value={{ showUndo, clearUndoForEntry, dismissUndo }}>
+    <UndoContext.Provider value={{ showUndo, showEntryUndo, clearUndoForEntry }}>
       {children}
 
       <div className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 right-20 z-50 md:bottom-6 md:left-1/2 md:right-auto md:w-full md:max-w-md md:-translate-x-1/2">
         {action !== null ? (
           <div
+            key={action.id}
             role="status"
             aria-live="polite"
             aria-atomic="true"

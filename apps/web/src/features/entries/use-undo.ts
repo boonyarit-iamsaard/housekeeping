@@ -1,10 +1,16 @@
 import { createContext, useContext } from "react";
+import type { Entry } from "@/core/api/generated/types.gen";
 import type { UndoAction } from "./undo-model";
+
+export interface EntryUndoPair {
+  entry: Readonly<Entry>;
+  next: Readonly<Entry>;
+}
 
 export interface UndoContextValue {
   showUndo: (action: Readonly<UndoAction>) => void;
+  showEntryUndo: (pair: Readonly<EntryUndoPair>) => void;
   clearUndoForEntry: (entryId: string) => void;
-  dismissUndo: () => void;
 }
 
 export const UndoContext = createContext<UndoContextValue | null>(null);

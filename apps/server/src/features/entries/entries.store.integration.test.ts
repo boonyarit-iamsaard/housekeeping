@@ -939,6 +939,18 @@ describe("entries.store integration", () => {
       expect(
         await batchUpdateEntries(db, {
           userId,
+          items: Array.from({ length: 501 }, (_, idx) => ({
+            id: `00000000-0000-0000-0000-${String(idx).padStart(12, "0")}`,
+            status: "done",
+          })),
+        }),
+      ).toEqual({
+        ok: false,
+        error: { code: "invalid-batch-size" },
+      });
+      expect(
+        await batchUpdateEntries(db, {
+          userId,
           items: [
             { id: id1, status: "open" },
             { id: id1, status: "done" },
