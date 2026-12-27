@@ -40,7 +40,8 @@
       "files": [
         "*.config.{js,ts,mjs,mts,cjs,cts}",
         "**/*.config.{js,ts,mjs,mts,cjs,cts}",
-        "**/global-setup.ts"
+        "**/global-setup.ts",
+        ".railway/railway.ts"
       ],
       "rules": {
         "import/no-default-export": "off"

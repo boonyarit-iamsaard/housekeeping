@@ -3,6 +3,6 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["scripts/**/*.ts", "vitest.config.mts"],
+  "include": ["scripts/**/*.ts", "vitest.config.mts", ".railway/railway.ts"],
   "exclude": ["node_modules"]
 }
