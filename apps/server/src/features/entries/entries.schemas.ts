@@ -16,21 +16,21 @@ export const entryStatusSchema = z.enum(ENTRY_STATUSES).meta({ id: "EntryStatus"
 
 export const entryAreaRefSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.uuid(),
     name: z.string(),
   })
   .meta({ id: "EntryAreaRef" });
 
 export const entryTagRefSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.uuid(),
     name: z.string(),
   })
   .meta({ id: "EntryTagRef" });
 
 export const entrySchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.uuid(),
     title: z.string(),
     body: z.string(),
     type: entryTypeSchema,
@@ -42,9 +42,9 @@ export const entrySchema = z
     deadline: z.string().nullable(),
     daysOverdue: z.number().int().min(0).nullable(),
     isStale: z.boolean(),
-    closedAt: z.string().datetime().nullable(),
-    createdAt: z.string().datetime(),
-    updatedAt: z.string().datetime(),
+    closedAt: z.iso.datetime().nullable(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
   })
   .meta({ id: "Entry" });
 
@@ -63,23 +63,23 @@ export const entryCountsResponseSchema = z
   .meta({ id: "EntryCountsResponse" });
 
 export const entryIdParamSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
 });
 
 const isoDateStringSchema = z
   .string()
-  .refine(isValidIsoDate, { message: "Expected YYYY-MM-DD", params: { code: "invalid-date" } });
+  .refine(isValidIsoDate, { error: "Expected YYYY-MM-DD", params: { code: "invalid-date" } });
 
 const entryDateStringSchema = z
   .string()
   .refine((value) => isValidIsoDate(value) || isValidIsoMonth(value), {
-    message: "Expected YYYY-MM-DD or YYYY-MM",
+    error: "Expected YYYY-MM-DD or YYYY-MM",
     params: { code: "invalid-date" },
   });
 
 const wallTimeStringSchema = z
   .string()
-  .refine(isValidWallTime, { message: "Expected HH:mm", params: { code: "invalid-time" } });
+  .refine(isValidWallTime, { error: "Expected HH:mm", params: { code: "invalid-time" } });
 
 const trimmedTitleSchema = z
   .string()
@@ -275,8 +275,8 @@ export const listEntriesQuerySchema = z
     includeClosed: booleanQuerySchema.optional(),
     status: statusFilterQuerySchema.optional(),
     type: entryTypeSchema.optional(),
-    areaId: z.string().uuid().optional(),
-    tagId: z.string().uuid().optional(),
+    areaId: z.uuid().optional(),
+    tagId: z.uuid().optional(),
     q: z.string().max(200).optional(),
     sort: entrySortColumnSchema.optional(),
     direction: sortDirectionSchema.optional(),
@@ -426,7 +426,7 @@ export const createEntryRequestSchema = z
     body: bodySchema.default(""),
     type: entryTypeSchema.default("task"),
     status: entryStatusSchema.default("open"),
-    areaId: z.string().uuid().optional(),
+    areaId: z.uuid().optional(),
     tags: z.array(trimmedNameSchema).max(50).optional(),
     date: entryDateStringSchema.nullable().default(null),
     time: wallTimeStringSchema.nullable().default(null),
@@ -450,7 +450,7 @@ export const updateEntryRequestSchema = z
     body: bodySchema.optional(),
     type: entryTypeSchema.optional(),
     status: entryStatusSchema.optional(),
-    areaId: z.string().uuid().optional(),
+    areaId: z.uuid().optional(),
     tags: z.array(trimmedNameSchema).max(50).optional(),
     date: entryDateStringSchema.nullable().optional(),
     time: wallTimeStringSchema.nullable().optional(),
@@ -460,7 +460,7 @@ export const updateEntryRequestSchema = z
 
 export const batchUpdateEntryItemSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.uuid(),
     status: entryStatusSchema.optional(),
     date: entryDateStringSchema.nullable().optional(),
     time: wallTimeStringSchema.nullable().optional(),

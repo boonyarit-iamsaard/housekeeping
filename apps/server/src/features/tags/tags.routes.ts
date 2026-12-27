@@ -19,10 +19,10 @@ import {
 
 export const tagSummarySchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.uuid(),
     name: z.string(),
-    createdAt: z.string().datetime(),
-    updatedAt: z.string().datetime(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
   })
   .meta({ id: "Tag" });
 
@@ -33,7 +33,7 @@ export const tagListResponseSchema = z
   .meta({ id: "TagListResponse" });
 
 export const tagIdParamSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
 });
 
 export const updateTagRequestSchema = z

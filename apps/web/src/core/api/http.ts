@@ -71,6 +71,7 @@ export class ApiProblemError extends Error {
 export function unwrapApiResponse<Output>(result: Readonly<ApiClientResult<Output>>): Output {
   if (result.response?.ok) {
     if (result.response.status === 204) {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the generated client types a 204 body as void, which the generic Output cannot express
       return undefined as Output;
     }
     if (result.data !== undefined) {

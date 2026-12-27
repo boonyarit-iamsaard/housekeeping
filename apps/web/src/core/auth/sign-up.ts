@@ -31,5 +31,5 @@ export function signUpQuery() {
 }
 
 export function readSignUp(queryClient: QueryClient): Promise<SignUpStatus> {
-  return queryClient.fetchQuery({ ...signUpQuery(), staleTime: "static" });
+  return queryClient.query({ ...signUpQuery(), staleTime: "static" });
 }

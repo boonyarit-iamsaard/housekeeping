@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Lock, Pencil, Plus, Trash2, X } from "lucide-react";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +31,7 @@ function AreasPage() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+  async function handleCreate(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = newName.trim();
     if (trimmed.length === 0) {
@@ -131,7 +131,7 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [rowError, setRowError] = useState<string | null>(null);
 
-  async function handleSaveRename(event: FormEvent<HTMLFormElement>) {
+  async function handleSaveRename(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = draftName.trim();
     if (trimmed.length === 0) {

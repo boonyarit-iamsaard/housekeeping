@@ -19,11 +19,11 @@ import {
 
 export const areaSummarySchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.uuid(),
     name: z.string(),
     isProtected: z.boolean(),
-    createdAt: z.string().datetime(),
-    updatedAt: z.string().datetime(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
   })
   .meta({ id: "Area" });
 
@@ -34,7 +34,7 @@ export const areaListResponseSchema = z
   .meta({ id: "AreaListResponse" });
 
 export const areaIdParamSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
 });
 
 export const createAreaRequestSchema = z
@@ -51,8 +51,8 @@ export const updateAreaRequestSchema = z
 
 export const deleteAreaResponseSchema = z
   .object({
-    deletedId: z.string().uuid(),
-    reassignedToAreaId: z.string().uuid(),
+    deletedId: z.uuid(),
+    reassignedToAreaId: z.uuid(),
     reassignedCount: z.number().int().min(0),
   })
   .meta({ id: "DeleteAreaResponse" });
