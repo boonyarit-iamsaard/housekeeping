@@ -1,4 +1,6 @@
+import { CALENDAR_MAX_RANGE_DAYS } from "@housekeeping/domain/calendar";
 import {
+  diffCalendarDays,
   ENTRY_STATUSES,
   ENTRY_TYPES,
   isValidIsoDate,
@@ -125,6 +127,7 @@ export const listEntriesViewSchema = z.enum([
   "waiting",
   "someday",
   "stale",
+  "calendar",
   "future-log",
   "all",
 ]);
@@ -159,6 +162,7 @@ const cursorKeySchemas = {
   waiting: recencyKeySchema,
   someday: recencyKeySchema,
   stale: z.tuple([cursorDateSchema, cursorDateSchema, cursorTimestampSchema, z.uuid()]),
+  calendar: recencyKeySchema,
   "future-log": z.tuple([
     cursorDateSchema,
     z.enum(["0", "1"]),
@@ -221,6 +225,8 @@ export const listEntriesQuerySchema = z
   .object({
     view: listEntriesViewSchema.default("all"),
     today: isoDateStringSchema.optional(),
+    start: isoDateStringSchema.optional(),
+    end: isoDateStringSchema.optional(),
     includeClosed: booleanQuerySchema.optional(),
     status: statusFilterQuerySchema.optional(),
     type: entryTypeSchema.optional(),
@@ -241,6 +247,58 @@ export const listEntriesQuerySchema = z
         message: `today query parameter is required for the ${query.view} view`,
         params: { code: "required" },
       });
+    }
+    if (query.view === "calendar") {
+      if (query.start === undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["start"],
+          message: "start query parameter is required for the calendar view",
+          params: { code: "required" },
+        });
+      }
+      if (query.end === undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["end"],
+          message: "end query parameter is required for the calendar view",
+          params: { code: "required" },
+        });
+      }
+      if (query.start !== undefined && query.end !== undefined) {
+        if (query.end < query.start) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["end"],
+            message: "end must be on or after start",
+            params: { code: "invalid-date-range" },
+          });
+        } else if (diffCalendarDays(query.end, query.start) + 1 > CALENDAR_MAX_RANGE_DAYS) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["end"],
+            message: `Calendar range must be at most ${CALENDAR_MAX_RANGE_DAYS} days`,
+            params: { code: "range-too-large" },
+          });
+        }
+      }
+    } else {
+      if (query.start !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["start"],
+          message: "start query parameter is only supported on the calendar view",
+          params: { code: "unsupported-for-view" },
+        });
+      }
+      if (query.end !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["end"],
+          message: "end query parameter is only supported on the calendar view",
+          params: { code: "unsupported-for-view" },
+        });
+      }
     }
     if (query.view !== "all") {
       if (query.q !== undefined) {

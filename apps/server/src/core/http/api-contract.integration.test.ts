@@ -101,10 +101,21 @@ describe("API contract integration", () => {
       "waiting",
       "someday",
       "stale",
+      "calendar",
       "future-log",
       "all",
     ]);
-    for (const name of ["q", "status", "type", "areaId", "tagId", "cursor", "limit"]) {
+    for (const name of [
+      "start",
+      "end",
+      "q",
+      "status",
+      "type",
+      "areaId",
+      "tagId",
+      "cursor",
+      "limit",
+    ]) {
       const param = listEntriesOp.parameters?.find((p) => p.in === "query" && p.name === name);
       expect(param, `Expected query param ${name}`).toBeDefined();
     }

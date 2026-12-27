@@ -1,7 +1,17 @@
 import { expect, test } from "@playwright/test";
 import { signUpToToday } from "./helpers.ts";
 
-const VIEWS = ["Today", "Inbox", "Future Log", "Waiting", "Someday", "Stale", "All", "Areas"];
+const VIEWS = [
+  "Today",
+  "Inbox",
+  "Calendar",
+  "Future Log",
+  "Waiting",
+  "Someday",
+  "Stale",
+  "All",
+  "Areas",
+];
 
 test("layout switches at 768px and quick capture opens from every view", async ({ page }) => {
   await signUpToToday(page, { prefix: "shell" });
@@ -162,7 +172,7 @@ test("a long area name does not make phone views scroll sideways", async ({ page
   await page.getByRole("button", { name: "Add area" }).click();
   await expect(page.getByText(areaName, { exact: true })).toBeVisible();
 
-  for (const route of ["/today", "/future-log", "/all"]) {
+  for (const route of ["/today", "/calendar", "/future-log", "/all"]) {
     await page.goto(route);
     await expect(page.getByLabel("Filter by area").getByRole("option")).toHaveCount(4);
     const width = await page.evaluate(() => document.documentElement.scrollWidth);

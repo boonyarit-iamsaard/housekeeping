@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Database } from "@housekeeping/database/connection";
 import { areas, creationReceipts, entries, entryTags, tags } from "@housekeeping/database/domain";
+import { getCalendarRangeMonths } from "@housekeeping/domain/calendar";
 import type { DatePrecision, EntryStatus, EntryType } from "@housekeeping/domain/entry";
 import {
   addCalendarDays,
@@ -385,6 +386,8 @@ export interface ListEntriesOptions {
   userId: string;
   view: ListEntriesView;
   today?: string;
+  start?: string;
+  end?: string;
   includeClosed?: boolean;
   statuses?: readonly EntryStatus[];
   type?: EntryType;
@@ -486,9 +489,43 @@ function requireToday(view: ListEntriesView, today: string | undefined): string 
   return today;
 }
 
+function buildCalendarQuery(start: string | undefined, end: string | undefined): ViewQuery {
+  if (start === undefined || end === undefined) {
+    throw new Error("start and end are required for the calendar view");
+  }
+  const touchedMonthStarts = getCalendarRangeMonths(start, end).map((month) => `${month}-01`);
+  const dayDateInRange = and(
+    eq(entries.datePrecision, "day"),
+    gte(entries.dateValue, start),
+    lte(entries.dateValue, end),
+  );
+  const monthDateInTouched = and(
+    eq(entries.datePrecision, "month"),
+    inArray(entries.dateValue, touchedMonthStarts),
+  );
+  const deadlineInRange = and(gte(entries.deadline, start), lte(entries.deadline, end));
+
+  return {
+    condition: or(
+      and(
+        inArray(entries.status, ["open", "waiting"]),
+        or(dayDateInRange, monthDateInTouched, deadlineInRange),
+      ),
+      and(
+        inArray(entries.status, ["done", "dropped"]),
+        or(dayDateInRange, monthDateInTouched, and(isNull(entries.dateValue), deadlineInRange)),
+      ),
+    ),
+    sort: { key: [createdAtKey, idKey], direction: "asc" },
+    defaultLimit: 500,
+  };
+}
+
 function buildViewQuery({
   view,
   today,
+  start,
+  end,
   includeClosed = false,
   ...allFilters
 }: Readonly<ViewQueryOptions>): ViewQuery {
@@ -550,6 +587,8 @@ function buildViewQuery({
       };
     case "today":
       return buildTodayQuery(requireToday(view, today));
+    case "calendar":
+      return buildCalendarQuery(start, end);
   }
 }
 

@@ -696,4 +696,50 @@ describe("areas and tags API integration", () => {
     const dupProblem = await dupRes.json();
     expect(dupProblem.errors).toEqual([{ pointer: "#/items/1/id", code: "duplicate-id" }]);
   });
+
+  it("validates and serves GET /v1/entries?view=calendar", async () => {
+    const app = createServerApp();
+    const cookie = await signUpAndGetCookie(app, "http-calendar");
+
+    const createRes = await createEntryRequest(app, {
+      cookie,
+      body: { title: "Calendar HTTP task", date: "2026-04-15" },
+    });
+    expect(createRes.status).toBe(201);
+
+    const okRes = await app.request(
+      `${BASE_URL}/v1/entries?view=calendar&start=2026-03-30&end=2026-05-03&today=2026-04-15`,
+      { headers: { cookie } },
+    );
+    expect(okRes.status).toBe(200);
+    const okBody = await parseJson(okRes, entryListResponseSchema);
+    expect(okBody.items.map((item) => item.title)).toEqual(["Calendar HTTP task"]);
+
+    // Missing start/end -> 400
+    const missingRange = await app.request(`${BASE_URL}/v1/entries?view=calendar`, {
+      headers: { cookie },
+    });
+    expect(missingRange.status).toBe(400);
+
+    // end < start -> 400
+    const invertedRange = await app.request(
+      `${BASE_URL}/v1/entries?view=calendar&start=2026-04-15&end=2026-04-10`,
+      { headers: { cookie } },
+    );
+    expect(invertedRange.status).toBe(400);
+
+    // > 42 days -> 400
+    const tooWideRange = await app.request(
+      `${BASE_URL}/v1/entries?view=calendar&start=2026-03-01&end=2026-04-12`,
+      { headers: { cookie } },
+    );
+    expect(tooWideRange.status).toBe(400);
+
+    // start/end on non-calendar view -> 400
+    const wrongViewRange = await app.request(
+      `${BASE_URL}/v1/entries?view=inbox&start=2026-04-01&end=2026-04-30`,
+      { headers: { cookie } },
+    );
+    expect(wrongViewRange.status).toBe(400);
+  });
 });

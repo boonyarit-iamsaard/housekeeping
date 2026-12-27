@@ -57,6 +57,12 @@ export interface FutureLogQueryOptions extends EntryFilterOptions {
   includeClosed?: boolean;
 }
 
+export interface CalendarQueryOptions extends EntryFilterOptions {
+  start: string;
+  end: string;
+  today?: string;
+}
+
 export interface AllEntriesQueryOptions extends EntryFilterOptions {
   q?: string;
   status?: AllStatusFilter;
@@ -83,6 +89,14 @@ export const entryKeys = {
     tagId,
   }: Readonly<{ today: string; includeClosed: boolean; areaId?: string; tagId?: string }>) =>
     ["entries", "view", "future-log", today, includeClosed, areaId ?? null, tagId ?? null] as const,
+  calendar: ({
+    start,
+    end,
+    today,
+    areaId,
+    tagId,
+  }: Readonly<{ start: string; end: string; today: string; areaId?: string; tagId?: string }>) =>
+    ["entries", "view", "calendar", start, end, today, areaId ?? null, tagId ?? null] as const,
   allView: (filters: Readonly<AllEntriesQueryOptions>) =>
     [
       "entries",
@@ -403,5 +417,71 @@ export function useBatchUpdateEntriesMutation() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: entryKeys.all });
     },
+  });
+}
+
+async function fetchAllCalendarPages({
+  start,
+  end,
+  today,
+  areaId,
+  tagId,
+  signal,
+  cursor,
+  seenCursors = new Set<string>(),
+}: Readonly<
+  CalendarQueryOptions & {
+    today: string;
+    signal: AbortSignal;
+    cursor?: string;
+    seenCursors?: Set<string>;
+  }
+>): Promise<Entry[]> {
+  const response = await listEntries({
+    client: getApiClient(),
+    signal,
+    query: {
+      view: "calendar",
+      start,
+      end,
+      today,
+      limit: 500,
+      ...(areaId ? { areaId } : {}),
+      ...(tagId ? { tagId } : {}),
+      ...(cursor === undefined ? {} : { cursor }),
+    },
+  });
+  const page = unwrapApiResponse(response);
+  if (page.nextCursor === null) {
+    return page.items;
+  }
+  if (seenCursors.has(page.nextCursor)) {
+    throw new Error("Calendar paging repeated a cursor.");
+  }
+  seenCursors.add(page.nextCursor);
+  const rest = await fetchAllCalendarPages({
+    start,
+    end,
+    today,
+    areaId,
+    tagId,
+    signal,
+    cursor: page.nextCursor,
+    seenCursors,
+  });
+  return [...page.items, ...rest];
+}
+
+export function useCalendarEntriesQuery({
+  start,
+  end,
+  today = getLocalToday(),
+  areaId,
+  tagId,
+}: Readonly<CalendarQueryOptions>) {
+  return useQuery<Entry[], ApiProblemError>({
+    queryKey: entryKeys.calendar({ start, end, today, areaId, tagId }),
+    retry: false,
+    queryFn: ({ signal }) => fetchAllCalendarPages({ start, end, today, areaId, tagId, signal }),
   });
 }
