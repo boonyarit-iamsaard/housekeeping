@@ -57,6 +57,11 @@ export function startOfCalendarWeek(isoDate: string): string {
   return addCalendarDays(isoDate, -getIsoWeekdayOffset(isoDate));
 }
 
+export function getCalendarWeekDays(isoDate: string): string[] {
+  const start = startOfCalendarWeek(isoDate);
+  return Array.from({ length: 7 }, (_, index) => addCalendarDays(start, index));
+}
+
 export function getCalendarMonthGridDays(isoMonthOrDate: string): string[] {
   const month = isoMonthOrDate.slice(0, 7);
   if (!isValidIsoMonth(month)) {

@@ -1,16 +1,34 @@
-import { getCalendarMonthGridDays, organizeCalendarEntries } from "@housekeeping/domain/calendar";
-import { addCalendarMonths, isValidIsoDate, isValidIsoMonth } from "@housekeeping/domain/entry";
+import {
+  getCalendarMonthGridDays,
+  getCalendarRangeMonths,
+  getCalendarWeekDays,
+  organizeCalendarEntries,
+} from "@housekeeping/domain/calendar";
+import {
+  addCalendarDays,
+  addCalendarMonths,
+  isValidIsoDate,
+  isValidIsoMonth,
+} from "@housekeeping/domain/entry";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/core/ui/cn";
+import { useMediaQuery } from "@/core/ui/use-media-query";
 import { CalendarMonthView } from "@/features/entries/calendar-month-view";
-import { formatMonthHeading, getLocalToday } from "@/features/entries/dates";
+import { CalendarWeekView } from "@/features/entries/calendar-week-view";
+import { formatDayRangeHeading, formatMonthHeading, getLocalToday } from "@/features/entries/dates";
 import { useCalendarEntriesQuery } from "@/features/entries/queries";
 import { useOpenEntry } from "@/features/entries/use-open-entry";
 import { ViewFilters } from "@/features/entries/view-filters";
 
+const CALENDAR_MODES = { week: "Week", month: "Month" } as const;
+
+type CalendarMode = keyof typeof CALENDAR_MODES;
+
 export interface CalendarSearch {
+  mode?: CalendarMode;
   date?: string;
   areaId?: string;
   tagId?: string;
@@ -20,10 +38,14 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 function validateCalendarSearch(search: Record<string, unknown>): CalendarSearch {
   const result: CalendarSearch = {
+    mode: undefined,
     date: undefined,
     areaId: undefined,
     tagId: undefined,
   };
+  if (search.mode === "week" || search.mode === "month") {
+    result.mode = search.mode;
+  }
   if (typeof search.date === "string") {
     const trimmed = search.date.trim();
     if (isValidIsoDate(trimmed)) {
@@ -52,6 +74,10 @@ function CalendarPage() {
   const navigate = useNavigate();
   const { openEntryId, openEntry } = useOpenEntry();
 
+  // The phone always gets the month and its day list.
+  const isDesktop = useMediaQuery("(min-width: 48rem)");
+  const mode: CalendarMode = isDesktop ? (search.mode ?? "week") : "month";
+
   const selectedDay =
     search.date !== undefined && isValidIsoDate(search.date) ? search.date : today;
   const month = selectedDay.slice(0, 7);
@@ -59,9 +85,12 @@ function CalendarPage() {
     search.areaId !== undefined && UUID_PATTERN.test(search.areaId) ? search.areaId : "";
   const tagId = search.tagId !== undefined && UUID_PATTERN.test(search.tagId) ? search.tagId : "";
 
-  const gridDays = useMemo(() => getCalendarMonthGridDays(month), [month]);
-  const start = gridDays[0] ?? `${month}-01`;
-  const end = gridDays.at(-1) ?? `${month}-28`;
+  const days = useMemo(
+    () => (mode === "week" ? getCalendarWeekDays(selectedDay) : getCalendarMonthGridDays(month)),
+    [mode, selectedDay, month],
+  );
+  const start = days[0] ?? `${month}-01`;
+  const end = days.at(-1) ?? `${month}-28`;
 
   const { data, isLoading, error, refetch } = useCalendarEntriesQuery({
     start,
@@ -75,8 +104,11 @@ function CalendarPage() {
     () =>
       data === undefined
         ? null
-        : organizeCalendarEntries(data, { days: gridDays, months: [month] }),
-    [data, gridDays, month],
+        : organizeCalendarEntries(data, {
+            days,
+            months: mode === "week" ? getCalendarRangeMonths(start, end) : [month],
+          }),
+    [data, days, mode, start, end, month],
   );
 
   function updateSearch(patch: Readonly<Partial<CalendarSearch>>) {
@@ -89,19 +121,47 @@ function CalendarPage() {
     });
   }
 
-  function stepMonth(delta: -1 | 1) {
+  function step(delta: -1 | 1) {
+    if (mode === "week") {
+      updateSearch({ date: addCalendarDays(selectedDay, delta * 7) });
+      return;
+    }
     const nextMonth = addCalendarMonths(month, delta);
     const nextDate = nextMonth === today.slice(0, 7) ? today : `${nextMonth}-01`;
     updateSearch({ date: nextDate });
   }
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div
+      className={cn(
+        "flex flex-1 flex-col",
+        // Week fills the window below the page header and scrolls inside its own board.
+        mode === "week" &&
+          "h-[calc(100dvh-5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-128",
+      )}
+    >
       <div className="space-y-3 border-b px-4 pb-3 pt-2 md:px-6 md:pt-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-auto text-base font-semibold md:text-lg">
-            {formatMonthHeading(month)}
+            {mode === "week" ? formatDayRangeHeading(start, end) : formatMonthHeading(month)}
           </h2>
+
+          {isDesktop ? (
+            <div role="group" aria-label="Calendar range" className="flex items-center gap-1">
+              {(["week", "month"] as const).map((option) => (
+                <Button
+                  key={option}
+                  type="button"
+                  variant={option === mode ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={option === mode}
+                  onClick={() => updateSearch({ mode: option })}
+                >
+                  {CALENDAR_MODES[option]}
+                </Button>
+              ))}
+            </div>
+          ) : null}
 
           <div className="flex items-center gap-1">
             <Button
@@ -109,8 +169,8 @@ function CalendarPage() {
               variant="ghost"
               size="sm"
               className="size-8 p-0"
-              aria-label="Previous month"
-              onClick={() => stepMonth(-1)}
+              aria-label={`Previous ${mode}`}
+              onClick={() => step(-1)}
             >
               <ChevronLeft className="size-4" />
             </Button>
@@ -127,8 +187,8 @@ function CalendarPage() {
               variant="ghost"
               size="sm"
               className="size-8 p-0"
-              aria-label="Next month"
-              onClick={() => stepMonth(1)}
+              aria-label={`Next ${mode}`}
+              onClick={() => step(1)}
             >
               <ChevronRight className="size-4" />
             </Button>
@@ -158,12 +218,21 @@ function CalendarPage() {
         <p className="px-4 pt-4 text-sm text-muted-foreground md:px-6">Loading...</p>
       ) : null}
 
-      {!error && organized !== null ? (
+      {!error && organized !== null && mode === "week" ? (
+        <CalendarWeekView
+          today={today}
+          organized={organized}
+          openEntryId={openEntryId}
+          onOpenEntry={openEntry}
+        />
+      ) : null}
+
+      {!error && organized !== null && mode === "month" ? (
         <CalendarMonthView
           month={month}
           today={today}
           selectedDay={selectedDay}
-          gridDays={gridDays}
+          gridDays={days}
           byDay={organized.byDay}
           anyDayEntries={organized.byMonth.get(month) ?? []}
           openEntryId={openEntryId}
