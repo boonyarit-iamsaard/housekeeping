@@ -1,7 +1,6 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { createDatabase } from "@housekeeping/database/connection";
 import { migrationsFolder } from "@housekeeping/database/migrate";
 import { withEmptyDatabase } from "@housekeeping/database/testing/empty-database";
 import { hasEntryColumn, withLockedEntries } from "@housekeeping/database/testing/entries-table";
@@ -9,6 +8,7 @@ import {
   nextMigrationColumn,
   withNextMigrationFolder,
 } from "@housekeeping/database/testing/next-migration";
+import { withConnection } from "@housekeeping/database/testing/with-connection";
 import { sql } from "drizzle-orm";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { beforeAll, describe, expect, test } from "vitest";
@@ -48,13 +48,13 @@ interface MigrateRun {
 
 /**
  * Runs the image's migrate entrypoint the way Railway's pre-deploy does, with
- * only `DATABASE_URL`. `migrationsFolder` replaces the image's migrations.
+ * only `DATABASE_URL`. `overrideFolder` replaces the image's migrations.
  */
-async function runMigrate(url: string, migrationsFolder?: string): Promise<MigrateRun> {
+async function runMigrate(url: string, overrideFolder?: string): Promise<MigrateRun> {
   // The test database listens on this machine, reached through the gateway.
   const containerUrl = new URL(url);
   containerUrl.hostname = DOCKER_HOST_ALIAS;
-  const volume = migrationsFolder ? ["--volume", `${migrationsFolder}:/app/drizzle:ro`] : [];
+  const volume = overrideFolder ? ["--volume", `${overrideFolder}:/app/drizzle:ro`] : [];
   try {
     const { stdout, stderr } = await run(
       "docker",
@@ -81,15 +81,12 @@ async function runMigrate(url: string, migrationsFolder?: string): Promise<Migra
 }
 
 async function countAppliedMigrations(url: string): Promise<number> {
-  const connection = createDatabase(url);
-  try {
-    const result = await connection.db.execute<{ count: number }>(
+  return withConnection(url, async ({ db }) => {
+    const result = await db.execute<{ count: number }>(
       sql`SELECT count(*)::int AS count FROM drizzle.__drizzle_migrations`,
     );
     return result.rows[0]?.count ?? 0;
-  } finally {
-    await connection.close();
-  }
+  });
 }
 
 describe("the api image's migrate entrypoint", () => {

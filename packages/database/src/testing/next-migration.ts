@@ -14,7 +14,7 @@ const journalSchema = z.looseObject({
   entries: z.array(z.looseObject({ idx: z.number(), when: z.number(), tag: z.string() })),
 });
 
-export async function readMigrationJournal(folder: string): Promise<z.infer<typeof journalSchema>> {
+async function readMigrationJournal(folder: string): Promise<z.infer<typeof journalSchema>> {
   return journalSchema.parse(
     JSON.parse(await readFile(join(folder, "meta/_journal.json"), "utf8")),
   );

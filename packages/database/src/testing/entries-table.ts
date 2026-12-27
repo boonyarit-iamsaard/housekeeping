@@ -1,20 +1,17 @@
 import { sql } from "drizzle-orm";
 import { Client } from "pg";
-import { createDatabase } from "../connection.ts";
+import { withConnection } from "./with-connection.ts";
 
 /** Whether the `entries` table has `column`, as a migration may add it. */
 export async function hasEntryColumn(url: string, column: string): Promise<boolean> {
-  const connection = createDatabase(url);
-  try {
-    const result = await connection.db.execute(
+  return withConnection(url, async ({ db }) => {
+    const result = await db.execute(
       sql`SELECT 1 FROM information_schema.columns
           WHERE table_schema = 'public' AND table_name = 'entries'
             AND column_name = ${column}`,
     );
     return result.rows.length > 0;
-  } finally {
-    await connection.close();
-  }
+  });
 }
 
 /**
