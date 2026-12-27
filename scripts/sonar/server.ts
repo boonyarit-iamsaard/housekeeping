@@ -3,7 +3,6 @@ import { setInterval } from "node:timers/promises";
 
 import { z } from "zod";
 
-// The local server's project, not the Cloud key in sonar-project.properties.
 export const LOCAL_PROJECT_KEY = "housekeeping";
 const DEFAULT_LOGIN = "admin";
 const DEFAULT_PASSWORD = "admin";

@@ -89,8 +89,8 @@ export function removeAllScanProjects(): number {
   return removeProjects(isScanProject);
 }
 
-export function removeScanProject(project: string): number {
-  return removeProjects((name) => name === project);
+export function removeScanProject(project: string): void {
+  removeProjects((name) => name === project);
 }
 
 export function removeServerImage(): void {
@@ -101,20 +101,16 @@ export function removeServerImage(): void {
   }
 }
 
-export interface ScanStack {
-  project: string;
-  serverUrl: string;
-}
-
 /** A fresh Compose project name for one run. */
 export function createScanProject(): string {
   return `${PROJECT_PREFIX}-${randomUUID().slice(0, 8)}`;
 }
 
-export function startScanStack(project: string): ScanStack {
+/** Starts the project's server and returns its URL. */
+export function startScanStack(project: string): string {
   compose(project, ["up", "--detach", "sonarqube"]);
   const address = compose(project, ["port", "sonarqube", "9000"]);
-  return { project, serverUrl: `http://${address}` };
+  return `http://${address}`;
 }
 
 /**
@@ -146,14 +142,14 @@ export function printServerDiagnostics(project: string): void {
  * and notices the server closing idle connections during the minutes a scan
  * takes.
  */
-export async function runScanner(stack: Readonly<ScanStack>, token: string): Promise<string> {
+export async function runScanner(serverUrl: string, token: string): Promise<string> {
   const scannerBin = createRequire(import.meta.url).resolve("@sonar/scan/bin/sonar-scanner.js");
   const scanner = spawn(
     process.execPath,
     [
       scannerBin,
       ...sonarScannerArguments({
-        serverUrl: stack.serverUrl,
+        serverUrl,
         repository: REPOSITORY,
       }),
     ],
