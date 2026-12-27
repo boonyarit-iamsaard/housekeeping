@@ -1,9 +1,11 @@
 import { isClosedEntryStatus, isDeadlineUrgent } from "@housekeeping/domain/entry";
-import { AlertTriangle, Calendar, Clock, FileText } from "lucide-react";
+import { AlertTriangle, Clock } from "lucide-react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { formatDisplayDate, getLocalToday } from "./dates";
 import { EntryDoneToggle, EntryRowActions } from "./entry-row-actions";
+import { EntryTypeIcon } from "./entry-type-icon";
+import { OverdueLabel } from "./overdue-label";
 import { STATUS_DISPLAY } from "./status-display";
 import { useEntryRowPatch } from "./use-entry-row-patch";
 
@@ -37,18 +39,7 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
         className="min-w-0 flex-1 rounded-sm text-left md:flex md:items-center md:gap-4"
       >
         <div className="flex min-w-0 items-start gap-2 md:flex-1 md:items-center">
-          {entry.type === "note" ? (
-            <FileText
-              className="mt-1.25 size-3.5 shrink-0 text-muted-foreground md:mt-0"
-              aria-label="Note"
-            />
-          ) : null}
-          {entry.type === "event" ? (
-            <Calendar
-              className="mt-1.25 size-3.5 shrink-0 text-primary md:mt-0"
-              aria-label="Event"
-            />
-          ) : null}
+          <EntryTypeIcon type={entry.type} className="mt-1.25 size-3.5 md:mt-0" />
           <span
             className={cn(
               "line-clamp-2 text-base font-medium md:truncate md:text-sm",
@@ -80,13 +71,7 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
             </span>
           ) : null}
 
-          {entry.isStale ? (
-            <span className="font-medium text-destructive">Stale ({entry.daysOverdue}d)</span>
-          ) : null}
-
-          {!entry.isStale && entry.daysOverdue !== null && entry.daysOverdue > 0 ? (
-            <span className="font-medium text-foreground">{entry.daysOverdue}d overdue</span>
-          ) : null}
+          <OverdueLabel entry={entry} />
 
           {entry.time !== null ? (
             <span className="inline-flex items-center gap-1">

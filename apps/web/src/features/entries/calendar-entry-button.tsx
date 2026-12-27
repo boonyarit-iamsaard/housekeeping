@@ -1,8 +1,9 @@
 import type { CalendarDayAppearance } from "@housekeeping/domain/calendar";
 import { isClosedEntryStatus, isDeadlineUrgent } from "@housekeeping/domain/entry";
-import { AlertTriangle, Calendar, Clock, FileText } from "lucide-react";
+import { AlertTriangle, Clock } from "lucide-react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
+import { EntryTypeIcon } from "./entry-type-icon";
 
 export interface CalendarEntryButtonProps {
   appearance: Pick<CalendarDayAppearance<Entry>, "entry" | "isDeadline" | "isDate">;
@@ -26,13 +27,7 @@ function renderEntryLeadingIcon({
       />
     );
   }
-  if (entry.type === "event") {
-    return <Calendar className="size-3 shrink-0 text-primary" aria-label="Event" />;
-  }
-  if (entry.type === "note") {
-    return <FileText className="size-3 shrink-0 text-muted-foreground" aria-label="Note" />;
-  }
-  return null;
+  return <EntryTypeIcon type={entry.type} className="size-3" />;
 }
 
 export function CalendarEntryButton({

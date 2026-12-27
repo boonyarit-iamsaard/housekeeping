@@ -15,7 +15,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/core/ui/cn";
-import { useMediaQuery } from "@/core/ui/use-media-query";
+import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
 import { CalendarMonthView } from "@/features/entries/calendar-month-view";
 import { CalendarWeekView } from "@/features/entries/calendar-week-view";
 import { CaptureDialog } from "@/features/entries/capture-dialog";
@@ -69,7 +69,7 @@ function CalendarPage() {
   const [addingTo, setAddingTo] = useState<string | null>(null);
 
   // The phone always gets the month and its day list.
-  const isDesktop = useMediaQuery("(min-width: 48rem)");
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const mode: CalendarMode = isDesktop ? (search.mode ?? "week") : "month";
 
   const { areaId, tagId } = search;

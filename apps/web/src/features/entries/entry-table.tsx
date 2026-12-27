@@ -1,10 +1,12 @@
 import { isClosedEntryStatus, isDeadlineUrgent } from "@housekeeping/domain/entry";
-import { AlertTriangle, ArrowDown, ArrowUp, Calendar, Clock, FileText } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Clock } from "lucide-react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { BulkActions } from "./bulk-actions";
 import { formatDisplayDate, getLocalToday } from "./dates";
 import { EntryDoneToggle, EntryRowActions } from "./entry-row-actions";
+import { EntryTypeIcon } from "./entry-type-icon";
+import { OverdueLabel } from "./overdue-label";
 import type { EntrySort, EntrySortColumn, SortDirection } from "./queries";
 import { STATUS_DISPLAY } from "./status-display";
 import { useBulkEntryChange } from "./use-bulk-entry-change";
@@ -247,12 +249,7 @@ function EntryTableRow({
             onClick={onOpen}
             className="flex min-w-0 max-w-full items-center gap-2 rounded-sm text-left after:absolute after:inset-0"
           >
-            {entry.type === "note" ? (
-              <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-label="Note" />
-            ) : null}
-            {entry.type === "event" ? (
-              <Calendar className="size-3.5 shrink-0 text-primary" aria-label="Event" />
-            ) : null}
+            <EntryTypeIcon type={entry.type} className="size-3.5" />
             <span
               className={cn(
                 "line-clamp-2 min-w-0 break-words font-medium",
@@ -307,12 +304,7 @@ function EntryTableRow({
             {entry.time}
           </div>
         ) : null}
-        {entry.isStale ? (
-          <div className="font-medium text-destructive">Stale ({entry.daysOverdue}d)</div>
-        ) : null}
-        {!entry.isStale && entry.daysOverdue !== null && entry.daysOverdue > 0 ? (
-          <div className="font-medium text-foreground">{entry.daysOverdue}d overdue</div>
-        ) : null}
+        <OverdueLabel entry={entry} />
       </td>
 
       <td className="pr-3 text-xs text-muted-foreground">

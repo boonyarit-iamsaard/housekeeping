@@ -1,4 +1,4 @@
-import { useMediaQuery } from "@/core/ui/use-media-query";
+import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
 import { EntryRow } from "./entry-row";
 import type { EntryTableProps } from "./entry-table";
 import { EntryTable } from "./entry-table";
@@ -17,7 +17,7 @@ export function EntryResults({
   onLoadMore,
   ...table
 }: Readonly<EntryResultsProps>) {
-  const isDesktop = useMediaQuery("(min-width: 48rem)");
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   return (
     <div className="space-y-4 pb-4">
       {isDesktop ? (
