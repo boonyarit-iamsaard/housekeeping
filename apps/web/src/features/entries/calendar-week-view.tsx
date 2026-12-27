@@ -1,0 +1,217 @@
+import type {
+  CalendarDayAppearance,
+  OrganizedCalendarEntries,
+} from "@housekeeping/domain/calendar";
+import { canDragCalendarEntry, canDropCalendarEntry } from "@housekeeping/domain/calendar";
+import type { DragEvent } from "react";
+import { useState } from "react";
+import type { Entry } from "@/core/api/generated/types.gen";
+import { cn } from "@/core/ui/cn";
+import { CalendarAddButton } from "./calendar-add-button";
+import { CalendarEntryButton } from "./calendar-entry-button";
+import { formatFullDayHeading, formatMonthHeading, formatWeekdayShort } from "./dates";
+
+export interface CalendarWeekViewProps {
+  today: string;
+  organized: OrganizedCalendarEntries<Entry>;
+  openEntryId: string | undefined;
+  /** Entries whose move is still being saved; they wait before moving again. */
+  pendingMoves: ReadonlyMap<string, string>;
+  onOpenEntry: (id: string) => void;
+  onAddEntry: (date: string) => void;
+  onMoveEntry: (entry: Entry, date: string) => void;
+}
+
+const DROP_TARGET_CLASS =
+  "data-[drop=allowed]:outline-2 data-[drop=allowed]:-outline-offset-2 data-[drop=allowed]:outline-dashed data-[drop=allowed]:outline-primary/50 data-[drop=refused]:opacity-50 data-over:bg-secondary";
+
+/** On a tablet the board is wider than the window, so late-week days can start out of sight. */
+function revealHeading(heading: HTMLElement | null) {
+  heading?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+export function CalendarWeekView({
+  today,
+  organized,
+  openEntryId,
+  pendingMoves,
+  onOpenEntry,
+  onAddEntry,
+  onMoveEntry,
+}: Readonly<CalendarWeekViewProps>) {
+  const [dragged, setDragged] = useState<Entry | null>(null);
+  const [overTarget, setOverTarget] = useState<string | null>(null);
+
+  function endDrag() {
+    setDragged(null);
+    setOverTarget(null);
+  }
+
+  /** `target` is a day or a month, in the same form as an entry's Date. */
+  function dropTargetProps(target: string) {
+    if (dragged === null || target === dragged.date) {
+      return {};
+    }
+    if (!canDropCalendarEntry({ entry: dragged, target, today })) {
+      return { "data-drop": "refused" };
+    }
+    return {
+      "data-drop": "allowed",
+      "data-over": overTarget === target ? "" : undefined,
+      onDragOver: (event: DragEvent) => {
+        event.preventDefault();
+        setOverTarget(target);
+      },
+      onDragLeave: (event: DragEvent) => {
+        if (
+          !(event.relatedTarget instanceof Node) ||
+          !event.currentTarget.contains(event.relatedTarget)
+        ) {
+          setOverTarget(null);
+        }
+      },
+      onDrop: (event: DragEvent) => {
+        event.preventDefault();
+        // The moved card unmounts at once, so its own dragend may never arrive.
+        endDrag();
+        onMoveEntry(dragged, target);
+      },
+    };
+  }
+
+  function renderCard(
+    appearance: Readonly<Pick<CalendarDayAppearance<Entry>, "entry" | "isDeadline" | "isDate">>,
+  ) {
+    const { entry } = appearance;
+    const draggable =
+      appearance.isDate && canDragCalendarEntry(entry) && !pendingMoves.has(entry.id);
+    return (
+      <li
+        key={entry.id}
+        draggable={draggable}
+        onDragStart={(event) => {
+          event.dataTransfer.effectAllowed = "move";
+          setDragged(entry);
+        }}
+        onDragEnd={endDrag}
+        className={cn(draggable && "[&_button]:cursor-grab")}
+      >
+        <CalendarEntryButton
+          appearance={appearance}
+          today={today}
+          selected={entry.id === openEntryId}
+          variant="card"
+          onSelect={() => onOpenEntry(entry.id)}
+        />
+      </li>
+    );
+  }
+
+  return (
+    <div className="@container min-h-0 flex-1">
+      {/* The month lists sit beside the days, or above them when docked details take the width. */}
+      <div className="flex h-full flex-col @4xl:flex-row">
+        <div className="flex max-h-44 shrink-0 gap-4 overflow-y-auto border-b p-3 @4xl:max-h-none @4xl:w-52 @4xl:flex-col @4xl:border-b-0 @4xl:border-r">
+          {[...organized.byMonth].map(([month, entries]) => {
+            const heading = `Any day in ${formatMonthHeading(month)}`;
+            return (
+              <section
+                key={month}
+                aria-label={heading}
+                {...dropTargetProps(month)}
+                className={cn(
+                  "min-w-0 flex-1 space-y-2 rounded-md @4xl:min-h-40 @4xl:flex-none",
+                  DROP_TARGET_CLASS,
+                  "data-[drop=allowed]:outline-offset-4",
+                )}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <h3 className="text-xs font-medium text-muted-foreground">{heading}</h3>
+                  <CalendarAddButton date={month} onAdd={onAddEntry} />
+                </div>
+                {entries.length > 0 ? (
+                  <ul className="space-y-1">
+                    {entries.map((entry) => renderCard({ entry, isDeadline: false, isDate: true }))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Nothing planned</p>
+                )}
+              </section>
+            );
+          })}
+        </div>
+
+        {/* Scroll padding keeps a focused entry clear of the sticky day headings. */}
+        <div className="min-h-0 min-w-0 flex-1 scroll-pt-12 overflow-auto">
+          <div className="grid min-h-full min-w-[38.5rem] grid-cols-7 grid-rows-[auto_auto_auto_auto_1fr]">
+            {[...organized.byDay].map(([day, { fixed, planned }], index) => (
+              <div
+                key={day}
+                data-calendar-day={day}
+                style={{ gridColumn: index + 1 }}
+                {...dropTargetProps(day)}
+                className={cn(
+                  "row-span-full grid min-w-0 grid-cols-1 grid-rows-subgrid border-r last-of-type:border-r-0",
+                  DROP_TARGET_CLASS,
+                )}
+              >
+                <div
+                  ref={day === today ? revealHeading : undefined}
+                  className="sticky top-0 z-10 flex items-center justify-between border-b bg-background py-1.5 pl-2 pr-1"
+                >
+                  <h3
+                    aria-label={formatFullDayHeading(day)}
+                    aria-current={day === today ? "date" : undefined}
+                    className="flex items-center gap-1.5"
+                  >
+                    <span
+                      className={cn(
+                        "flex size-7 items-center justify-center rounded-full text-sm font-semibold",
+                        day === today && "bg-primary text-primary-foreground",
+                      )}
+                    >
+                      {Number(day.slice(8))}
+                    </span>
+                    <span className="text-xs text-muted-foreground">{formatWeekdayShort(day)}</span>
+                  </h3>
+                  <CalendarAddButton date={day} onAdd={onAddEntry} />
+                </div>
+                <div className="row-start-2 row-end-4 grid min-h-20 grid-cols-1 grid-rows-subgrid border-b bg-card px-1.5 pb-2">
+                  {fixed.length > 0 ? (
+                    <ul aria-label={`${day} Fixed`} className="row-start-2 space-y-1">
+                      {fixed.map(renderCard)}
+                    </ul>
+                  ) : null}
+                </div>
+                <div className="row-start-4 row-end-6 grid min-h-20 grid-cols-1 grid-rows-subgrid px-1.5 pb-2">
+                  {planned.length > 0 ? (
+                    <ul aria-label={`${day} Planned`} className="row-start-2 space-y-1">
+                      {planned.map(renderCard)}
+                    </ul>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+
+            {/* One visible label per band; each day's list carries its own accessible name. */}
+            {[
+              { label: "Fixed", row: "row-start-2" },
+              { label: "Planned", row: "row-start-4" },
+            ].map(({ label, row }) => (
+              <span
+                key={label}
+                aria-hidden="true"
+                className={cn(
+                  "pointer-events-none sticky left-0 col-span-full justify-self-start px-2 py-1.5 text-xs font-medium text-muted-foreground",
+                  row,
+                )}
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

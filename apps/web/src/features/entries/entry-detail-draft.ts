@@ -80,6 +80,25 @@ export function isEntryDetailDraftDirty(
   return !areDateDraftsEqual(draft.dateDraft, initial.dateDraft);
 }
 
+/** Takes the entry's newer status, Date and Time, except those the owner has edited in the draft. */
+export function rebaseEntryDetailDraft({
+  draft,
+  baseline,
+  next,
+}: Readonly<{
+  draft: Readonly<EntryDetailDraft>;
+  baseline: Readonly<Entry>;
+  next: Readonly<Entry>;
+}>): EntryDetailDraft {
+  return {
+    ...draft,
+    status: draft.status === baseline.status ? next.status : draft.status,
+    dateDraft: areDateDraftsEqual(draft.dateDraft, createEntryDateDraft(baseline))
+      ? createEntryDateDraft(next)
+      : draft.dateDraft,
+  };
+}
+
 export type UpdateEntryRequestResult =
   | { ok: true; value: UpdateEntryRequest }
   | { ok: false; error: string };

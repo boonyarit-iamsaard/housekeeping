@@ -7,7 +7,11 @@ import { useEscapeLayer } from "@/core/ui/escape-stack";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
 import { useMediaQuery } from "@/core/ui/use-media-query";
 import type { EntryDetailDraft } from "./entry-detail-draft";
-import { createEntryDetailDraft, isEntryDetailDraftDirty } from "./entry-detail-draft";
+import {
+  createEntryDetailDraft,
+  isEntryDetailDraftDirty,
+  rebaseEntryDetailDraft,
+} from "./entry-detail-draft";
 import { EntryDetailForm } from "./entry-detail-form";
 import { isEntryNotFoundProblem, useEntryQuery } from "./queries";
 import type { CloseEntryOptions } from "./use-open-entry";
@@ -52,6 +56,27 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
         confirmingDelete: false,
         errorMessage: null,
       });
+    } else if (
+      session.baseline.status !== entry.status ||
+      session.baseline.date !== entry.date ||
+      session.baseline.time !== entry.time
+    ) {
+      // Changed from its row, in bulk or by dragging while other edits are unsaved: saving must
+      // not put the old values back.
+      setSession({
+        ...session,
+        baseline: {
+          ...session.baseline,
+          status: entry.status,
+          date: entry.date,
+          time: entry.time,
+        },
+        draft: rebaseEntryDetailDraft({
+          draft: session.draft,
+          baseline: session.baseline,
+          next: entry,
+        }),
+      });
     }
   }
 
@@ -60,7 +85,13 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
     activeSession !== null && isEntryDetailDraftDirty(activeSession.baseline, activeSession.draft);
 
   const blocker = useBlocker({
-    shouldBlockFn: () => isDirty && !bypassBlockRef.current,
+    // Sorting or filtering the list behind the details keeps the draft.
+    shouldBlockFn: ({ current, next }) =>
+      isDirty &&
+      !bypassBlockRef.current &&
+      (current.pathname !== next.pathname ||
+        !("entry" in next.search) ||
+        next.search.entry !== entryId),
     withResolver: true,
     enableBeforeUnload: isDirty,
   });

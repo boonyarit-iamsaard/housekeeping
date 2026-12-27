@@ -12,17 +12,20 @@ import { useFutureLogEntriesQuery } from "@/features/entries/queries";
 import { QuickCapture } from "@/features/entries/quick-capture";
 import { useOpenEntry } from "@/features/entries/use-open-entry";
 import { ViewFilters } from "@/features/entries/view-filters";
+import type { ViewFilterSearch } from "@/features/entries/view-search";
+import { validateViewFilterSearch } from "@/features/entries/view-search";
 import { ViewStatus } from "@/features/entries/view-status";
 
 export const Route = createFileRoute("/_app/future-log")({
+  validateSearch: validateViewFilterSearch,
   component: FutureLogPage,
 });
 
 function FutureLogPage() {
   const today = getLocalToday();
   const [includeClosed, setIncludeClosed] = useState(false);
-  const [areaId, setAreaId] = useState("");
-  const [tagId, setTagId] = useState("");
+  const { areaId, tagId } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [addingMonth, setAddingMonth] = useState<string | null>(null);
   const { openEntryId, openEntry } = useOpenEntry();
 
@@ -30,9 +33,13 @@ function FutureLogPage() {
     useFutureLogEntriesQuery({
       today,
       includeClosed,
-      areaId: areaId || undefined,
-      tagId: tagId || undefined,
+      areaId,
+      tagId,
     });
+
+  function updateSearch(patch: Readonly<ViewFilterSearch>) {
+    void navigate({ search: (prev) => ({ ...prev, ...patch }) });
+  }
 
   useEscapeLayer(addingMonth !== null, () => setAddingMonth(null));
 
@@ -110,10 +117,10 @@ function FutureLogPage() {
         ) : null}
 
         <ViewFilters
-          areaId={areaId}
-          tagId={tagId}
-          onAreaChange={setAreaId}
-          onTagChange={setTagId}
+          areaId={areaId ?? ""}
+          tagId={tagId ?? ""}
+          onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
+          onTagChange={(next) => updateSearch({ tagId: next || undefined })}
         />
       </div>
 
@@ -167,6 +174,7 @@ function FutureLogPage() {
                           <QuickCapture
                             key={month}
                             defaultDate={month}
+                            filter={{ areaId, tagId }}
                             placeholder={`Add an entry for ${heading}...`}
                             autoFocus
                           />

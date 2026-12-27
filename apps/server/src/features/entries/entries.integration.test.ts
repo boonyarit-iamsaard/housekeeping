@@ -221,6 +221,12 @@ describe("entries HTTP contract integration", () => {
       "view=inbox&q=tax",
       "view=inbox&status=open",
       "view=inbox&type=task",
+      "view=inbox&sort=bogus&direction=asc",
+      "view=inbox&sort=title&direction=up",
+      "view=inbox&sort=title",
+      "view=inbox&direction=asc",
+      "view=all&sort=title&direction=asc",
+      "view=future-log&today=2026-04-15&sort=title&direction=asc",
     ]) {
       const res = await app.request(`${BASE_URL}/v1/entries?${qs}`, { headers: { cookie } });
       expect(res.status, `Expected 400 for ${qs}`).toBe(400);
@@ -245,6 +251,31 @@ describe("entries HTTP contract integration", () => {
     expect(nextInboxPage.items.map((item) => item.title)).toEqual(["Inbox one"]);
     expect(nextInboxPage.nextCursor).toBeNull();
 
+    // A sorted cursor works only with its own sort and direction.
+    const sortedPage = await parseJson(
+      await app.request(`${BASE_URL}/v1/entries?view=inbox&sort=title&direction=desc&limit=1`, {
+        headers: { cookie },
+      }),
+      entryListResponseSchema,
+    );
+    expect(sortedPage.items.map((item) => item.title)).toEqual(["Inbox two"]);
+    const sortedCursor = sortedPage.nextCursor ?? "";
+    const nextSortedPage = await parseJson(
+      await app.request(
+        `${BASE_URL}/v1/entries?view=inbox&sort=title&direction=desc&cursor=${sortedCursor}`,
+        { headers: { cookie } },
+      ),
+      entryListResponseSchema,
+    );
+    expect(nextSortedPage.items.map((item) => item.title)).toEqual(["Inbox one"]);
+    const nulTitleCursor = Buffer.from(
+      JSON.stringify({
+        view: "inbox",
+        sort: { column: "title", direction: "desc" },
+        key: ["\0", "2026-02-20T00:00:00.000000Z", created.id],
+      }),
+    ).toString("base64url");
+
     // A well-formed payload holding a timestamp Postgres cannot cast is malformed too.
     const uncastableCursors = [
       "2026-02-30T00:00:00.000000Z",
@@ -260,6 +291,12 @@ describe("entries HTTP contract integration", () => {
       `view=today&today=2026-04-15&cursor=${inboxCursor}`,
       ...uncastableCursors.map((cursor) => `view=inbox&cursor=${cursor}`),
       "view=inbox&cursor=not-valid",
+      `view=inbox&cursor=${sortedCursor}`,
+      `view=inbox&sort=title&direction=desc&cursor=${inboxCursor}`,
+      `view=inbox&sort=title&direction=asc&cursor=${sortedCursor}`,
+      `view=inbox&sort=area&direction=desc&cursor=${sortedCursor}`,
+      `view=waiting&sort=title&direction=desc&cursor=${sortedCursor}`,
+      `view=inbox&sort=title&direction=desc&cursor=${nulTitleCursor}`,
     ]) {
       const res = await app.request(`${BASE_URL}/v1/entries?${qs}`, { headers: { cookie } });
       expect(res.status, `Expected 400 for ${qs}`).toBe(400);

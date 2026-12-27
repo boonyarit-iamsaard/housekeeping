@@ -92,6 +92,13 @@
   }
 }
 
+/* No touch screen at all: a hybrid laptop must be able to see what it taps. */
+@custom-variant hover-only {
+  @media (hover: hover) and (not (any-pointer: coarse)) {
+    @slot;
+  }
+}
+
 /* Padding that also clears the phone's safe areas: `pb-safe-8` is `pb-8` plus the bottom inset. */
 @utility pt-safe-* {
   padding-top: calc(--spacing(--value(integer)) + env(safe-area-inset-top));

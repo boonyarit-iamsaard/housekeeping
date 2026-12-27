@@ -172,6 +172,8 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
             areaId,
             tagId,
             q,
+            sort,
+            direction,
             cursor,
             limit,
           } = c.req.valid("query");
@@ -187,6 +189,10 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
             areaId,
             tagId,
             q,
+            sort:
+              sort === undefined || direction === undefined
+                ? undefined
+                : { column: sort, direction },
             cursor,
             limit,
           });

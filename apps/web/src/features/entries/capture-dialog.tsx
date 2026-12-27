@@ -1,23 +1,36 @@
 import { X } from "lucide-react";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
 import { QuickCapture } from "./quick-capture";
+import type { ViewFilterSearch } from "./view-search";
 
-export interface GlobalCaptureDialogProps {
+export interface CaptureDialogProps {
   open: boolean;
+  /** Pre-filled Date (`YYYY-MM-DD` or `YYYY-MM`), or `null` for Inbox. */
+  defaultDate?: string | null;
+  /** The view's active filter; leave out to capture without it. */
+  filter?: Readonly<ViewFilterSearch>;
+  /** Names the dialog when it captures somewhere other than Inbox. */
+  heading?: string;
   onClose: () => void;
 }
 
-export function GlobalCaptureDialog({ open, onClose }: Readonly<GlobalCaptureDialogProps>) {
+export function CaptureDialog({
+  open,
+  defaultDate = null,
+  filter,
+  heading,
+  onClose,
+}: Readonly<CaptureDialogProps>) {
   return (
     <ModalOverlay
       open={open}
       onClose={onClose}
-      ariaLabel="Capture entry"
+      ariaLabel={heading ?? "Capture entry"}
       backdropClassName="items-end justify-center md:items-start md:pt-[18vh]"
       panelClassName="w-full rounded-t-2xl bg-background p-4 pb-safe-8 shadow-xl md:w-[30rem] md:rounded-xl md:pb-4"
     >
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Capture to Inbox</h2>
+        <h2 className="text-sm font-semibold">{heading ?? "Capture to Inbox"}</h2>
         <button
           type="button"
           aria-label="Close capture dialog"
@@ -28,7 +41,8 @@ export function GlobalCaptureDialog({ open, onClose }: Readonly<GlobalCaptureDia
         </button>
       </div>
       <QuickCapture
-        defaultDate={null}
+        defaultDate={defaultDate}
+        filter={filter}
         placeholder="What is on your mind?"
         autoFocus
         onCreated={onClose}

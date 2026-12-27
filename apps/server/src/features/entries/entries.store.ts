@@ -24,6 +24,7 @@ import type {
   BatchUpdateEntryItem,
   CreateEntryInput,
   EntriesCursor,
+  EntryColumnSort,
   EntryResponse,
   ListEntriesView,
   UpdateEntryInput,
@@ -306,7 +307,7 @@ function buildStaleEntryCondition(today: string): SQL | undefined {
 
 interface SortKeyPart {
   expression: SQL;
-  type: "date" | "int" | "time" | "timestamptz" | "uuid";
+  type: "date" | "int" | "text" | "time" | "timestamptz" | "uuid";
 }
 
 /**
@@ -328,6 +329,19 @@ const timeKey: SortKeyPart = {
   type: "time",
 };
 const effectiveDate = sql`CASE WHEN ${entries.datePrecision} = 'month' THEN ${endOfEntryMonth} ELSE ${entries.dateValue} END`;
+
+function buildColumnSort({ column, direction }: Readonly<EntryColumnSort>): EntriesSort {
+  // The whole key flips with the direction, so the stand-in for a missing date flips too.
+  const missingDate = direction === "asc" ? sql`'infinity'::date` : sql`'-infinity'::date`;
+  const columnKeys: Record<EntryColumnSort["column"], readonly SortKeyPart[]> = {
+    title: [{ expression: sql`lower(${entries.title})`, type: "text" }],
+    status: [{ expression: sql`${entries.status}`, type: "text" }],
+    area: [{ expression: sql`lower(${areas.name})`, type: "text" }],
+    date: [{ expression: sql`coalesce(${effectiveDate}, ${missingDate})`, type: "date" }, timeKey],
+    deadline: [{ expression: sql`coalesce(${entries.deadline}, ${missingDate})`, type: "date" }],
+  };
+  return { key: [...columnKeys[column], createdAtKey, idKey], direction };
+}
 
 function toCursorText({ expression, type }: Readonly<SortKeyPart>): SQL {
   return type === "timestamptz"
@@ -394,13 +408,15 @@ export interface ListEntriesOptions {
   areaId?: string;
   tagId?: string;
   q?: string;
+  /** Replaces the view's default order. */
+  sort?: EntryColumnSort;
   cursor?: EntriesCursor;
   limit?: number;
 }
 
 type ViewQueryOptions = Omit<
   ListEntriesOptions,
-  "userId" | "areaId" | "tagId" | "cursor" | "limit"
+  "userId" | "areaId" | "tagId" | "sort" | "cursor" | "limit"
 >;
 
 interface ViewQuery {
@@ -594,10 +610,19 @@ function buildViewQuery({
 
 export async function listEntries(
   db: Database,
-  { userId, areaId, tagId, cursor, limit, ...viewOptions }: Readonly<ListEntriesOptions>,
+  {
+    userId,
+    areaId,
+    tagId,
+    sort: columnSort,
+    cursor,
+    limit,
+    ...viewOptions
+  }: Readonly<ListEntriesOptions>,
 ): Promise<{ items: EntryResponse[]; nextCursor: string | null }> {
   const { view, today } = viewOptions;
-  const { condition, sort, defaultLimit } = buildViewQuery(viewOptions);
+  const { condition, sort: defaultSort, defaultLimit } = buildViewQuery(viewOptions);
+  const sort = columnSort === undefined ? defaultSort : buildColumnSort(columnSort);
   const effectiveLimit = limit ?? defaultLimit;
 
   const rows = await db
@@ -624,7 +649,9 @@ export async function listEntries(
   return {
     items: await serializeEntriesWithTags(db, { rows: pageRows, today }),
     nextCursor:
-      lastRow === undefined ? null : encodeEntriesCursor({ view, key: lastRow.cursorKey }),
+      lastRow === undefined
+        ? null
+        : encodeEntriesCursor({ view, sort: columnSort, key: lastRow.cursorKey }),
   };
 }
 

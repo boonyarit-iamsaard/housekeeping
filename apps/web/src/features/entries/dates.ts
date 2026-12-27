@@ -69,3 +69,17 @@ export function formatFullDayHeading(isoDate: string): string {
     month: "long",
   }).format(toLocalCalendarDate(isoDate));
 }
+
+export function formatAddToDateLabel(date: string): string {
+  return isValidIsoMonth(date)
+    ? `Add to any day in ${formatMonthHeading(date)}`
+    : `Add to ${formatFullDayHeading(date)}`;
+}
+
+export function formatDayRangeHeading(startIsoDate: string, endIsoDate: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).formatRange(toLocalCalendarDate(startIsoDate), toLocalCalendarDate(endIsoDate));
+}

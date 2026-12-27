@@ -1,38 +1,18 @@
 import { addCalendarDays, addCalendarMonths } from "@housekeeping/domain/entry";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { localToday, signUpToToday } from "./helpers.ts";
+import { localToday, seedEntries, signUpToToday } from "./helpers.ts";
 
-const API_ORIGIN = process.env.VITE_API_ORIGIN ?? "http://localhost:5000";
-
-interface SeedPayload {
-  title: string;
-  type?: "task" | "event" | "note";
-  status?: "open" | "waiting" | "someday" | "done" | "dropped";
-  date?: string | null;
-  time?: string | null;
-  deadline?: string | null;
-  areaId?: string;
-  tags?: string[];
+function calendarDay(page: Page, date: string) {
+  return page.locator(`[data-calendar-day="${date}"]`);
 }
 
-async function seedEntries(page: Page, entries: readonly SeedPayload[]) {
-  await page.evaluate(
-    async ({ apiOrigin, payloads }) => {
-      for (const payload of payloads) {
-        const res = await fetch(`${apiOrigin}/v1/entries`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) {
-          throw new Error(`Failed to seed ${payload.title}: ${res.status}`);
-        }
-      }
-    },
-    { apiOrigin: API_ORIGIN, payloads: entries },
-  );
+function plannedList(page: Page, date: string) {
+  return page.getByRole("list", { name: `${date} Planned` });
+}
+
+function entryCard(page: Page, name: string | RegExp) {
+  return page.getByRole("button", { name, exact: true });
 }
 
 test("desktop month shows Fixed vs Planned, placements, Any day, busy +N more, and opens details", async ({
@@ -85,6 +65,7 @@ test("desktop month shows Fixed vs Planned, placements, Any day, busy +N more, a
     .getByRole("link", { name: "Calendar" })
     .click();
   await expect(page).toHaveURL(/\/calendar/);
+  await page.getByRole("button", { name: "Month", exact: true }).click();
 
   // Weekday headers start with Mon
   const weekdayHeaders = page.locator("div.grid.grid-cols-7").first().locator("span");
@@ -231,7 +212,7 @@ test("calendar URL search params persist filters and invalid values fall back to
     { title: "Other task", date: `${month}-11` },
   ]);
 
-  await page.goto(`/calendar?date=${month}-11`);
+  await page.goto(`/calendar?mode=month&date=${month}-11`);
   await page.getByLabel("Filter by tag").selectOption({ label: "#focus" });
   await expect(page).toHaveURL(/tagId=/);
   await expect(page.getByRole("button", { name: "Work tagged" })).toBeVisible();
@@ -242,9 +223,22 @@ test("calendar URL search params persist filters and invalid values fall back to
   await expect(page.getByText("Other task")).toHaveCount(0);
 
   // Invalid search params fall back cleanly to defaults
-  await page.goto("/calendar?date=not-a-date&areaId=bad&tagId=bad");
+  await page.goto("/calendar?mode=bad&date=not-a-date&areaId=bad&tagId=bad");
   await expect(page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Week", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "Month", exact: true }).click();
   await expect(page.getByRole("button", { name: "Other task" })).toBeVisible();
+
+  // So do years at the edge of what a date can hold, whose week or grid would leave that range.
+  for (const date of ["9999-12-31", "0001-01-01"]) {
+    await page.goto(`/calendar?date=${date}`);
+    await expect(calendarDay(page, today)).toBeVisible();
+    await page.goto(`/calendar?mode=month&date=${date}`);
+    await expect(calendarDay(page, today)).toBeVisible();
+  }
 });
 
 test("calendar loads all pages and shows error with Retry when a page fails", async ({ page }) => {
@@ -270,7 +264,7 @@ test("calendar loads all pages and shows error with Retry when a page fails", as
     await route.continue({ url: url.toString() });
   });
 
-  await page.goto("/calendar");
+  await page.goto("/calendar?mode=month");
   const alert = page.getByRole("alert");
   await expect(alert).toBeVisible();
   await expect(page.locator(`[data-calendar-day="${day}"]`)).toHaveCount(0);
@@ -287,4 +281,344 @@ test("calendar loads all pages and shows error with Retry when a page fails", as
   await expect(
     page.locator(`[data-calendar-day="${day}"]`).getByRole("button", { name: "Paged three" }),
   ).toBeVisible();
+});
+
+test("desktop opens on the current week, and the mode survives switching, refresh and Back", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUpToToday(page, { prefix: "cal-week", name: "Calendar Week" });
+
+  const today = localToday();
+  await seedEntries(page, [
+    { title: "Plan the trip", date: today },
+    { title: "Dentist", type: "event", date: today, time: "14:30" },
+    { title: "Pay rent", deadline: today },
+    { title: "Someday idea", status: "someday", date: today },
+  ]);
+
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "Calendar" })
+    .click();
+  const week = page.getByRole("button", { name: "Week", exact: true });
+  const month = page.getByRole("button", { name: "Month", exact: true });
+  const days = page.locator("[data-calendar-day]");
+  await expect(week).toHaveAttribute("aria-pressed", "true");
+  await expect(days).toHaveCount(7);
+  await expect(days.getByRole("heading", { level: 3 }).first()).toHaveAccessibleName(/Monday/);
+  await expect(days.getByRole("heading", { level: 3 }).last()).toHaveAccessibleName(/Sunday/);
+
+  // Today is highlighted, with Fixed above Planned and Someday left out.
+  const todayColumn = page.locator(`[data-calendar-day="${today}"]`);
+  await expect(page.locator('[aria-current="date"]')).toHaveCount(1);
+  await expect(todayColumn.locator('[aria-current="date"]')).toBeVisible();
+  const fixed = todayColumn.getByRole("list", { name: `${today} Fixed` });
+  const planned = todayColumn.getByRole("list", { name: `${today} Planned` });
+  await expect(fixed.getByRole("button")).toHaveText([/Deadline: Pay rent/, /14:30.*Dentist/]);
+  await expect(planned.getByRole("button")).toHaveText(["Plan the trip"]);
+  await expect(page.getByText("Someday idea")).toHaveCount(0);
+  const plannedTop = await planned.evaluate((list) => list.getBoundingClientRect().top);
+  const fixedBottom = await fixed.evaluate((list) => list.getBoundingClientRect().bottom);
+  expect(fixedBottom).toBeLessThanOrEqual(plannedTop);
+
+  // Switching keeps the viewed date, and the mode survives refresh and Back.
+  await page.goto("/calendar?date=2026-04-15");
+  await expect(page.locator('[data-calendar-day="2026-04-19"]')).toBeVisible();
+  await month.click();
+  await expect(page).toHaveURL(/mode=month/);
+  await expect(page).toHaveURL(/date=2026-04-15/);
+  await expect(page.getByRole("heading", { level: 2, name: "April 2026" })).toBeVisible();
+  await page.reload();
+  await expect(month).toHaveAttribute("aria-pressed", "true");
+  await expect(days).toHaveCount(35);
+  await week.click();
+  await expect(days).toHaveCount(7);
+  await expect(page.locator('[data-calendar-day="2026-04-15"]')).toBeVisible();
+  await page.goBack();
+  await expect(month).toHaveAttribute("aria-pressed", "true");
+  await expect(days).toHaveCount(35);
+
+  // The phone keeps the month and day list, whatever mode the address holds.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/calendar?mode=week&date=2026-04-15");
+  await expect(days).toHaveCount(35);
+  await expect(page.getByRole("region", { name: "Selected day" })).toBeVisible();
+  await expect(week).toHaveCount(0);
+});
+
+test("a past week spanning two months shows closed entries and both Any day lists", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUpToToday(page, { prefix: "cal-span", name: "Calendar Span" });
+
+  await seedEntries(page, [
+    { title: "Filed taxes", status: "done", date: "2026-04-29", deadline: "2026-05-01" },
+    { title: "Skipped meetup", type: "event", status: "dropped", date: "2026-05-02" },
+    { title: "Never finished", date: "2026-04-30" },
+    { title: "April goal", date: "2026-04" },
+    { title: "May goal", status: "done", date: "2026-05" },
+    { title: "June goal", date: "2026-06" },
+    { title: "Week before", date: "2026-04-26" },
+    { title: "Week after", date: "2026-05-04" },
+  ]);
+
+  await page.goto("/calendar?date=2026-04-29");
+  await expect(page.locator("[data-calendar-day]").first()).toHaveAttribute(
+    "data-calendar-day",
+    "2026-04-27",
+  );
+  await expect(
+    page.getByRole("list", { name: "2026-04-29 Planned" }).getByText("Filed taxes"),
+  ).toHaveCSS("text-decoration-line", "line-through");
+  await expect(page.getByText(/Filed taxes/)).toHaveCount(1);
+  await expect(
+    page.getByRole("list", { name: "2026-05-02 Fixed" }).getByText("Skipped meetup"),
+  ).toHaveCSS("text-decoration-line", "line-through");
+  await expect(
+    page.getByRole("list", { name: "2026-04-30 Planned" }).getByText("Never finished"),
+  ).toBeVisible();
+
+  await expect(page.getByRole("region", { name: /^Any day/ })).toHaveCount(2);
+  await expect(
+    page.getByRole("region", { name: "Any day in April 2026" }).getByRole("listitem"),
+  ).toHaveText(["April goal"]);
+  await expect(
+    page.getByRole("region", { name: "Any day in May 2026" }).getByRole("listitem"),
+  ).toHaveText(["May goal"]);
+
+  await page.getByRole("button", { name: "Previous week" }).click();
+  await expect(
+    page.getByRole("list", { name: "2026-04-26 Planned" }).getByText("Week before"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Next week" }).click();
+  await expect(page.locator('[data-calendar-day="2026-04-29"]')).toBeVisible();
+  await page.getByRole("button", { name: "Next week" }).click();
+  await expect(
+    page.getByRole("list", { name: "2026-05-04 Planned" }).getByText("Week after"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(page.locator(`[data-calendar-day="${localToday()}"]`)).toBeVisible();
+});
+
+test("a busy week scrolls to every entry and stays usable with details docked", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await signUpToToday(page, { prefix: "cal-busy", name: "Calendar Busy" });
+
+  const longWord = "Donaudampfschifffahrtsgesellschaftskapitaen".repeat(2);
+  await seedEntries(page, [
+    ...Array.from({ length: 20 }, (_, index) => ({
+      title: `Errand ${index + 1}`,
+      date: "2026-04-15",
+    })),
+    { title: longWord, date: "2026-04-16" },
+    { title: `Month ${longWord}`, date: "2026-04" },
+  ]);
+
+  await page.goto("/calendar?date=2026-04-15");
+  const column = page.locator('[data-calendar-day="2026-04-15"]');
+  const planned = column.getByRole("list", { name: "2026-04-15 Planned" });
+  await expect(planned.getByRole("button")).toHaveCount(20);
+  await expect(page.getByRole("button", { name: /more$/ })).toHaveCount(0);
+
+  const lastErrand = planned.getByRole("button", { name: "Errand 20" });
+  await expect(lastErrand).not.toBeInViewport();
+  await lastErrand.click();
+  const detail = page.getByRole("complementary", { name: "Entry details" });
+  await expect(detail.getByLabel("Title")).toHaveValue("Errand 20");
+  // With details docked the board still scrolls, and the day headings stay in sight.
+  await lastErrand.scrollIntoViewIfNeeded();
+  await expect(lastErrand).toBeInViewport({ ratio: 1 });
+  await expect(column.getByRole("heading", { level: 3 })).toBeInViewport({ ratio: 1 });
+
+  const longButton = page
+    .locator('[data-calendar-day="2026-04-16"]')
+    .getByRole("listitem")
+    .getByRole("button");
+  const monthButton = page
+    .getByRole("region", { name: "Any day in April 2026" })
+    .getByRole("listitem")
+    .getByRole("button");
+  for (const element of [longButton, monthButton, page.locator("html")]) {
+    expect(await element.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  }
+
+  // Another entry opens from the board while details are docked.
+  await longButton.click();
+  await expect(detail.getByLabel("Title")).toHaveValue(longWord);
+});
+
+test("dragging in Week replans Planned entries, refuses the rest, and can be undone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // A Wednesday whose week holds past days, later days and two months.
+  await page.clock.setFixedTime(new Date(2026, 3, 29, 10));
+  await signUpToToday(page, { prefix: "cal-drag", name: "Calendar Drag" });
+
+  await seedEntries(page, [
+    { title: "Late chore", date: "2026-04-27" },
+    { title: "Chase quote", status: "waiting", date: "2026-04-29", deadline: "2026-05-02" },
+    { title: "Dentist", type: "event", date: "2026-04-30", time: "14:30" },
+    { title: "Filed taxes", status: "done", date: "2026-04-29" },
+    { title: "Dropped trip", status: "dropped", date: "2026-04" },
+    { title: "Street fair", type: "event", date: "2026-04" },
+  ]);
+  const patches: unknown[] = [];
+  page.on("request", (request) => {
+    // Undo goes through the batch operation instead.
+    if (request.method() === "PATCH" && !request.url().endsWith("/batch")) {
+      patches.push(request.postDataJSON());
+    }
+  });
+
+  await page.goto("/calendar");
+  const april = page.getByRole("region", { name: "Any day in April 2026" });
+  const may = page.getByRole("region", { name: "Any day in May 2026" });
+  const toast = page.getByRole("status");
+
+  // Allowed targets show while dragging; past days, and the day it is on, do not take the drop.
+  await entryCard(page, "Late chore").hover();
+  await page.mouse.down();
+  await calendarDay(page, "2026-04-28").hover();
+  await calendarDay(page, "2026-04-28").hover();
+  await expect(page.locator('[data-drop="allowed"]')).toHaveCount(7);
+  await expect(page.locator('[data-drop="refused"]')).toHaveCount(1);
+  await expect(calendarDay(page, "2026-04-28")).toHaveAttribute("data-drop", "refused");
+  await page.mouse.up();
+  await expect(page.locator("[data-drop]")).toHaveCount(0);
+  await expect(plannedList(page, "2026-04-27").getByRole("button")).toHaveText(["Late chore"]);
+
+  // Fixed and closed entries, and a Deadline's own card, do not move.
+  for (const title of [/Dentist/, "Filed taxes", "Dropped trip"]) {
+    await entryCard(page, title).dragTo(calendarDay(page, "2026-05-01"));
+  }
+  await page
+    .getByRole("button", { name: /Deadline: Chase quote/ })
+    .dragTo(calendarDay(page, "2026-05-01"));
+  await expect(calendarDay(page, "2026-05-01").getByRole("listitem")).toHaveCount(0);
+  expect(patches).toEqual([]);
+
+  // A day to today, then Undo back to the past day.
+  await entryCard(page, "Late chore").dragTo(calendarDay(page, "2026-04-29"));
+  await expect(plannedList(page, "2026-04-29").getByText("Late chore")).toBeVisible();
+  await expect(toast).toContainText('Updated date for "Late chore"');
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(plannedList(page, "2026-04-27").getByText("Late chore")).toBeVisible();
+
+  // A Waiting entry to a later month: only its Date changes.
+  await entryCard(page, "Chase quote").dragTo(may);
+  await expect(may.getByRole("listitem")).toHaveText(["Chase quote"]);
+  await expect(toast).toContainText('Updated date for "Chase quote"');
+  await expect(page.getByRole("button", { name: /Deadline: Chase quote/ })).toBeVisible();
+  await entryCard(page, "Chase quote").click();
+  const detail = page.getByRole("complementary", { name: "Entry details" });
+  await expect(detail.getByLabel("Status", { exact: true })).toHaveValue("waiting");
+  await expect(detail.getByLabel("Deadline")).toHaveValue("2026-05-02");
+  await detail.getByRole("button", { name: "Close entry details" }).click();
+
+  // A month-list Event becomes Fixed on its new day, and then stays put.
+  await page.getByRole("button", { name: /Street fair/ }).dragTo(calendarDay(page, "2026-05-01"));
+  await expect(
+    page.getByRole("list", { name: "2026-05-01 Fixed" }).getByText("Street fair"),
+  ).toBeVisible();
+  await expect(april.getByText("Street fair")).toHaveCount(0);
+  await expect(toast).toContainText('Updated date for "Street fair"');
+  await page.getByRole("button", { name: /Street fair/ }).dragTo(calendarDay(page, "2026-05-02"));
+  await expect(calendarDay(page, "2026-05-02").getByText("Street fair")).toHaveCount(0);
+
+  expect(patches).toEqual([{ date: "2026-04-29" }, { date: "2026-05" }, { date: "2026-05-01" }]);
+});
+
+test("a failed move returns the entry with an error, and details offer the same change by keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.clock.setFixedTime(new Date(2026, 3, 29, 10));
+  await signUpToToday(page, { prefix: "cal-fail", name: "Calendar Fail" });
+  await seedEntries(page, [{ title: "Water plants", date: "2026-04-29" }]);
+
+  await page.goto("/calendar");
+  const entry = page.getByRole("button", { name: "Water plants", exact: true });
+  const friday = page.locator('[data-calendar-day="2026-05-01"]');
+  let failMove = () => {};
+  const held = new Promise<void>((resolve) => {
+    failMove = resolve;
+  });
+  await page.route(/\/v1\/entries\/[^/?]+/, async (route) => {
+    if (route.request().method() !== "PATCH") {
+      await route.fallback();
+      return;
+    }
+    await held;
+    await route.abort();
+  });
+  await entry.dragTo(friday);
+  await expect(plannedList(page, "2026-05-01").getByText("Water plants")).toBeVisible();
+  failMove();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText('Could not move "Water plants"');
+  await expect(plannedList(page, "2026-04-29").getByText("Water plants")).toBeVisible();
+  await expect(plannedList(page, "2026-05-01")).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await page.unrouteAll();
+
+  // Unsaved edits in the docked details keep the Date set by a drag.
+  await entry.click();
+  const detail = page.getByRole("complementary", { name: "Entry details" });
+  await detail.getByLabel("Title").fill("Water the plants");
+  await entry.dragTo(friday);
+  await expect(alert).toHaveCount(0);
+  await expect(detail.getByLabel("Date value")).toHaveValue("2026-05-01");
+  await expect(detail.getByLabel("Title")).toHaveValue("Water the plants");
+  await detail.getByRole("button", { name: "Save" }).click();
+  await expect(plannedList(page, "2026-05-01").getByText("Water the plants")).toBeVisible();
+
+  // The same change from details, by keyboard only.
+  await plannedList(page, "2026-05-01").getByRole("button").focus();
+  await page.keyboard.press("Enter");
+  await detail.getByRole("button", { name: "month", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(detail.getByLabel("Month value")).toHaveValue("2026-05");
+  await detail.getByLabel("Title").focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("region", { name: "Any day in May 2026" }).getByText("Water the plants"),
+  ).toBeVisible();
+
+  // Month and the phone offer no dragging.
+  await page.goto("/calendar?mode=month");
+  await expect(page.locator("[data-calendar-day]").first()).toBeVisible();
+  await expect(page.locator('[draggable="true"]')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/calendar?mode=week");
+  await expect(page.getByRole("region", { name: "Selected day" })).toBeVisible();
+  await expect(page.locator('[draggable="true"]')).toHaveCount(0);
+});
+
+test("a Week left open past midnight moves today on and refuses a drop on yesterday", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.clock.install({ time: new Date(2026, 3, 29, 23, 58) });
+  await signUpToToday(page, { prefix: "cal-night", name: "Calendar Night" });
+  await seedEntries(page, [{ title: "Late chore", date: "2026-04-28" }]);
+
+  await page.goto("/calendar");
+  const highlighted = page.locator('[aria-current="date"]');
+  await expect(calendarDay(page, "2026-04-29").locator(highlighted)).toBeVisible();
+  await page.clock.fastForward("05:00");
+  await expect(calendarDay(page, "2026-04-30").locator(highlighted)).toBeVisible();
+  await expect(highlighted).toHaveCount(1);
+
+  await entryCard(page, "Late chore").hover();
+  await page.mouse.down();
+  await calendarDay(page, "2026-04-29").hover();
+  await calendarDay(page, "2026-04-29").hover();
+  await expect(calendarDay(page, "2026-04-29")).toHaveAttribute("data-drop", "refused");
+  await expect(calendarDay(page, "2026-04-30")).toHaveAttribute("data-drop", "allowed");
+  await page.mouse.up();
 });

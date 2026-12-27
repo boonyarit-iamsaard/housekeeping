@@ -1,0 +1,233 @@
+import { addCalendarDays, addCalendarMonths } from "@housekeeping/domain/entry";
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { localToday, seedEntries, signUpToToday } from "./helpers.ts";
+
+function row(page: Page, title: string) {
+  return page.getByRole("row").filter({ hasText: title });
+}
+
+function selectBox(page: Page, title: string) {
+  return page.getByRole("checkbox", { name: `Select ${title}`, exact: true });
+}
+
+function bulkActions(page: Page) {
+  return page.getByRole("group", { name: "Bulk actions" });
+}
+
+test("a mixed-status bulk change works by keyboard, and one Undo restores each entry", async ({
+  page,
+}) => {
+  await signUpToToday(page, { prefix: "bulk", name: "Bulk Owner" });
+  const today = localToday();
+  await seedEntries(page, [
+    { title: "Call bank", date: today, time: "09:30" },
+    { title: "Await parcel", status: "waiting" },
+    { title: "Loose idea" },
+    { title: "Leave alone" },
+  ]);
+  await page.goto("/all");
+
+  const bar = bulkActions(page);
+  await expect(bar.getByRole("button")).toHaveCount(0);
+  for (const title of ["Call bank", "Await parcel", "Loose idea"]) {
+    await selectBox(page, title).focus();
+    await page.keyboard.press("Space");
+  }
+  await expect(bar.locator("[aria-live]")).toHaveText("3 selected");
+  await expect(bar.getByRole("button")).toHaveText([
+    "Done",
+    "Waiting",
+    "Someday",
+    "Dropped",
+    "Set date",
+    "",
+  ]);
+
+  await bar.getByRole("button", { name: "Done" }).focus();
+  await page.keyboard.press("Enter");
+  const toast = page.getByRole("status");
+  await expect(toast).toContainText("Marked 3 entries done");
+  for (const title of ["Call bank", "Await parcel", "Loose idea"]) {
+    await expect(row(page, title).getByRole("cell", { name: "Done", exact: true })).toBeVisible();
+    await expect(selectBox(page, title)).not.toBeChecked();
+  }
+  await expect(row(page, "Leave alone").getByText("Open", { exact: true })).toBeVisible();
+  // Focus stays at the bar, so the next Tab is back in the table.
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("checkbox", { name: "Select all loaded entries" })).toBeFocused();
+
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(row(page, "Call bank").getByText("Open", { exact: true })).toBeVisible();
+  await expect(row(page, "Call bank").getByText("09:30")).toBeVisible();
+  await expect(row(page, "Await parcel").getByText("Waiting", { exact: true })).toBeVisible();
+  await expect(row(page, "Loose idea").getByText("Open", { exact: true })).toBeVisible();
+  await expect(toast).toHaveCount(0);
+});
+
+test("a bulk Date change takes a day or a month, and Undo brings back Date and Time", async ({
+  page,
+}) => {
+  await signUpToToday(page, { prefix: "bulk", name: "Bulk Owner" });
+  const today = localToday();
+  const nextMonth = addCalendarMonths(today.slice(0, 7), 1);
+  await seedEntries(page, [
+    { title: "Dentist", date: today, time: "09:30" },
+    { title: "Report", date: addCalendarDays(today, -1) },
+  ]);
+  await page.goto("/today");
+  const table = page.getByRole("table", { name: "Today entries" });
+  const bar = bulkActions(page);
+  const toast = page.getByRole("status");
+  const setDate = bar.getByRole("button", { name: "Set date of selected entries" });
+
+  await page.getByRole("checkbox", { name: "Select all loaded entries" }).check();
+  await expect(bar).toContainText("2 selected");
+  await setDate.click();
+  await expect(bar.getByRole("menuitem")).toHaveText([
+    "Today",
+    "Tomorrow",
+    "Next week",
+    "Next month",
+  ]);
+  await expect(bar.getByLabel("Custom time")).toHaveCount(0);
+  await bar.getByLabel("Custom date").fill(today);
+  await bar.getByRole("button", { name: "Apply" }).click();
+  // The Dentist already had this Date and keeps its Time.
+  await expect(toast).toContainText('Updated date for "Report"');
+  await expect(table.getByText("09:30")).toBeVisible();
+  await expect(table.getByText("1d overdue")).toHaveCount(0);
+
+  await page.getByRole("checkbox", { name: "Select all loaded entries" }).check();
+  await setDate.click();
+  await bar.getByRole("button", { name: "Month", exact: true }).click();
+  await bar.getByLabel("Custom month").fill(nextMonth);
+  await bar.getByRole("button", { name: "Apply" }).click();
+  await expect(toast).toContainText("Updated date for 2 entries");
+  await expect(page.getByText("Nothing planned for today.")).toBeVisible();
+
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(table.locator("tbody > tr")).toHaveCount(2);
+  await expect(row(page, "Dentist").getByText("09:30")).toBeVisible();
+});
+
+test("a failed bulk change changes nothing, keeps the selection, and can be retried", async ({
+  page,
+}) => {
+  await signUpToToday(page, { prefix: "bulk", name: "Bulk Owner" });
+  await seedEntries(page, [{ title: "First" }, { title: "Second" }, { title: "Third" }]);
+  await page.goto("/inbox");
+  let fail = true;
+  await page.route("**/v1/entries/batch", async (route) => {
+    if (fail) {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/problem+json",
+        body: JSON.stringify({ status: 500, code: "internal-error", title: "Server unavailable" }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await selectBox(page, "First").check();
+  await selectBox(page, "Second").check();
+  const bar = bulkActions(page);
+  await bar.getByRole("button", { name: "Dropped" }).click();
+  const alert = bar.getByRole("alert");
+  await expect(alert).toContainText("Could not change the selected entries:");
+  await expect(bar).toContainText("2 selected");
+  await expect(selectBox(page, "First")).toBeChecked();
+  await expect(selectBox(page, "Second")).toBeChecked();
+  await expect(page.getByRole("status")).toHaveCount(0);
+
+  fail = false;
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("status")).toContainText("Dropped 2 entries");
+  await expect(page.locator("[data-entry-trigger]")).toHaveText(["Third"]);
+  await expect(alert).toHaveCount(0);
+
+  // The error goes with the selection it was about.
+  fail = true;
+  await selectBox(page, "Third").check();
+  await bar.getByRole("button", { name: "Done" }).click();
+  await expect(alert).toBeVisible();
+  await page.getByRole("button", { name: "Title", exact: true }).click();
+  await expect(selectBox(page, "Third")).not.toBeChecked();
+  await expect(alert).toHaveCount(0);
+});
+
+test("a new filter, sort or view clears the selection, and phones and Future Log have none", async ({
+  page,
+}) => {
+  await signUpToToday(page, { prefix: "bulk", name: "Bulk Owner" });
+  await seedEntries(page, [{ title: "First" }, { title: "Second", date: localToday() }]);
+  await page.goto("/inbox");
+  const first = selectBox(page, "First");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+
+  await first.check();
+  await page.getByText("First", { exact: true }).click();
+  await expect(page).toHaveURL(/entry=/);
+  await expect(first).toBeChecked();
+
+  await page.getByRole("button", { name: "Title", exact: true }).click();
+  await expect(first).not.toBeChecked();
+  await first.check();
+  await page.getByLabel("Filter by area").selectOption({ label: "Personal" });
+  await expect(first).not.toBeChecked();
+  await first.check();
+  await page.goBack();
+  await expect(first).not.toBeChecked();
+  await first.check();
+  await nav.getByRole("link", { name: "All" }).click();
+  await expect(first).not.toBeChecked();
+  await first.check();
+  await page.getByRole("button", { name: "Active", exact: true }).click();
+  await expect(first).not.toBeChecked();
+
+  for (const path of ["today", "waiting", "someday", "stale"]) {
+    await page.goto(`/${path}`);
+    await expect(page.getByRole("checkbox")).toHaveCount(path === "today" ? 2 : 0);
+  }
+  await page.goto("/future-log");
+  await expect(page.getByText("Second", { exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /^Select/ })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/inbox");
+  await expect(page.getByText("First", { exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+});
+
+test("selection covers loaded rows only and stops at 500", async ({ page }) => {
+  test.slow();
+  await signUpToToday(page, { prefix: "bulk", name: "Bulk Owner" });
+  await seedEntries(
+    page,
+    Array.from({ length: 502 }, (_, index) => ({ title: `Entry ${index + 1}` })),
+  );
+  await page.goto("/inbox");
+  const all = page.getByRole("checkbox", { name: "Select all loaded entries" });
+  const count = bulkActions(page).locator("[aria-live]");
+  const rows = page.locator("[data-entry-trigger]");
+  const loadMore = page.getByRole("button", { name: "Load more" });
+
+  await all.click();
+  await expect(count).toHaveText("200 selected");
+  await loadMore.click();
+  await expect(rows).toHaveCount(400);
+  await expect(count).toHaveText("200 selected");
+  await expect(all).toBeChecked({ indeterminate: true });
+  await loadMore.click();
+  await expect(rows).toHaveCount(502);
+
+  await all.click();
+  await expect(count).toHaveText("500 selected, the most you can change at once");
+  await expect(selectBox(page, "Entry 1")).toBeDisabled();
+  await selectBox(page, "Entry 502").uncheck();
+  await expect(count).toHaveText("499 selected");
+  await selectBox(page, "Entry 1").check();
+  await bulkActions(page).getByRole("button", { name: "Someday" }).click();
+  await expect(page.getByRole("status")).toContainText("Moved 500 entries to Someday");
+  await expect(rows).toHaveText(["Entry 502", "Entry 2"]);
+});

@@ -16,8 +16,9 @@ import { cn } from "@/core/ui/cn";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
 import type { NavBadgeCounts, NavItemSpec, ResolvedNavBadge } from "@/core/ui/navigation";
 import { getMoreSheetBadge, getNavBadge, NAV_ITEMS, NAV_SECTIONS } from "@/core/ui/navigation";
+import { DESKTOP_QUERY } from "@/core/ui/use-media-query";
+import { CaptureDialog } from "@/features/entries/capture-dialog";
 import { EntryDetailHost } from "@/features/entries/entry-detail-host";
-import { GlobalCaptureDialog } from "@/features/entries/global-capture-dialog";
 import { useEntryCountsQuery } from "@/features/entries/queries";
 import { UndoProvider } from "@/features/entries/undo-context";
 import { useOpenEntry } from "@/features/entries/use-open-entry";
@@ -130,7 +131,7 @@ function AppLayout() {
 
   useEffect(() => {
     // The sheet is phone-only, and an open modal dialog would leave the desktop layout inert.
-    const desktop = window.matchMedia("(min-width: 48rem)");
+    const desktop = window.matchMedia(DESKTOP_QUERY);
     const closeMore = () => setMoreOpen(false);
     desktop.addEventListener("change", closeMore);
     return () => desktop.removeEventListener("change", closeMore);
@@ -310,7 +311,7 @@ function AppLayout() {
           </div>
         </ModalOverlay>
 
-        <GlobalCaptureDialog open={captureOpen} onClose={() => setCaptureOpen(false)} />
+        <CaptureDialog open={captureOpen} onClose={() => setCaptureOpen(false)} />
       </div>
     </UndoProvider>
   );

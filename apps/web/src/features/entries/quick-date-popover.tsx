@@ -3,6 +3,7 @@ import { Calendar, Inbox } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/core/ui/cn";
 import { useEscapeLayer } from "@/core/ui/escape-stack";
 import type { EntryDateDraft } from "./date-draft";
 import {
@@ -38,6 +39,8 @@ export interface QuickDatePopoverProps {
   time: string | null;
   today: string;
   disabled: boolean;
+  /** Many Entries at once: a labelled button, and no Time, so each Entry keeps its own. */
+  variant?: "row" | "bulk";
   onApply: (patch: { date: string | null; time?: string | null }) => Promise<void>;
 }
 
@@ -47,8 +50,10 @@ export function QuickDatePopover({
   time,
   today,
   disabled,
+  variant = "row",
   onApply,
 }: Readonly<QuickDatePopoverProps>) {
+  const isBulk = variant === "bulk";
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<EntryDateDraft>(() =>
     createInitialDraft({ date, time, today }),
@@ -103,27 +108,35 @@ export function QuickDatePopover({
       return;
     }
     setOpen(false);
-    await onApply(toEntryDatePatch(draft));
+    const patch = toEntryDatePatch(draft);
+    await onApply(isBulk ? { date: patch.date } : patch);
   }
 
   return (
-    <div ref={popoverRef} className="relative">
+    <div ref={popoverRef} className="[anchor-scope:--date-menu]">
       <button
         ref={triggerRef}
         type="button"
-        title="Re-date"
-        aria-label={`Re-date ${entryTitle}`}
+        title={isBulk ? undefined : "Re-date"}
+        aria-label={isBulk ? `Set date of ${entryTitle}` : `Re-date ${entryTitle}`}
         aria-expanded={open}
         disabled={disabled}
         onClick={toggleMenu}
-        className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+        className={cn(
+          "rounded-md [anchor-name:--date-menu] hover:bg-muted hover:text-foreground disabled:opacity-50",
+          isBulk
+            ? "inline-flex h-8 items-center gap-1.5 whitespace-nowrap px-2 text-xs font-medium"
+            : "p-2 text-muted-foreground",
+        )}
       >
-        <Calendar className="size-4" />
+        <Calendar className={isBulk ? "size-3.5 @max-lg:hidden" : "size-4"} />
+        {isBulk ? "Set date" : null}
       </button>
 
       {open ? (
         <div
-          className="absolute right-0 top-9 z-50 w-60 rounded-lg border bg-background p-1.5 shadow-lg"
+          // Opens on the side of its button with more room, and scrolls when even that is short.
+          className="fixed z-50 my-1 max-h-[calc(100%-0.5rem)] w-60 overflow-y-auto rounded-lg border bg-background p-1.5 shadow-lg [position-anchor:--date-menu] [position-area:bottom_span-left] [position-try:most-height_flip-block]"
           role="menu"
         >
           <button
@@ -158,15 +171,17 @@ export function QuickDatePopover({
           >
             Next month
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handlePreset(null)}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <Inbox className="size-3.5" />
-            Clear (Inbox)
-          </button>
+          {isBulk ? null : (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handlePreset(null)}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Inbox className="size-3.5" />
+              Clear (Inbox)
+            </button>
+          )}
 
           <div className="my-1.5 border-t border-border" />
 
@@ -205,15 +220,17 @@ export function QuickDatePopover({
                   }
                   className="h-8"
                 />
-                <Input
-                  aria-label="Custom time"
-                  type="time"
-                  value={draft.time}
-                  onChange={(event) =>
-                    setDraft((prev) => setEntryTimeValue(prev, event.target.value))
-                  }
-                  className="h-8"
-                />
+                {isBulk ? null : (
+                  <Input
+                    aria-label="Custom time"
+                    type="time"
+                    value={draft.time}
+                    onChange={(event) =>
+                      setDraft((prev) => setEntryTimeValue(prev, event.target.value))
+                    }
+                    className="h-8"
+                  />
+                )}
               </div>
             ) : null}
             {draft.precision === "month" ? (

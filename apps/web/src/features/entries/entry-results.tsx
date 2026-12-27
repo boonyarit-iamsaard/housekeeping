@@ -1,0 +1,44 @@
+import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
+import { EntryRow } from "./entry-row";
+import type { EntryTableProps } from "./entry-table";
+import { EntryTable } from "./entry-table";
+import { LoadMoreButton } from "./load-more-button";
+
+export interface EntryResultsProps extends EntryTableProps {
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  onLoadMore: () => void;
+}
+
+/** The loaded Entries of a view: a table on desktop, a list on phones. */
+export function EntryResults({
+  hasNextPage,
+  isFetchingNextPage,
+  onLoadMore,
+  ...table
+}: Readonly<EntryResultsProps>) {
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  return (
+    <div className="space-y-4 pb-4">
+      {isDesktop ? (
+        <EntryTable {...table} />
+      ) : (
+        <ul className="divide-y border-b" aria-label={table.label}>
+          {table.entries.map((entry) => (
+            <li key={entry.id}>
+              <EntryRow
+                entry={entry}
+                selected={entry.id === table.openEntryId}
+                onSelect={(selected) => table.onOpenEntry(selected.id)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {hasNextPage ? (
+        <LoadMoreButton isLoading={isFetchingNextPage} onLoadMore={onLoadMore} />
+      ) : null}
+    </div>
+  );
+}

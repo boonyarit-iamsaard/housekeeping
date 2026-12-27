@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from "react";
 
+/** Where the desktop layout starts: Tailwind's `md` breakpoint. */
+export const DESKTOP_QUERY = "(min-width: 48rem)";
+
 /** Subscribes to a CSS media query, returning `false` during SSR. */
 export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(

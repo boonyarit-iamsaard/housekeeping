@@ -1,20 +1,13 @@
-import { isDeadlineUrgent } from "@housekeeping/domain/entry";
-import {
-  AlertTriangle,
-  Ban,
-  Calendar,
-  Check,
-  Clock,
-  FileText,
-  Hourglass,
-  Sparkles,
-} from "lucide-react";
-import type { Entry, EntryStatus } from "@/core/api/generated/types.gen";
+import { isClosedEntryStatus, isDeadlineUrgent } from "@housekeeping/domain/entry";
+import { AlertTriangle, Clock } from "lucide-react";
+import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { formatDisplayDate, getLocalToday } from "./dates";
-import { useUpdateEntryMutation } from "./queries";
-import { QuickDatePopover } from "./quick-date-popover";
-import { useUndo } from "./use-undo";
+import { EntryDoneToggle, EntryRowActions } from "./entry-row-actions";
+import { EntryTypeIcon } from "./entry-type-icon";
+import { OverdueLabel } from "./overdue-label";
+import { STATUS_DISPLAY } from "./status-display";
+import { useEntryRowPatch } from "./use-entry-row-patch";
 
 export interface EntryRowProps {
   entry: Entry;
@@ -23,45 +16,20 @@ export interface EntryRowProps {
 }
 
 export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRowProps>) {
-  const updateMutation = useUpdateEntryMutation();
-  const { showEntryUndo } = useUndo();
+  const { applyRowPatch, isPending } = useEntryRowPatch(entry);
   const today = getLocalToday();
-  const isDone = entry.status === "done";
-  const isDropped = entry.status === "dropped";
-  const isWaiting = entry.status === "waiting";
-  const isSomeday = entry.status === "someday";
-
-  async function applyRowPatch(
-    patch: Readonly<{ status?: EntryStatus; date?: string | null; time?: string | null }>,
-  ) {
-    const updated = await updateMutation.mutateAsync({
-      id: entry.id,
-      body: patch,
-    });
-    showEntryUndo({ entry, next: updated });
-  }
+  const { label: statusLabel, icon: StatusIcon } = STATUS_DISPLAY[entry.status];
 
   return (
     <div
       className={cn(
-        "relative flex items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/60 md:items-center md:px-6 md:py-1.5",
-        selected && "bg-secondary/60",
+        "relative flex items-start gap-3 px-4 py-3 transition-colors md:items-center md:px-6 md:py-1.5",
+        selected ? "bg-secondary/60" : "hover:bg-muted/60",
       )}
     >
-      <button
-        type="button"
-        aria-label={isDone ? `Reopen ${entry.title}` : `Mark ${entry.title} done`}
-        onClick={() => applyRowPatch({ status: isDone ? "open" : "done" })}
-        disabled={updateMutation.isPending}
-        className={cn(
-          "relative mt-0.5 hidden size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors after:absolute after:-inset-2.5 md:mt-0 md:flex",
-          isDone
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-input hover:border-primary",
-        )}
-      >
-        {isDone ? <Check className="size-3" /> : null}
-      </button>
+      <div className="hidden md:block">
+        <EntryDoneToggle entry={entry} isPending={isPending} onPatch={applyRowPatch} />
+      </div>
 
       <button
         type="button"
@@ -71,22 +39,11 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
         className="min-w-0 flex-1 rounded-sm text-left md:flex md:items-center md:gap-4"
       >
         <div className="flex min-w-0 items-start gap-2 md:flex-1 md:items-center">
-          {entry.type === "note" ? (
-            <FileText
-              className="mt-1.25 size-3.5 shrink-0 text-muted-foreground md:mt-0"
-              aria-label="Note"
-            />
-          ) : null}
-          {entry.type === "event" ? (
-            <Calendar
-              className="mt-1.25 size-3.5 shrink-0 text-primary md:mt-0"
-              aria-label="Event"
-            />
-          ) : null}
+          <EntryTypeIcon type={entry.type} className="mt-1.25 size-3.5 md:mt-0" />
           <span
             className={cn(
               "line-clamp-2 text-base font-medium md:truncate md:text-sm",
-              (isDone || isDropped) && "text-muted-foreground line-through",
+              isClosedEntryStatus(entry.status) && "text-muted-foreground line-through",
             )}
           >
             {entry.title}
@@ -94,26 +51,12 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
         </div>
 
         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground md:mt-0 md:max-w-[55%] md:justify-end">
-          {isWaiting ? (
+          {entry.status === "open" || entry.status === "done" ? null : (
             <span className="inline-flex items-center gap-1">
-              <Hourglass className="size-3" />
-              Waiting
+              {StatusIcon === null ? null : <StatusIcon className="size-3" />}
+              {statusLabel}
             </span>
-          ) : null}
-
-          {isSomeday ? (
-            <span className="inline-flex items-center gap-1">
-              <Sparkles className="size-3" />
-              Someday
-            </span>
-          ) : null}
-
-          {isDropped ? (
-            <span className="inline-flex items-center gap-1">
-              <Ban className="size-3" />
-              Dropped
-            </span>
-          ) : null}
+          )}
 
           {entry.deadline !== null ? (
             <span
@@ -128,13 +71,7 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
             </span>
           ) : null}
 
-          {entry.isStale ? (
-            <span className="font-medium text-destructive">Stale ({entry.daysOverdue}d)</span>
-          ) : null}
-
-          {!entry.isStale && entry.daysOverdue !== null && entry.daysOverdue > 0 ? (
-            <span className="font-medium text-foreground">{entry.daysOverdue}d overdue</span>
-          ) : null}
+          <OverdueLabel entry={entry} />
 
           {entry.time !== null ? (
             <span className="inline-flex items-center gap-1">
@@ -153,70 +90,8 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
         </div>
       </button>
 
-      <div className="hidden shrink-0 items-center gap-0.5 md:flex">
-        <QuickDatePopover
-          entryTitle={entry.title}
-          date={entry.date}
-          time={entry.time}
-          today={today}
-          disabled={updateMutation.isPending}
-          onApply={applyRowPatch}
-        />
-
-        <button
-          type="button"
-          title={isWaiting ? "Reopen from Waiting" : "Waiting"}
-          aria-label={
-            isWaiting ? `Reopen ${entry.title} from Waiting` : `Move ${entry.title} to Waiting`
-          }
-          aria-pressed={isWaiting}
-          disabled={updateMutation.isPending}
-          onClick={() => applyRowPatch({ status: isWaiting ? "open" : "waiting" })}
-          className={cn(
-            "rounded-md p-2 transition-colors disabled:opacity-50",
-            isWaiting
-              ? "bg-secondary text-secondary-foreground"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground",
-          )}
-        >
-          <Hourglass className="size-4" />
-        </button>
-
-        <button
-          type="button"
-          title={isSomeday ? "Reopen from Someday" : "Someday"}
-          aria-label={
-            isSomeday ? `Reopen ${entry.title} from Someday` : `Move ${entry.title} to Someday`
-          }
-          aria-pressed={isSomeday}
-          disabled={updateMutation.isPending}
-          onClick={() => applyRowPatch({ status: isSomeday ? "open" : "someday" })}
-          className={cn(
-            "rounded-md p-2 transition-colors disabled:opacity-50",
-            isSomeday
-              ? "bg-secondary text-secondary-foreground"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground",
-          )}
-        >
-          <Sparkles className="size-4" />
-        </button>
-
-        <button
-          type="button"
-          title={isDropped ? "Reopen" : "Drop"}
-          aria-label={isDropped ? `Reopen ${entry.title}` : `Drop ${entry.title}`}
-          aria-pressed={isDropped}
-          disabled={updateMutation.isPending}
-          onClick={() => applyRowPatch({ status: isDropped ? "open" : "dropped" })}
-          className={cn(
-            "rounded-md p-2 transition-colors disabled:opacity-50",
-            isDropped
-              ? "bg-muted text-foreground"
-              : "text-muted-foreground hover:bg-muted hover:text-destructive",
-          )}
-        >
-          <Ban className="size-4" />
-        </button>
+      <div className="hidden md:block">
+        <EntryRowActions entry={entry} isPending={isPending} onPatch={applyRowPatch} />
       </div>
     </div>
   );
