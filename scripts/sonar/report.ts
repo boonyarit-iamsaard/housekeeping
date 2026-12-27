@@ -6,6 +6,21 @@ import type { SonarServer } from "./server.ts";
 import { LOCAL_PROJECT_KEY } from "./server.ts";
 
 const keyedSchema = z.looseObject({ key: z.string() });
+const flowsSchema = z
+  .array(
+    z.looseObject({
+      locations: z
+        .array(
+          z.looseObject({
+            component: z.string().optional(),
+            msg: z.string().optional(),
+            textRange: z.looseObject({ startLine: z.number() }).optional(),
+          }),
+        )
+        .optional(),
+    }),
+  )
+  .optional();
 const issueSchema = z.looseObject({
   key: z.string(),
   component: z.string(),
@@ -18,21 +33,7 @@ const issueSchema = z.looseObject({
   type: z.string().optional(),
   effort: z.string().optional(),
   impacts: z.array(z.looseObject({ softwareQuality: z.string(), severity: z.string() })).optional(),
-  flows: z
-    .array(
-      z.looseObject({
-        locations: z
-          .array(
-            z.looseObject({
-              component: z.string().optional(),
-              msg: z.string().optional(),
-              textRange: z.looseObject({ startLine: z.number() }).optional(),
-            }),
-          )
-          .optional(),
-      }),
-    )
-    .optional(),
+  flows: flowsSchema,
 });
 const hotspotSchema = z.looseObject({
   key: z.string(),
@@ -46,6 +47,7 @@ const hotspotSchema = z.looseObject({
       vulnerabilityProbability: z.string().optional(),
     })
     .optional(),
+  flows: flowsSchema,
 });
 const taskSchema = z.object({
   task: z.looseObject({
@@ -136,12 +138,12 @@ async function fetchPages<T>(server: Readonly<SonarServer>, options: Readonly<Pa
       };
     }
     if (batch.length === 0) {
-      throw new Error("SonarQube returned an incomplete issue listing.");
+      throw new Error(`SonarQube returned an incomplete ${options.field} listing.`);
     }
   }
 }
 
-function text(value: string | number | undefined) {
+function escapeMarkdown(value: string | number | undefined) {
   return String(value ?? "")
     .replace(/[\\`*_{}[\]<>#|]/g, String.raw`\$&`)
     .replace(/\r?\n/g, " ");
@@ -170,24 +172,26 @@ function markdown(report: Readonly<Report>, linkTo?: EntryLink) {
     const file = issue.component;
     const line = issue.line ? `:${issue.line}` : "";
     lines.push(
-      `### ${text(file)}${line}`,
+      `### ${escapeMarkdown(file)}${line}`,
       "",
-      text(issue.message),
+      escapeMarkdown(issue.message),
       "",
-      `- Rule: ${text(issue.rule)}`,
-      `- Status: ${text(issue.issueStatus ?? issue.status)}`,
-      `- Severity: ${text(issue.severity ?? "See impacts")}`,
-      `- Type: ${text(issue.type ?? "See impacts")}`,
-      `- Effort: ${text(issue.effort ?? "Unspecified")}`,
+      `- Rule: ${escapeMarkdown(issue.rule)}`,
+      `- Status: ${escapeMarkdown(issue.issueStatus ?? issue.status)}`,
+      `- Severity: ${escapeMarkdown(issue.severity ?? "See impacts")}`,
+      `- Type: ${escapeMarkdown(issue.type ?? "See impacts")}`,
+      `- Effort: ${escapeMarkdown(issue.effort ?? "Unspecified")}`,
       ...link("View issue", linkTo?.({ kind: "issue", key: issue.key })),
     );
     for (const impact of issue.impacts ?? []) {
-      lines.push(`- Impact: ${text(impact.softwareQuality)} / ${text(impact.severity)}`);
+      lines.push(
+        `- Impact: ${escapeMarkdown(impact.softwareQuality)} / ${escapeMarkdown(impact.severity)}`,
+      );
     }
     for (const flow of issue.flows ?? []) {
       for (const location of flow.locations ?? []) {
         lines.push(
-          `- Related location: ${text(location.component)}:${location.textRange?.startLine ?? "?"} — ${text(location.msg)}`,
+          `- Related location: ${escapeMarkdown(location.component)}:${location.textRange?.startLine ?? "?"} — ${escapeMarkdown(location.msg)}`,
         );
       }
     }
@@ -199,13 +203,13 @@ function markdown(report: Readonly<Report>, linkTo?: EntryLink) {
   lines.push("## Security hotspots", "");
   for (const hotspot of report.hotspots) {
     lines.push(
-      `### ${text(hotspot.component?.path ?? hotspot.component?.key ?? hotspot.key)}:${hotspot.line ?? "?"}`,
+      `### ${escapeMarkdown(hotspot.component?.path ?? hotspot.component?.key ?? hotspot.key)}:${hotspot.line ?? "?"}`,
       "",
-      text(hotspot.message),
+      escapeMarkdown(hotspot.message),
       "",
-      `- Rule: ${text(hotspot.rule?.key)}`,
-      `- Status: ${text(hotspot.status)}`,
-      `- Review priority: ${text(hotspot.rule?.vulnerabilityProbability)}`,
+      `- Rule: ${escapeMarkdown(hotspot.rule?.key)}`,
+      `- Status: ${escapeMarkdown(hotspot.status)}`,
+      `- Review priority: ${escapeMarkdown(hotspot.rule?.vulnerabilityProbability)}`,
       ...link("View hotspot", linkTo?.({ kind: "hotspot", key: hotspot.key })),
       "",
     );
@@ -216,24 +220,20 @@ function markdown(report: Readonly<Report>, linkTo?: EntryLink) {
   return lines.join("\n");
 }
 
+/** A path from the repository root, not under the project key. */
 function withoutProject(component: string) {
   const prefix = `${LOCAL_PROJECT_KEY}:`;
   return component.startsWith(prefix) ? component.slice(prefix.length) : component;
 }
 
-/** Reports paths from the repository root, not under the project key. */
-function relativeIssue(issue: Readonly<z.infer<typeof issueSchema>>) {
-  return {
-    ...issue,
-    component: withoutProject(issue.component),
-    flows: issue.flows?.map((flow) => ({
-      ...flow,
-      locations: flow.locations?.map((location) => ({
-        ...location,
-        component: location.component && withoutProject(location.component),
-      })),
+function relativeFlows(flows: z.infer<typeof flowsSchema>) {
+  return flows?.map((flow) => ({
+    ...flow,
+    locations: flow.locations?.map((location) => ({
+      ...location,
+      component: location.component && withoutProject(location.component),
     })),
-  };
+  }));
 }
 
 export interface ExportOptions {
@@ -276,16 +276,32 @@ export async function exportReport({
     analysisId,
     taskId,
     ...(linkDashboard ? { dashboardUrl: `${server.url}/dashboard?id=${LOCAL_PROJECT_KEY}` } : {}),
-    issues: issues.items.map(relativeIssue),
+    issues: issues.items.map((issue) => ({
+      ...issue,
+      component: withoutProject(issue.component),
+      flows: relativeFlows(issue.flows),
+    })),
     rules: issues.rules,
-    components: issues.components,
-    hotspots: hotspotDetails,
+    components: issues.components.map((component) => ({
+      ...component,
+      key: withoutProject(component.key),
+    })),
+    hotspots: hotspotDetails.map((hotspot) => ({
+      ...hotspot,
+      component: hotspot.component && {
+        ...hotspot.component,
+        key: withoutProject(hotspot.component.key),
+      },
+      flows: relativeFlows(hotspot.flows),
+    })),
   };
-  const pages = { issue: "project/issues", hotspot: "security_hotspots" };
-  const param = { issue: "issues", hotspot: "hotspots" };
+  const pages = {
+    issue: { path: "project/issues", param: "issues" },
+    hotspot: { path: "security_hotspots", param: "hotspots" },
+  };
   const linkTo: EntryLink | undefined = linkDashboard
     ? ({ kind, key }) =>
-        `${server.url}/${pages[kind]}?id=${LOCAL_PROJECT_KEY}&${param[kind]}=${encodeURIComponent(key)}`
+        `${server.url}/${pages[kind].path}?id=${LOCAL_PROJECT_KEY}&${pages[kind].param}=${encodeURIComponent(key)}`
     : undefined;
   await mkdir(reportDirectory, { recursive: true });
   await writeFile(new URL("issues.json", reportDirectory), `${JSON.stringify(report, null, 2)}\n`);

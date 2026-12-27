@@ -55,6 +55,7 @@ async function scan() {
       }
     } catch (error) {
       console.error(`Clean-up failed: ${formatError(error)}. Run pnpm sonar:clean to retry.`);
+      process.exitCode = 1;
     }
   }
   for (const [signal, exitCode] of [
@@ -67,14 +68,14 @@ async function scan() {
     });
   }
   try {
-    const stack = startScanStack(project);
-    const { server, password, token } = await provisionServer(stack.serverUrl);
-    const taskId = await runScanner(stack, token);
+    const serverUrl = startScanStack(project);
+    const { server, password, token } = await provisionServer(serverUrl);
+    const taskId = await runScanner(serverUrl, token);
     await exportReport({ server, taskId, linkDashboard: flags.keep });
     if (flags.keep) {
       kept = true;
       console.log(
-        `SonarQube stays up at ${stack.serverUrl}; sign in as admin with ${password}. Run pnpm sonar:clean to remove it.`,
+        `SonarQube stays up at ${serverUrl}; sign in as admin with ${password}. Run pnpm sonar:clean to remove it.`,
       );
     }
   } catch (error) {

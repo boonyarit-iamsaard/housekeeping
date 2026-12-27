@@ -43,7 +43,7 @@ and saves no credentials.
 
 The scan writes `issues.json` and `issues.md` to `.sonar-reports/`, which Git
 ignores and the next scan overwrites. Paths start at the repository root. The
-JSON keeps rule descriptions, related locations, and hotspot details; the
+JSON keeps rule names, related locations, and hotspot details; the
 Markdown is the readable list. After `--keep`, both link to the dashboard.
 
 Every scan starts from an empty server, so there is no history and no triage

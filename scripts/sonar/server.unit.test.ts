@@ -3,7 +3,7 @@ import { createSonarServer, provisionServer } from "./server.ts";
 
 describe("createSonarServer", () => {
   afterEach(() => {
-    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   test("includes SonarQube error messages when a request fails", async () => {
@@ -44,10 +44,10 @@ describe("createSonarServer", () => {
 
 describe("provisionServer", () => {
   afterEach(() => {
-    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
-  test("provisions the project and token without selecting a removed quality profile", async () => {
+  test("replaces the default password, then creates the project and its token", async () => {
     const requestedPaths: string[] = [];
     vi.stubGlobal(
       "fetch",
