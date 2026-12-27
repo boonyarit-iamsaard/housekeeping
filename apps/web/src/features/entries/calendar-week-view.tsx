@@ -151,7 +151,7 @@ export function CalendarWeekView({
                 style={{ gridColumn: index + 1 }}
                 {...dropTargetProps(day)}
                 className={cn(
-                  "row-span-full grid min-w-0 grid-rows-subgrid border-r last-of-type:border-r-0",
+                  "row-span-full grid min-w-0 grid-cols-1 grid-rows-subgrid border-r last-of-type:border-r-0",
                   DROP_TARGET_CLASS,
                 )}
               >
@@ -176,14 +176,14 @@ export function CalendarWeekView({
                   </h3>
                   <CalendarAddButton date={day} onAdd={onAddEntry} />
                 </div>
-                <div className="row-start-2 row-end-4 grid min-h-20 grid-rows-subgrid border-b bg-card px-1.5 pb-2">
+                <div className="row-start-2 row-end-4 grid min-h-20 grid-cols-1 grid-rows-subgrid border-b bg-card px-1.5 pb-2">
                   {fixed.length > 0 ? (
                     <ul aria-label={`${day} Fixed`} className="row-start-2 space-y-1">
                       {fixed.map(renderCard)}
                     </ul>
                   ) : null}
                 </div>
-                <div className="row-start-4 row-end-6 grid min-h-20 grid-rows-subgrid px-1.5 pb-2">
+                <div className="row-start-4 row-end-6 grid min-h-20 grid-cols-1 grid-rows-subgrid px-1.5 pb-2">
                   {planned.length > 0 ? (
                     <ul aria-label={`${day} Planned`} className="row-start-2 space-y-1">
                       {planned.map(renderCard)}

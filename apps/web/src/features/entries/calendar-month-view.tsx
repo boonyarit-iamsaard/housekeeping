@@ -187,7 +187,7 @@ export function CalendarMonthView({
       </div>
 
       {/* Month grid */}
-      <div className="grid grid-cols-7 px-2 md:flex-1 md:auto-rows-fr md:px-0">
+      <div className="grid grid-cols-7 px-2 md:flex-1 md:px-0 lg:auto-rows-fr">
         {gridDays.map((date) => {
           const bucket = byDay.get(date) ?? { fixed: [], planned: [] };
           const allAppearances: CalendarDayAppearance<Entry>[] = [
@@ -252,7 +252,7 @@ export function CalendarMonthView({
               />
 
               {/* Desktop cell entries (Fixed separated from Planned) */}
-              <div className="hidden space-y-1 pt-1 md:block">
+              <div className="@container hidden space-y-1 pt-1 md:block">
                 {visibleFixed.length > 0 ? (
                   <ul aria-label={`${date} Fixed`} className="space-y-0.5">
                     {visibleFixed.map((item) => (

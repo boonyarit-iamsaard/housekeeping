@@ -8,7 +8,7 @@ export interface CalendarEntryButtonProps {
   appearance: Pick<CalendarDayAppearance<Entry>, "entry" | "isDeadline" | "isDate">;
   today: string;
   selected: boolean;
-  /** `cell` fits a Month cell on one line; `card` wraps the whole title for a Week column. */
+  /** `cell` fits a Month cell on one line while it is wide; `card` wraps the whole title for a Week column. */
   variant?: "list" | "cell" | "card";
   onSelect: () => void;
 }
@@ -62,7 +62,7 @@ export function CalendarEntryButton({
       className={cn(
         "flex w-full min-w-0 items-center gap-1.5 rounded text-left transition-colors",
         variant === "list" && "px-3 py-2 text-sm",
-        variant === "cell" && "px-1.5 py-0.5 text-xs",
+        variant === "cell" && "px-1.5 py-0.5 text-xs @max-[8rem]:flex-wrap @max-[8rem]:gap-y-0",
         variant === "card" && "flex-wrap gap-y-0.5 border px-2 py-1.5 text-xs",
         selected && "bg-secondary/70",
         !selected &&
@@ -85,6 +85,9 @@ export function CalendarEntryButton({
       <span
         className={cn(
           variant === "card" ? "basis-full wrap-anywhere" : "truncate",
+          // A narrow cell gives the title its own lines, below the icon and time.
+          variant === "cell" &&
+            "@max-[8rem]:line-clamp-2 @max-[8rem]:basis-full @max-[8rem]:whitespace-normal @max-[8rem]:wrap-anywhere",
           closed && "text-muted-foreground line-through",
         )}
       >
