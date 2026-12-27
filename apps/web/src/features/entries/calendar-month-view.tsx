@@ -7,7 +7,7 @@ import { cn } from "@/core/ui/cn";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
 import { formatFullDayHeading, formatWeekdayShort } from "./dates";
 
-const MAX_CELL_ITEMS = 3;
+const MAX_CELL_ENTRIES = 3;
 
 export interface CalendarMonthViewProps {
   month: string;
@@ -43,23 +43,20 @@ function renderEntryLeadingIcon({
   return null;
 }
 
-function EntryItemRow({
-  entry,
-  isDeadline,
-  isDate,
+function CalendarEntryButton({
+  appearance,
   today,
   selected,
   compact = false,
   onSelect,
 }: Readonly<{
-  entry: Entry;
-  isDeadline: boolean;
-  isDate: boolean;
+  appearance: CalendarDayAppearance<Entry>;
   today: string;
   selected: boolean;
   compact?: boolean;
   onSelect: () => void;
 }>) {
+  const { entry, isDeadline, isDate } = appearance;
   const closed = isClosedEntryStatus(entry.status);
   const urgentDeadline =
     isDeadline &&
@@ -104,6 +101,47 @@ function EntryItemRow({
   );
 }
 
+function AnyDayEntryList({
+  entries,
+  openEntryId,
+  variant,
+  onOpenEntry,
+}: Readonly<{
+  entries: readonly Entry[];
+  openEntryId: string | undefined;
+  variant: "desktop" | "phone";
+  onOpenEntry: (id: string) => void;
+}>) {
+  return (
+    <ul className={variant === "desktop" ? "flex flex-wrap items-center gap-2" : "mt-2 space-y-1"}>
+      {entries.map((entry) => {
+        const closed = isClosedEntryStatus(entry.status);
+        const isSelected = entry.id === openEntryId;
+        return (
+          <li key={entry.id}>
+            <button
+              type="button"
+              data-entry-trigger={entry.id}
+              aria-current={isSelected ? "true" : undefined}
+              onClick={() => onOpenEntry(entry.id)}
+              className={cn(
+                variant === "desktop"
+                  ? "rounded-md border px-2.5 py-0.5 text-xs font-medium transition-colors hover:bg-muted"
+                  : "flex w-full items-center rounded-md px-3 py-2 text-left text-sm hover:bg-muted",
+                isSelected &&
+                  (variant === "desktop" ? "border-primary bg-secondary/70" : "bg-secondary/70"),
+                closed && "text-muted-foreground line-through",
+              )}
+            >
+              <span className={variant === "phone" ? "truncate" : undefined}>{entry.title}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function DayAppearanceSections({
   bucket,
   today,
@@ -132,10 +170,8 @@ function DayAppearanceSections({
           <ul className="mt-1 space-y-1">
             {fixed.map((item) => (
               <li key={`${item.entry.id}-${item.isDeadline ? "deadline" : "date"}`}>
-                <EntryItemRow
-                  entry={item.entry}
-                  isDeadline={item.isDeadline}
-                  isDate={item.isDate}
+                <CalendarEntryButton
+                  appearance={item}
                   today={today}
                   selected={item.entry.id === openEntryId}
                   onSelect={() => onOpenEntry(item.entry.id)}
@@ -154,10 +190,8 @@ function DayAppearanceSections({
           <ul className="mt-1 space-y-1">
             {planned.map((item) => (
               <li key={`${item.entry.id}-planned`}>
-                <EntryItemRow
-                  entry={item.entry}
-                  isDeadline={false}
-                  isDate={item.isDate}
+                <CalendarEntryButton
+                  appearance={item}
                   today={today}
                   selected={item.entry.id === openEntryId}
                   onSelect={() => onOpenEntry(item.entry.id)}
@@ -197,28 +231,12 @@ export function CalendarMonthView({
           className="hidden flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-6 py-2.5 text-sm md:flex"
         >
           <span className="text-xs font-medium text-muted-foreground">Any day</span>
-          <ul className="flex flex-wrap items-center gap-2">
-            {anyDayEntries.map((entry) => {
-              const closed = isClosedEntryStatus(entry.status);
-              return (
-                <li key={entry.id}>
-                  <button
-                    type="button"
-                    data-entry-trigger={entry.id}
-                    aria-current={entry.id === openEntryId ? "true" : undefined}
-                    onClick={() => onOpenEntry(entry.id)}
-                    className={cn(
-                      "rounded-md border px-2.5 py-0.5 text-xs font-medium transition-colors hover:bg-muted",
-                      entry.id === openEntryId && "border-primary bg-secondary/70",
-                      closed && "text-muted-foreground line-through",
-                    )}
-                  >
-                    {entry.title}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <AnyDayEntryList
+            entries={anyDayEntries}
+            openEntryId={openEntryId}
+            variant="desktop"
+            onOpenEntry={onOpenEntry}
+          />
         </section>
       ) : null}
 
@@ -239,10 +257,10 @@ export function CalendarMonthView({
             ...bucket.fixed,
             ...bucket.planned,
           ];
-          const visibleAppearances = allAppearances.slice(0, MAX_CELL_ITEMS);
+          const visibleAppearances = allAppearances.slice(0, MAX_CELL_ENTRIES);
           const visibleFixed = visibleAppearances.filter((item) => item.kind === "fixed");
           const visiblePlanned = visibleAppearances.filter((item) => item.kind === "planned");
-          const hiddenCount = Math.max(0, allAppearances.length - MAX_CELL_ITEMS);
+          const hiddenCount = Math.max(0, allAppearances.length - MAX_CELL_ENTRIES);
           const outside = !date.startsWith(month);
           const isToday = date === today;
           const isSelected = date === selectedDay;
@@ -289,16 +307,14 @@ export function CalendarMonthView({
                 />
               </button>
 
-              {/* Desktop cell items (Fixed separated from Planned) */}
+              {/* Desktop cell entries (Fixed separated from Planned) */}
               <div className="hidden space-y-1 pt-1 md:block">
                 {visibleFixed.length > 0 ? (
                   <ul aria-label={`${date} Fixed`} className="space-y-0.5">
                     {visibleFixed.map((item) => (
                       <li key={`${item.entry.id}-${item.isDeadline ? "deadline" : "date"}`}>
-                        <EntryItemRow
-                          entry={item.entry}
-                          isDeadline={item.isDeadline}
-                          isDate={item.isDate}
+                        <CalendarEntryButton
+                          appearance={item}
                           today={today}
                           selected={item.entry.id === openEntryId}
                           compact
@@ -317,10 +333,8 @@ export function CalendarMonthView({
                   <ul aria-label={`${date} Planned`} className="space-y-0.5">
                     {visiblePlanned.map((item) => (
                       <li key={`${item.entry.id}-planned`}>
-                        <EntryItemRow
-                          entry={item.entry}
-                          isDeadline={false}
-                          isDate={item.isDate}
+                        <CalendarEntryButton
+                          appearance={item}
                           today={today}
                           selected={item.entry.id === openEntryId}
                           compact
@@ -361,28 +375,12 @@ export function CalendarMonthView({
         {anyDayEntries.length > 0 ? (
           <section aria-label="Any day" className="mt-5 border-t pt-4">
             <h3 className="text-sm font-semibold">Any day</h3>
-            <ul className="mt-2 space-y-1">
-              {anyDayEntries.map((entry) => {
-                const closed = isClosedEntryStatus(entry.status);
-                return (
-                  <li key={entry.id}>
-                    <button
-                      type="button"
-                      data-entry-trigger={entry.id}
-                      aria-current={entry.id === openEntryId ? "true" : undefined}
-                      onClick={() => onOpenEntry(entry.id)}
-                      className={cn(
-                        "flex w-full items-center rounded-md px-3 py-2 text-left text-sm hover:bg-muted",
-                        entry.id === openEntryId && "bg-secondary/70",
-                        closed && "text-muted-foreground line-through",
-                      )}
-                    >
-                      <span className="truncate">{entry.title}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <AnyDayEntryList
+              entries={anyDayEntries}
+              openEntryId={openEntryId}
+              variant="phone"
+              onOpenEntry={onOpenEntry}
+            />
           </section>
         ) : null}
       </section>

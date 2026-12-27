@@ -5,7 +5,6 @@ import {
   getCalendarEntryAppearances,
   getCalendarMonthGridDays,
   getCalendarRangeMonths,
-  getCalendarWeekDays,
   isFixedOnCalendarDay,
   organizeCalendarEntries,
   startOfCalendarWeek,
@@ -30,7 +29,7 @@ describe("calendar week and month boundaries", () => {
     expect(CALENDAR_MAX_RANGE_DAYS).toBe(42);
   });
 
-  it("computes Monday-first week start and 7 week days across month and year boundaries", () => {
+  it("computes Monday-first week start across month and year boundaries", () => {
     // 2026-04-15 is a Wednesday
     expect(startOfCalendarWeek("2026-04-15")).toBe("2026-04-13");
     // 2026-04-13 is Monday, 2026-04-19 is Sunday
@@ -38,15 +37,6 @@ describe("calendar week and month boundaries", () => {
     expect(startOfCalendarWeek("2026-04-19")).toBe("2026-04-13");
     // Cross-year: 2026-01-01 is Thursday -> week starts 2025-12-29
     expect(startOfCalendarWeek("2026-01-01")).toBe("2025-12-29");
-    expect(getCalendarWeekDays("2026-01-01")).toEqual([
-      "2025-12-29",
-      "2025-12-30",
-      "2025-12-31",
-      "2026-01-01",
-      "2026-01-02",
-      "2026-01-03",
-      "2026-01-04",
-    ]);
   });
 
   it("builds whole Monday-first month grids (28, 35, or 42 days)", () => {

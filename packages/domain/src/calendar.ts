@@ -57,11 +57,6 @@ export function startOfCalendarWeek(isoDate: string): string {
   return addCalendarDays(isoDate, -getIsoWeekdayOffset(isoDate));
 }
 
-export function getCalendarWeekDays(isoDate: string): string[] {
-  const start = startOfCalendarWeek(isoDate);
-  return Array.from({ length: 7 }, (_, index) => addCalendarDays(start, index));
-}
-
 export function getCalendarMonthGridDays(isoMonthOrDate: string): string[] {
   const month = isoMonthOrDate.slice(0, 7);
   if (!isValidIsoMonth(month)) {
@@ -100,6 +95,32 @@ export function isFixedOnCalendarDay(
   return entry.deadline === day || entry.type === "event" || entry.time !== null;
 }
 
+function buildDateAppearance<T extends CalendarEntryInput>(
+  entry: T,
+  day: string,
+): CalendarDayAppearance<T> {
+  return {
+    entry,
+    day,
+    kind: isFixedOnCalendarDay(entry, day) ? "fixed" : "planned",
+    isDeadline: entry.deadline === day,
+    isDate: true,
+  };
+}
+
+function buildDeadlineAppearance<T extends CalendarEntryInput>(
+  entry: T,
+  day: string,
+): CalendarDayAppearance<T> {
+  return {
+    entry,
+    day,
+    kind: "fixed",
+    isDeadline: true,
+    isDate: false,
+  };
+}
+
 export function getCalendarEntryAppearances<T extends CalendarEntryInput>(
   entry: T,
 ): CalendarEntryAppearances<T> {
@@ -116,34 +137,10 @@ export function getCalendarEntryAppearances<T extends CalendarEntryInput>(
       return { days: [], month: entry.date };
     }
     if (hasDayDate && entry.date !== null) {
-      const day = entry.date;
-      const isDeadline = entry.deadline === day;
-      return {
-        days: [
-          {
-            entry,
-            day,
-            kind: isFixedOnCalendarDay(entry, day) ? "fixed" : "planned",
-            isDeadline,
-            isDate: true,
-          },
-        ],
-        month: null,
-      };
+      return { days: [buildDateAppearance(entry, entry.date)], month: null };
     }
     if (hasDeadline && entry.deadline !== null) {
-      return {
-        days: [
-          {
-            entry,
-            day: entry.deadline,
-            kind: "fixed",
-            isDeadline: true,
-            isDate: false,
-          },
-        ],
-        month: null,
-      };
+      return { days: [buildDeadlineAppearance(entry, entry.deadline)], month: null };
     }
     return { days: [], month: null };
   }
@@ -152,25 +149,11 @@ export function getCalendarEntryAppearances<T extends CalendarEntryInput>(
   const days: CalendarDayAppearance<T>[] = [];
 
   if (hasDayDate && entry.date !== null) {
-    const day = entry.date;
-    const isDeadline = entry.deadline === day;
-    days.push({
-      entry,
-      day,
-      kind: isFixedOnCalendarDay(entry, day) ? "fixed" : "planned",
-      isDeadline,
-      isDate: true,
-    });
+    days.push(buildDateAppearance(entry, entry.date));
   }
 
   if (hasDeadline && entry.deadline !== null && entry.deadline !== entry.date) {
-    days.push({
-      entry,
-      day: entry.deadline,
-      kind: "fixed",
-      isDeadline: true,
-      isDate: false,
-    });
+    days.push(buildDeadlineAppearance(entry, entry.deadline));
   }
 
   return { days, month };
