@@ -8,6 +8,8 @@
     ".turbo",
     "test-results",
     "playwright-report",
+    ".sonar-reports",
+    ".scannerwork",
     "pnpm-lock.yaml",
     "**/routeTree.gen.ts",
     "**/openapi.gen.ts",

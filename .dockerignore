@@ -6,6 +6,8 @@
 !**/.env.example
 .git
 coverage
+.sonar-reports
+.scannerwork
 **/test-results
 **/playwright-report
 apps/web/shots
