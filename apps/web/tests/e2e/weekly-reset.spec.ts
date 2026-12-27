@@ -34,7 +34,7 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   // Navigate to Stale: entry is listed, no inline quick-add input, global capture still works.
   await mainNav.getByRole("link", { name: /Stale/ }).click();
   await expect(page).toHaveURL(/\/stale$/);
-  await expect(page.getByText("Renew passport")).toBeVisible();
+  await expect(page.getByText("Renew passport", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Entry title")).toHaveCount(0);
 
   await page.getByRole("button", { name: "New entry" }).click();
