@@ -394,10 +394,10 @@ test("a past week spanning two months shows closed entries and both Any day list
 
   await expect(page.getByRole("region", { name: /^Any day/ })).toHaveCount(2);
   await expect(
-    page.getByRole("region", { name: "Any day in April 2026" }).getByRole("button"),
+    page.getByRole("region", { name: "Any day in April 2026" }).getByRole("listitem"),
   ).toHaveText(["April goal"]);
   await expect(
-    page.getByRole("region", { name: "Any day in May 2026" }).getByRole("button"),
+    page.getByRole("region", { name: "Any day in May 2026" }).getByRole("listitem"),
   ).toHaveText(["May goal"]);
 
   await page.getByRole("button", { name: "Previous week" }).click();
@@ -446,9 +446,13 @@ test("a busy week scrolls to every entry and stays usable with details docked", 
   await expect(lastErrand).toBeInViewport({ ratio: 1 });
   await expect(column.getByRole("heading", { level: 3 })).toBeInViewport({ ratio: 1 });
 
-  const longButton = page.locator('[data-calendar-day="2026-04-16"]').getByRole("button");
+  const longButton = page
+    .locator('[data-calendar-day="2026-04-16"]')
+    .getByRole("listitem")
+    .getByRole("button");
   const monthButton = page
     .getByRole("region", { name: "Any day in April 2026" })
+    .getByRole("listitem")
     .getByRole("button");
   for (const element of [longButton, monthButton, page.locator("html")]) {
     expect(await element.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);

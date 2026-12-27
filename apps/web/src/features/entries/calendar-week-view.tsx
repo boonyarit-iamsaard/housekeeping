@@ -4,6 +4,7 @@ import type {
 } from "@housekeeping/domain/calendar";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
+import { CalendarAddButton } from "./calendar-add-button";
 import { CalendarEntryButton } from "./calendar-entry-button";
 import { formatFullDayHeading, formatMonthHeading, formatWeekdayShort } from "./dates";
 
@@ -12,10 +13,11 @@ export interface CalendarWeekViewProps {
   organized: OrganizedCalendarEntries<Entry>;
   openEntryId: string | undefined;
   onOpenEntry: (id: string) => void;
+  onAddEntry: (date: string) => void;
 }
 
 /** On a tablet the board is wider than the window, so late-week days can start out of sight. */
-function revealHeading(heading: HTMLHeadingElement | null) {
+function revealHeading(heading: HTMLElement | null) {
   heading?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
@@ -24,6 +26,7 @@ export function CalendarWeekView({
   organized,
   openEntryId,
   onOpenEntry,
+  onAddEntry,
 }: Readonly<CalendarWeekViewProps>) {
   function renderCard(
     appearance: Readonly<Pick<CalendarDayAppearance<Entry>, "entry" | "isDeadline" | "isDate">>,
@@ -55,7 +58,10 @@ export function CalendarWeekView({
                 aria-label={heading}
                 className="min-w-0 flex-1 space-y-2 @4xl:flex-none"
               >
-                <h3 className="text-xs font-medium text-muted-foreground">{heading}</h3>
+                <div className="flex items-center justify-between gap-1">
+                  <h3 className="text-xs font-medium text-muted-foreground">{heading}</h3>
+                  <CalendarAddButton date={month} onAdd={onAddEntry} />
+                </div>
                 {entries.length > 0 ? (
                   <ul className="space-y-1">
                     {entries.map((entry) => renderCard({ entry, isDeadline: false, isDate: true }))}
@@ -78,22 +84,27 @@ export function CalendarWeekView({
                 style={{ gridColumn: index + 1 }}
                 className="row-span-full grid min-w-0 grid-rows-subgrid border-r last-of-type:border-r-0"
               >
-                <h3
+                <div
                   ref={day === today ? revealHeading : undefined}
-                  aria-label={formatFullDayHeading(day)}
-                  aria-current={day === today ? "date" : undefined}
-                  className="sticky top-0 z-10 flex items-center gap-1.5 border-b bg-background px-2 py-1.5"
+                  className="sticky top-0 z-10 flex items-center justify-between border-b bg-background py-1.5 pl-2 pr-1"
                 >
-                  <span
-                    className={cn(
-                      "flex size-7 items-center justify-center rounded-full text-sm font-semibold",
-                      day === today && "bg-primary text-primary-foreground",
-                    )}
+                  <h3
+                    aria-label={formatFullDayHeading(day)}
+                    aria-current={day === today ? "date" : undefined}
+                    className="flex items-center gap-1.5"
                   >
-                    {Number(day.slice(8))}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{formatWeekdayShort(day)}</span>
-                </h3>
+                    <span
+                      className={cn(
+                        "flex size-7 items-center justify-center rounded-full text-sm font-semibold",
+                        day === today && "bg-primary text-primary-foreground",
+                      )}
+                    >
+                      {Number(day.slice(8))}
+                    </span>
+                    <span className="text-xs text-muted-foreground">{formatWeekdayShort(day)}</span>
+                  </h3>
+                  <CalendarAddButton date={day} onAdd={onAddEntry} />
+                </div>
                 <div className="row-start-2 row-end-4 grid min-h-20 grid-rows-subgrid border-b bg-card px-1.5 pb-2">
                   {fixed.length > 0 ? (
                     <ul aria-label={`${day} Fixed`} className="row-start-2 space-y-1">

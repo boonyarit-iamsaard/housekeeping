@@ -12,13 +12,19 @@ import {
 } from "@housekeeping/domain/entry";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/core/ui/cn";
 import { useMediaQuery } from "@/core/ui/use-media-query";
 import { CalendarMonthView } from "@/features/entries/calendar-month-view";
 import { CalendarWeekView } from "@/features/entries/calendar-week-view";
-import { formatDayRangeHeading, formatMonthHeading, getLocalToday } from "@/features/entries/dates";
+import { CaptureDialog } from "@/features/entries/capture-dialog";
+import {
+  formatAddToDateLabel,
+  formatDayRangeHeading,
+  formatMonthHeading,
+  getLocalToday,
+} from "@/features/entries/dates";
 import { useCalendarEntriesQuery } from "@/features/entries/queries";
 import { useOpenEntry } from "@/features/entries/use-open-entry";
 import { ViewFilters } from "@/features/entries/view-filters";
@@ -73,6 +79,7 @@ function CalendarPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const { openEntryId, openEntry } = useOpenEntry();
+  const [addingTo, setAddingTo] = useState<string | null>(null);
 
   // The phone always gets the month and its day list.
   const isDesktop = useMediaQuery("(min-width: 48rem)");
@@ -224,6 +231,7 @@ function CalendarPage() {
           organized={organized}
           openEntryId={openEntryId}
           onOpenEntry={openEntry}
+          onAddEntry={setAddingTo}
         />
       ) : null}
 
@@ -238,6 +246,16 @@ function CalendarPage() {
           openEntryId={openEntryId}
           onSelectDay={(day) => updateSearch({ date: day })}
           onOpenEntry={openEntry}
+          onAddEntry={setAddingTo}
+        />
+      ) : null}
+
+      {addingTo !== null ? (
+        <CaptureDialog
+          open
+          defaultDate={addingTo}
+          heading={formatAddToDateLabel(addingTo)}
+          onClose={() => setAddingTo(null)}
         />
       ) : null}
     </div>
