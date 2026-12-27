@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
-test("two-origin sign-up, reload persistence, and sign-out flow", async ({ page }) => {
+test("two-origin sign-up, reload persistence, sign-out, and return sign-in flow", async ({
+  page,
+}) => {
   const email = `owner-${randomUUID()}@example.com`;
   const name = "Owner User";
   const password = "correct horse battery staple";
@@ -37,4 +39,31 @@ test("two-origin sign-up, reload persistence, and sign-out flow", async ({ page 
   // Guarded shell redirects to sign-in again after sign-out.
   await page.goto("/today");
   await expect(page).toHaveURL(/\/sign-in$/);
+
+  // The same account signs back in, past the signed-out session read.
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.getByText(email).first()).toBeVisible();
+});
+
+test("closed sign-up hides the link and the form", async ({ page }) => {
+  // The page and the API both serve /sign-up; only the API read is changed.
+  await page.route("**/sign-up", async (route) => {
+    if (route.request().resourceType() === "document") {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { signUp: "closed" } });
+  });
+
+  await page.goto("/sign-in");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create one" })).toHaveCount(0);
+
+  await page.goto("/sign-up");
+  await expect(page.getByText("Sign up closed")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create account" })).toHaveCount(0);
 });
