@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { CalendarEntryInput } from "./calendar.ts";
 import {
   CALENDAR_MAX_RANGE_DAYS,
+  canDragCalendarEntry,
+  canDropCalendarEntry,
   getCalendarEntryAppearances,
   getCalendarMonthGridDays,
   getCalendarRangeMonths,
@@ -376,5 +378,55 @@ describe("organizeCalendarEntries", () => {
       "m-older",
       "m-newer",
     ]);
+  });
+});
+
+describe("calendar dragging", () => {
+  const today = "2026-04-15";
+
+  it.each<[string, Partial<CalendarEntryInput>]>([
+    ["an open planned task", { date: "2026-04-15" }],
+    ["a waiting planned task", { status: "waiting", date: "2026-04-15" }],
+    ["a planned note on a past day", { type: "note", date: "2026-04-10" }],
+    ["a planned task with a later deadline", { date: "2026-04-15", deadline: "2026-04-20" }],
+    ["a task in a month list", { date: "2026-04" }],
+    ["a waiting event in a month list", { type: "event", status: "waiting", date: "2026-04" }],
+  ])("lets %s be dragged", (_label, overrides) => {
+    expect(canDragCalendarEntry(makeCalendarEntry({ id: "e", ...overrides }))).toBe(true);
+  });
+
+  it.each<[string, Partial<CalendarEntryInput>]>([
+    ["an event on a day", { type: "event", date: "2026-04-15" }],
+    ["a timed task", { date: "2026-04-15", time: "09:00" }],
+    ["a task on its deadline", { date: "2026-04-15", deadline: "2026-04-15" }],
+    ["a task with only a deadline", { deadline: "2026-04-15" }],
+    ["a done task", { status: "done", date: "2026-04-15" }],
+    ["a dropped task in a month list", { status: "dropped", date: "2026-04" }],
+    ["a someday task", { status: "someday", date: "2026-04-15" }],
+  ])("keeps %s in place", (_label, overrides) => {
+    const entry = makeCalendarEntry({ id: "e", ...overrides });
+    expect(canDragCalendarEntry(entry)).toBe(false);
+    expect(canDropCalendarEntry({ entry, target: "2026-04-20", today })).toBe(false);
+  });
+
+  it.each([
+    { name: "today", target: "2026-04-15", allowed: true },
+    { name: "a later day", target: "2026-05-01", allowed: true },
+    { name: "the current month", target: "2026-04", allowed: true },
+    { name: "a later month", target: "2026-05", allowed: true },
+    { name: "yesterday", target: "2026-04-14", allowed: false },
+    { name: "an earlier month", target: "2026-03", allowed: false },
+    { name: "the day it is already on", target: "2026-04-16", allowed: false },
+    { name: "an invalid date", target: "2026-04-31", allowed: false },
+  ])("judges a planned entry dropped on $name", ({ target, allowed }) => {
+    const entry = makeCalendarEntry({ id: "e", date: "2026-04-16" });
+    expect(canDropCalendarEntry({ entry, target, today })).toBe(allowed);
+  });
+
+  it("lets a month-list event move onto a day but not onto its own month", () => {
+    const entry = makeCalendarEntry({ id: "e", type: "event", date: "2026-04" });
+    expect(canDropCalendarEntry({ entry, target: "2026-04-20", today })).toBe(true);
+    expect(canDropCalendarEntry({ entry, target: "2026-05", today })).toBe(true);
+    expect(canDropCalendarEntry({ entry, target: "2026-04", today })).toBe(false);
   });
 });

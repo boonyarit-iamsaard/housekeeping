@@ -2,6 +2,9 @@ import type {
   CalendarDayAppearance,
   OrganizedCalendarEntries,
 } from "@housekeeping/domain/calendar";
+import { canDragCalendarEntry, canDropCalendarEntry } from "@housekeeping/domain/calendar";
+import type { DragEvent } from "react";
+import { useState } from "react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { CalendarEntryButton } from "./calendar-entry-button";
@@ -11,8 +14,14 @@ export interface CalendarWeekViewProps {
   today: string;
   organized: OrganizedCalendarEntries<Entry>;
   openEntryId: string | undefined;
+  /** Entries whose move is still being saved; they wait before moving again. */
+  pendingMoves: ReadonlyMap<string, string>;
   onOpenEntry: (id: string) => void;
+  onMoveEntry: (entry: Entry, date: string) => void;
 }
+
+const DROP_TARGET_CLASS =
+  "data-[drop=allowed]:outline-2 data-[drop=allowed]:-outline-offset-2 data-[drop=allowed]:outline-dashed data-[drop=allowed]:outline-primary/50 data-[drop=refused]:opacity-50 data-over:bg-secondary";
 
 /** On a tablet the board is wider than the window, so late-week days can start out of sight. */
 function revealHeading(heading: HTMLHeadingElement | null) {
@@ -23,14 +32,67 @@ export function CalendarWeekView({
   today,
   organized,
   openEntryId,
+  pendingMoves,
   onOpenEntry,
+  onMoveEntry,
 }: Readonly<CalendarWeekViewProps>) {
+  const [dragged, setDragged] = useState<Entry | null>(null);
+  const [overTarget, setOverTarget] = useState<string | null>(null);
+
+  function endDrag() {
+    setDragged(null);
+    setOverTarget(null);
+  }
+
+  /** `target` is a day or a month, in the same form as an entry's Date. */
+  function dropTargetProps(target: string) {
+    if (dragged === null || target === dragged.date) {
+      return {};
+    }
+    if (!canDropCalendarEntry({ entry: dragged, target, today })) {
+      return { "data-drop": "refused" };
+    }
+    return {
+      "data-drop": "allowed",
+      "data-over": overTarget === target ? "" : undefined,
+      onDragOver: (event: DragEvent) => {
+        event.preventDefault();
+        setOverTarget(target);
+      },
+      onDragLeave: (event: DragEvent) => {
+        if (
+          !(event.relatedTarget instanceof Node) ||
+          !event.currentTarget.contains(event.relatedTarget)
+        ) {
+          setOverTarget(null);
+        }
+      },
+      onDrop: (event: DragEvent) => {
+        event.preventDefault();
+        // The moved card unmounts at once, so its own dragend may never arrive.
+        endDrag();
+        onMoveEntry(dragged, target);
+      },
+    };
+  }
+
   function renderCard(
     appearance: Readonly<Pick<CalendarDayAppearance<Entry>, "entry" | "isDeadline" | "isDate">>,
   ) {
     const { entry } = appearance;
+    const draggable =
+      appearance.isDate && canDragCalendarEntry(entry) && !pendingMoves.has(entry.id);
     return (
-      <li key={entry.id}>
+      <li
+        key={entry.id}
+        draggable={draggable}
+        onDragStart={(event) => {
+          event.dataTransfer.effectAllowed = "move";
+          setDragged(entry);
+        }}
+        onDragEnd={endDrag}
+        className={cn(draggable && "[&_button]:cursor-grab")}
+      >
         <CalendarEntryButton
           appearance={appearance}
           today={today}
@@ -53,7 +115,12 @@ export function CalendarWeekView({
               <section
                 key={month}
                 aria-label={heading}
-                className="min-w-0 flex-1 space-y-2 @4xl:flex-none"
+                {...dropTargetProps(month)}
+                className={cn(
+                  "min-w-0 flex-1 space-y-2 rounded-md @4xl:min-h-40 @4xl:flex-none",
+                  DROP_TARGET_CLASS,
+                  "data-[drop=allowed]:outline-offset-4",
+                )}
               >
                 <h3 className="text-xs font-medium text-muted-foreground">{heading}</h3>
                 {entries.length > 0 ? (
@@ -76,7 +143,11 @@ export function CalendarWeekView({
                 key={day}
                 data-calendar-day={day}
                 style={{ gridColumn: index + 1 }}
-                className="row-span-full grid min-w-0 grid-rows-subgrid border-r last-of-type:border-r-0"
+                {...dropTargetProps(day)}
+                className={cn(
+                  "row-span-full grid min-w-0 grid-rows-subgrid border-r last-of-type:border-r-0",
+                  DROP_TARGET_CLASS,
+                )}
               >
                 <h3
                   ref={day === today ? revealHeading : undefined}
@@ -120,7 +191,7 @@ export function CalendarWeekView({
                 key={label}
                 aria-hidden="true"
                 className={cn(
-                  "sticky left-0 col-span-full justify-self-start px-2 py-1.5 text-xs font-medium text-muted-foreground",
+                  "pointer-events-none sticky left-0 col-span-full justify-self-start px-2 py-1.5 text-xs font-medium text-muted-foreground",
                   row,
                 )}
               >
