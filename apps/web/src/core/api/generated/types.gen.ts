@@ -388,8 +388,10 @@ export type ListEntriesData = {
     body?: never;
     path?: never;
     query?: {
-        view?: 'today' | 'inbox' | 'waiting' | 'someday' | 'stale' | 'future-log' | 'all';
+        view?: 'today' | 'inbox' | 'waiting' | 'someday' | 'stale' | 'calendar' | 'future-log' | 'all';
         today?: string;
+        start?: string;
+        end?: string;
         includeClosed?: 'true' | 'false';
         status?: string;
         type?: EntryType;

@@ -161,12 +161,26 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
           if (db === undefined) {
             throw new Error("Database is not configured");
           }
-          const { view, today, includeClosed, status, type, areaId, tagId, q, cursor, limit } =
-            c.req.valid("query");
+          const {
+            view,
+            today,
+            start,
+            end,
+            includeClosed,
+            status,
+            type,
+            areaId,
+            tagId,
+            q,
+            cursor,
+            limit,
+          } = c.req.valid("query");
           const result = await listEntries(db, {
             userId: c.get("session").user.id,
             view,
             today,
+            start,
+            end,
             includeClosed,
             statuses: status,
             type,

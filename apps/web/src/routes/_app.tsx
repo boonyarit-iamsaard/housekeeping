@@ -237,17 +237,17 @@ function AppLayout() {
         {/* Phone bottom navigation bar */}
         <nav
           aria-label="Mobile navigation"
-          className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-4 border-t bg-background px-safe pb-safe-0 md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-5 border-t bg-background px-safe pb-safe-0 md:hidden"
         >
           {mobileBarItems.map((item) => (
             <Link
               key={item.to}
               to={item.to}
               activeProps={{ className: "text-primary font-semibold" }}
-              className="flex flex-col items-center justify-center gap-1 text-[11px] text-muted-foreground"
+              className="flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[11px] text-muted-foreground"
             >
               <MobileTabIcon icon={item.icon} badge={getNavBadge(item, badgeCounts)} />
-              <span>{item.label}</span>
+              <span className="max-w-full truncate">{item.label}</span>
             </Link>
           ))}
 

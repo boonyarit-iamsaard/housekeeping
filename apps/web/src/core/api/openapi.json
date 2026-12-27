@@ -1091,6 +1091,7 @@
                 "waiting",
                 "someday",
                 "stale",
+                "calendar",
                 "future-log",
                 "all"
               ]
@@ -1099,6 +1100,20 @@
           {
             "in": "query",
             "name": "today",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
             "schema": {
               "type": "string"
             }

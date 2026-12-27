@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
+  Calendar,
   CalendarDays,
   CalendarRange,
   FolderKanban,
@@ -13,6 +14,7 @@ import {
 export type NavRoutePath =
   | "/today"
   | "/inbox"
+  | "/calendar"
   | "/future-log"
   | "/waiting"
   | "/someday"
@@ -74,6 +76,13 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
       tone: "primary",
       ariaLabel: (count) => `${count} in Inbox`,
     },
+  },
+  {
+    to: "/calendar",
+    label: "Calendar",
+    icon: Calendar,
+    section: "primary",
+    mobilePlacement: "bar",
   },
   {
     to: "/future-log",

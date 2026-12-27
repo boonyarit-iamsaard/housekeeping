@@ -48,3 +48,24 @@ export function formatDisplayDate(date: string): string {
 export function formatMonthHeading(isoMonth: string): string {
   return formatIsoMonth(isoMonth, "long");
 }
+
+function toLocalCalendarDate(isoDate: string): Date {
+  const year = Number(isoDate.slice(0, 4));
+  const month = Number(isoDate.slice(5, 7));
+  const day = Number(isoDate.slice(8, 10));
+  return new Date(year, month - 1, day);
+}
+
+export function formatWeekdayShort(isoDate: string): string {
+  return new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(
+    toLocalCalendarDate(isoDate),
+  );
+}
+
+export function formatFullDayHeading(isoDate: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(toLocalCalendarDate(isoDate));
+}

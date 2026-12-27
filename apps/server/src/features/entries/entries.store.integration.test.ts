@@ -696,7 +696,7 @@ describe("entries.store integration", () => {
         ],
       } as const;
 
-      for (const view of listEntriesViewSchema.exclude(["all"]).options) {
+      for (const view of listEntriesViewSchema.exclude(["all", "calendar"]).options) {
         await expectPagedTitles(db, { userId, view, today, expected: expected[view] });
       }
     });
@@ -957,6 +957,121 @@ describe("entries.store integration", () => {
           ],
         }),
       ).toEqual({ ok: false, error: { code: "duplicate-id", index: 1 } });
+    });
+  });
+
+  it("lists calendar view entries across range edges, statuses, month-precision, filters, and paging", async () => {
+    await withRollback(async (db) => {
+      const { userId, work } = await setupUser(db);
+      const start = "2026-03-30";
+      const end = "2026-05-03"; // 35 days; touches 2026-03, 2026-04, 2026-05
+      const t0 = new Date("2026-03-01T08:00:00.000Z");
+
+      const orderedInputs: CreateEntryInput[] = [
+        // 1. Open task on inclusive start
+        makeInput({ title: "Cal start edge", date: "2026-03-30" }),
+        // 2. Waiting note on inclusive end
+        makeInput({
+          title: "Cal end edge note",
+          type: "note",
+          status: "waiting",
+          date: "2026-05-03",
+        }),
+        // 3. Open entry with date outside range, deadline inside range
+        makeInput({
+          title: "Cal open deadline only",
+          date: "2026-05-20",
+          deadline: "2026-04-15",
+          areaId: work.id,
+          tags: ["focus"],
+        }),
+        // 4. Waiting entry with month-precision date in past month touched by range (2026-03)
+        makeInput({ title: "Cal past month waiting", status: "waiting", date: "2026-03" }),
+        // 5. Done entry with date in range
+        makeInput({ title: "Cal done dated", status: "done", date: "2026-04-10" }),
+        // 6. Dropped entry with no date and deadline in range
+        makeInput({
+          title: "Cal dropped deadline",
+          status: "dropped",
+          date: null,
+          deadline: "2026-04-12",
+        }),
+      ];
+
+      const excludedInputs: CreateEntryInput[] = [
+        // Before start
+        makeInput({ title: "Cal before start", date: "2026-03-29" }),
+        // After end
+        makeInput({ title: "Cal after end", date: "2026-05-04" }),
+        // Someday in range -> excluded
+        makeInput({ title: "Cal someday", status: "someday", date: "2026-04-15" }),
+        // Done with date outside range and deadline inside range -> excluded
+        makeInput({
+          title: "Cal done date outside",
+          status: "done",
+          date: "2026-05-10",
+          deadline: "2026-04-15",
+        }),
+        // Month-precision outside touched months
+        makeInput({ title: "Cal untouched month", date: "2026-02" }),
+      ];
+
+      for (let idx = 0; idx < orderedInputs.length; idx += 1) {
+        const input = orderedInputs[idx];
+        if (input === undefined) {
+          continue;
+        }
+        const res = await createEntry(db, {
+          userId,
+          input,
+          now: new Date(t0.getTime() + idx * 1000),
+        });
+        expect(res.ok, input.title).toBe(true);
+      }
+      await createEntries(db, { userId, inputs: excludedInputs });
+
+      // Ensure deterministic createdAt order by checking exact expected titles across limits 1, 2, 3.
+      await expectPagedTitles(db, {
+        userId,
+        view: "calendar",
+        start,
+        end,
+        today: "2026-04-15",
+        expected: orderedInputs.map((item) => item.title),
+      });
+
+      // Area + Tag filter on calendar view
+      const filtered = await listEntries(db, {
+        userId,
+        view: "calendar",
+        start,
+        end,
+        today: "2026-04-15",
+        areaId: work.id,
+      });
+      expect(filtered.items.map((item) => item.title)).toEqual(["Cal open deadline only"]);
+      const focusTagId = filtered.items[0]?.tags[0]?.id;
+      expect(focusTagId).toBeDefined();
+      if (focusTagId !== undefined) {
+        const tagFiltered = await listEntries(db, {
+          userId,
+          view: "calendar",
+          start,
+          end,
+          today: "2026-04-15",
+          tagId: focusTagId,
+        });
+        expect(tagFiltered.items.map((item) => item.title)).toEqual(["Cal open deadline only"]);
+      }
+
+      // 42-day span works cleanly
+      const maxSpan = await listEntries(db, {
+        userId,
+        view: "calendar",
+        start: "2026-02-23",
+        end: "2026-04-05",
+      });
+      expect(maxSpan.items.some((item) => item.title === "Cal start edge")).toBe(true);
     });
   });
 });
