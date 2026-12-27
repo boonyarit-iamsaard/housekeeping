@@ -1,4 +1,4 @@
-import { Ban, Check, Hourglass, Sparkles, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import {
   useTagsQuery,
   useUpdateEntryMutation,
 } from "./queries";
+import { STATUS_ACTIONS, STATUS_DISPLAY } from "./status-display";
 import { TagInput } from "./tag-input";
 import { useUndo } from "./use-undo";
 
@@ -33,17 +34,6 @@ export interface EntryDetailFormProps {
   onDeleted: () => void;
   onClose: () => void;
 }
-
-const PHONE_STATUS_ACTIONS: readonly {
-  status: Exclude<EntryStatus, "open">;
-  label: string;
-  icon: typeof Check;
-}[] = [
-  { status: "done", label: "Done", icon: Check },
-  { status: "waiting", label: "Waiting", icon: Hourglass },
-  { status: "someday", label: "Someday", icon: Sparkles },
-  { status: "dropped", label: "Dropped", icon: Ban },
-];
 
 function isEntryType(value: string): value is EntryType {
   return value === "task" || value === "event" || value === "note";
@@ -159,7 +149,8 @@ export function EntryDetailForm({
     <form onSubmit={handleSave} className="flex flex-1 flex-col gap-4">
       {/* Phone-only one-tap status actions moved out of the row */}
       <div className="grid grid-cols-4 gap-1.5 md:hidden" role="group" aria-label="Quick status">
-        {PHONE_STATUS_ACTIONS.map(({ status, label, icon: Icon }) => {
+        {STATUS_ACTIONS.map((status) => {
+          const { label, icon: StatusIcon } = STATUS_DISPLAY[status];
           const active = draft.status === status;
           return (
             <button
@@ -175,7 +166,7 @@ export function EntryDetailForm({
                   : "border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              <Icon className="size-3.5" />
+              {StatusIcon === null ? null : <StatusIcon className="size-3.5" />}
               <span>{label}</span>
             </button>
           );

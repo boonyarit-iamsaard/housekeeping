@@ -1,9 +1,10 @@
-import { isDeadlineUrgent } from "@housekeeping/domain/entry";
-import { AlertTriangle, Ban, Calendar, Clock, FileText, Hourglass, Sparkles } from "lucide-react";
+import { isClosedEntryStatus, isDeadlineUrgent } from "@housekeeping/domain/entry";
+import { AlertTriangle, Calendar, Clock, FileText } from "lucide-react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { formatDisplayDate, getLocalToday } from "./dates";
 import { EntryDoneToggle, EntryRowActions } from "./entry-row-actions";
+import { STATUS_DISPLAY } from "./status-display";
 import { useEntryRowPatch } from "./use-entry-row-patch";
 
 export interface EntryRowProps {
@@ -15,16 +16,13 @@ export interface EntryRowProps {
 export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRowProps>) {
   const { applyRowPatch, isPending } = useEntryRowPatch(entry);
   const today = getLocalToday();
-  const isDone = entry.status === "done";
-  const isDropped = entry.status === "dropped";
-  const isWaiting = entry.status === "waiting";
-  const isSomeday = entry.status === "someday";
+  const { label: statusLabel, icon: StatusIcon } = STATUS_DISPLAY[entry.status];
 
   return (
     <div
       className={cn(
-        "relative flex items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/60 md:items-center md:px-6 md:py-1.5",
-        selected && "bg-secondary/60",
+        "relative flex items-start gap-3 px-4 py-3 transition-colors md:items-center md:px-6 md:py-1.5",
+        selected ? "bg-secondary/60" : "hover:bg-muted/60",
       )}
     >
       <div className="hidden md:block">
@@ -54,7 +52,7 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
           <span
             className={cn(
               "line-clamp-2 text-base font-medium md:truncate md:text-sm",
-              (isDone || isDropped) && "text-muted-foreground line-through",
+              isClosedEntryStatus(entry.status) && "text-muted-foreground line-through",
             )}
           >
             {entry.title}
@@ -62,26 +60,12 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
         </div>
 
         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground md:mt-0 md:max-w-[55%] md:justify-end">
-          {isWaiting ? (
+          {entry.status === "open" || entry.status === "done" ? null : (
             <span className="inline-flex items-center gap-1">
-              <Hourglass className="size-3" />
-              Waiting
+              {StatusIcon === null ? null : <StatusIcon className="size-3" />}
+              {statusLabel}
             </span>
-          ) : null}
-
-          {isSomeday ? (
-            <span className="inline-flex items-center gap-1">
-              <Sparkles className="size-3" />
-              Someday
-            </span>
-          ) : null}
-
-          {isDropped ? (
-            <span className="inline-flex items-center gap-1">
-              <Ban className="size-3" />
-              Dropped
-            </span>
-          ) : null}
+          )}
 
           {entry.deadline !== null ? (
             <span

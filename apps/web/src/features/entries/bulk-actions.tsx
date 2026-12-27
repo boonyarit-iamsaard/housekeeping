@@ -5,10 +5,8 @@ import { Button } from "@/components/ui/button";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { getLocalToday } from "./dates";
 import { QuickDatePopover } from "./quick-date-popover";
-import { STATUS_DISPLAY } from "./status-display";
+import { STATUS_ACTIONS, STATUS_DISPLAY } from "./status-display";
 import type { BulkEntryPatch } from "./use-bulk-entry-change";
-
-const BULK_STATUSES = ["done", "waiting", "someday", "dropped"] as const;
 
 export interface BulkActionsProps {
   selected: readonly Entry[];
@@ -66,7 +64,7 @@ export function BulkActions({
 
         {hasSelection ? (
           <>
-            {BULK_STATUSES.map((status) => {
+            {STATUS_ACTIONS.map((status) => {
               const { label, icon: StatusIcon } = STATUS_DISPLAY[status];
               return (
                 <Button
