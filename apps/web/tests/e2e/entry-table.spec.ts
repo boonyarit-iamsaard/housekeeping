@@ -203,6 +203,32 @@ test("row actions appear on hover and on keyboard focus", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText('Updated date for "Water plants"');
 });
 
+test("the date menu of a low row stays inside the window", async ({ page }) => {
+  await signUpToToday(page, { prefix: "table", name: "Table Owner" });
+  await seedEntries(
+    page,
+    Array.from({ length: 24 }, (_, index) => ({ title: `Entry ${index + 1}` })),
+  );
+
+  for (const height of [900, 480]) {
+    await page.setViewportSize({ width: 768, height });
+    await page.goto("/inbox");
+    const lowRow = page.getByRole("row").filter({ hasText: "Entry 1" }).last();
+    await lowRow.scrollIntoViewIfNeeded();
+    await lowRow.hover();
+    await lowRow.getByRole("button", { name: /^Re-date/ }).click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    const apply = menu.getByRole("button", { name: "Apply" });
+    await apply.scrollIntoViewIfNeeded();
+    await expect(apply).toBeInViewport({ ratio: 1 });
+    await menu.getByRole("menuitem", { name: "Today" }).scrollIntoViewIfNeeded();
+    await expect(menu.getByRole("menuitem", { name: "Today" })).toBeInViewport({ ratio: 1 });
+  }
+  await page.getByRole("menu").getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByRole("status")).toContainText("Updated date");
+});
+
 test.describe("touch screen", () => {
   test.use({ hasTouch: true });
 

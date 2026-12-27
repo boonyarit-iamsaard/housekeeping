@@ -113,7 +113,7 @@ export function QuickDatePopover({
   }
 
   return (
-    <div ref={popoverRef} className="relative">
+    <div ref={popoverRef} className="[anchor-scope:--date-menu]">
       <button
         ref={triggerRef}
         type="button"
@@ -123,7 +123,7 @@ export function QuickDatePopover({
         disabled={disabled}
         onClick={toggleMenu}
         className={cn(
-          "rounded-md hover:bg-muted hover:text-foreground disabled:opacity-50",
+          "rounded-md [anchor-name:--date-menu] hover:bg-muted hover:text-foreground disabled:opacity-50",
           isBulk
             ? "inline-flex h-8 items-center gap-1.5 whitespace-nowrap px-2 text-xs font-medium"
             : "p-2 text-muted-foreground",
@@ -135,7 +135,8 @@ export function QuickDatePopover({
 
       {open ? (
         <div
-          className="absolute right-0 top-9 z-50 w-60 rounded-lg border bg-background p-1.5 shadow-lg"
+          // Opens on the side of its button with more room, and scrolls when even that is short.
+          className="fixed z-50 my-1 max-h-[calc(100%-0.5rem)] w-60 overflow-y-auto rounded-lg border bg-background p-1.5 shadow-lg [position-anchor:--date-menu] [position-area:bottom_span-left] [position-try:most-height_flip-block]"
           role="menu"
         >
           <button
@@ -170,15 +171,17 @@ export function QuickDatePopover({
           >
             Next month
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handlePreset(null)}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <Inbox className="size-3.5" />
-            Clear (Inbox)
-          </button>
+          {isBulk ? null : (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handlePreset(null)}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Inbox className="size-3.5" />
+              Clear (Inbox)
+            </button>
+          )}
 
           <div className="my-1.5 border-t border-border" />
 

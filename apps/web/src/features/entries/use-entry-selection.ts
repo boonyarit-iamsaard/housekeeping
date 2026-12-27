@@ -49,5 +49,5 @@ export function useEntrySelection(entries: readonly Entry[]) {
     setSelection({ scope, ids: NONE_SELECTED });
   }
 
-  return { selected, isFull, toggle, toggleAll, clear };
+  return { scope, selected, isFull, toggle, toggleAll, clear };
 }

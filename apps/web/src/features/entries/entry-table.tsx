@@ -1,4 +1,4 @@
-import { isDeadlineUrgent } from "@housekeeping/domain/entry";
+import { isClosedEntryStatus, isDeadlineUrgent } from "@housekeeping/domain/entry";
 import { AlertTriangle, ArrowDown, ArrowUp, Calendar, Clock, FileText } from "lucide-react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
@@ -45,6 +45,7 @@ export function EntryTable({
 }: Readonly<EntryTableProps>) {
   const selection = useEntrySelection(entries);
   const bulkChange = useBulkEntryChange({
+    scope: selection.scope,
     selected: selection.selected,
     onChanged: selection.clear,
   });
@@ -204,14 +205,17 @@ function EntryTableRow({
 }: Readonly<EntryTableRowProps>) {
   const { applyRowPatch, isPending } = useEntryRowPatch(entry);
   const today = getLocalToday();
-  const isClosed = entry.status === "done" || entry.status === "dropped";
+  const isClosed = isClosedEntryStatus(entry.status);
   const { label: statusLabel, icon: StatusIcon } = STATUS_DISPLAY[entry.status];
 
   return (
     <tr
       className={cn(
-        "group/row relative transition-colors hover:bg-muted/60",
-        (selected || checked) && "bg-secondary/60",
+        // Opaque, because the row actions take the same background to cover the Area.
+        "group/row relative transition-colors",
+        selected || checked
+          ? "bg-[color-mix(in_oklab,var(--secondary)_60%,var(--background))]"
+          : "bg-background hover:bg-[color-mix(in_oklab,var(--muted)_60%,var(--background))]",
       )}
     >
       <td className="h-11">
@@ -233,7 +237,7 @@ function EntryTableRow({
         </div>
       </td>
 
-      <td className="py-1.5 pr-3">
+      <td className="bg-inherit py-1.5 pr-3">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
           {/* The button's overlay makes the whole row open the Entry. */}
           <button
@@ -273,10 +277,10 @@ function EntryTableRow({
           className={cn(
             "relative z-10 mt-1 w-fit has-aria-expanded:z-50",
             "@4xl:absolute @4xl:inset-y-0 @4xl:right-41 @4xl:mt-0 @4xl:flex @4xl:items-center",
-            "hover-only:absolute hover-only:inset-y-0 hover-only:right-41 hover-only:mt-0 hover-only:flex hover-only:items-center",
+            "hover-only:absolute hover-only:inset-y-px hover-only:right-41 hover-only:mt-0 hover-only:flex hover-only:items-center",
             // Four 24px buttons are as wide as the Area column, so no other column is covered.
             "hover-only:@max-4xl:[&_button[title]]:p-1 hover-only:@max-4xl:*:gap-0",
-            "hover-only:rounded-md hover-only:bg-muted hover-only:opacity-0",
+            "hover-only:bg-inherit hover-only:opacity-0",
             "hover-only:group-hover/row:opacity-100 hover-only:focus-within:opacity-100 hover-only:has-aria-expanded:opacity-100",
           )}
         >

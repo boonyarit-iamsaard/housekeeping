@@ -7,15 +7,22 @@ import { useUndo } from "./use-undo";
 export type BulkEntryPatch = Pick<EntryRowPatch, "status" | "date">;
 
 export interface BulkEntryChangeInput {
+  /** The view the selection belongs to. */
+  scope: string;
   selected: readonly Entry[];
   onChanged: () => void;
 }
 
 /** Changes every selected Entry or none of them, with one Undo for the whole change. */
-export function useBulkEntryChange({ selected, onChanged }: Readonly<BulkEntryChangeInput>) {
+export function useBulkEntryChange({ scope, selected, onChanged }: Readonly<BulkEntryChangeInput>) {
   const batchMutation = useBatchUpdateEntriesMutation();
   const { showEntryUndo } = useUndo();
   const [failure, setFailure] = useState<{ patch: BulkEntryPatch; message: string } | null>(null);
+  const [failureScope, setFailureScope] = useState(scope);
+  if (failureScope !== scope) {
+    setFailureScope(scope);
+    setFailure(null);
+  }
 
   async function apply(patch: Readonly<BulkEntryPatch>) {
     setFailure(null);

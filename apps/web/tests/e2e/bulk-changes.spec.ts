@@ -84,6 +84,12 @@ test("a bulk Date change takes a day or a month, and Undo brings back Date and T
   await page.getByRole("checkbox", { name: "Select all loaded entries" }).check();
   await expect(bar).toContainText("2 selected");
   await setDate.click();
+  await expect(bar.getByRole("menuitem")).toHaveText([
+    "Today",
+    "Tomorrow",
+    "Next week",
+    "Next month",
+  ]);
   await expect(bar.getByLabel("Custom time")).toHaveCount(0);
   await bar.getByLabel("Custom date").fill(today);
   await bar.getByRole("button", { name: "Apply" }).click();
@@ -139,6 +145,15 @@ test("a failed bulk change changes nothing, keeps the selection, and can be retr
   await alert.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByRole("status")).toContainText("Dropped 2 entries");
   await expect(page.locator("[data-entry-trigger]")).toHaveText(["Third"]);
+  await expect(alert).toHaveCount(0);
+
+  // The error goes with the selection it was about.
+  fail = true;
+  await selectBox(page, "Third").check();
+  await bar.getByRole("button", { name: "Done" }).click();
+  await expect(alert).toBeVisible();
+  await page.getByRole("button", { name: "Title", exact: true }).click();
+  await expect(selectBox(page, "Third")).not.toBeChecked();
   await expect(alert).toHaveCount(0);
 });
 
