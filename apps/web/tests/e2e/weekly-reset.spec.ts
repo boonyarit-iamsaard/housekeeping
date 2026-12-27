@@ -34,7 +34,9 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   // Navigate to Stale: entry is listed, no inline quick-add input, global capture still works.
   await mainNav.getByRole("link", { name: /Stale/ }).click();
   await expect(page).toHaveURL(/\/stale$/);
-  await expect(page.getByText("Renew passport")).toBeVisible();
+  await expect(
+    page.getByRole("table", { name: "Stale entries" }).getByText("Renew passport"),
+  ).toBeVisible();
   await expect(page.getByLabel("Entry title")).toHaveCount(0);
 
   await page.getByRole("button", { name: "New entry" }).click();
@@ -137,8 +139,8 @@ test("a Waiting entry with a past date shows in Today, marked as Waiting and not
 
   await page.reload();
   const row = page
-    .getByRole("list", { name: "Today entries" })
-    .getByRole("listitem")
+    .getByRole("table", { name: "Today entries" })
+    .getByRole("row")
     .filter({ hasText: "Chase landlord" });
   await expect(row).toHaveCount(1);
   await expect(row.getByText("Waiting", { exact: true })).toBeVisible();

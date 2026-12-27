@@ -67,8 +67,8 @@ test("areas management: Personal protected, create/duplicate/rename, and delete 
 
   // Back in Inbox, both entries now belong to Personal.
   await mainNav.getByRole("link", { name: /Inbox/ }).click();
-  const runRow = page.getByRole("listitem").filter({ hasText: "Morning run" });
-  const stretchRow = page.getByRole("listitem").filter({ hasText: "Stretch routine" });
+  const runRow = page.getByRole("row").filter({ hasText: "Morning run" });
+  const stretchRow = page.getByRole("row").filter({ hasText: "Stretch routine" });
   await expect(runRow).toContainText("Personal");
   await expect(stretchRow).toContainText("Personal");
 });
@@ -97,7 +97,7 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
   await expect(detail.getByRole("button", { name: "Remove tag errands" })).toBeVisible();
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
-  await expect(page.getByRole("listitem").filter({ hasText: "Buy groceries" })).toContainText(
+  await expect(page.getByRole("row").filter({ hasText: "Buy groceries" })).toContainText(
     "#errands",
   );
 
@@ -112,7 +112,7 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
 
-  const reportRow = page.getByRole("listitem").filter({ hasText: "Send quarterly report" });
+  const reportRow = page.getByRole("row").filter({ hasText: "Send quarterly report" });
   await expect(reportRow).toContainText("#errands");
   await expect(reportRow).toContainText("#urgent");
 
@@ -233,60 +233,60 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
   await expect(page.getByLabel("Entry title")).toHaveCount(0);
 
   // First page loads 50 entries with all 3 special entries at the top, and offers "Load more" for the remaining 5.
-  const allList = page.getByRole("list", { name: "All entries" });
-  await expect(allList.locator("> li")).toHaveCount(50);
-  await expect(allList).toContainText("Annual tax filing");
-  await expect(allList).toContainText("Team summit");
-  await expect(allList).toContainText("Old architecture idea");
+  const allTable = page.getByRole("table", { name: "All entries" });
+  await expect(allTable.locator("tbody > tr")).toHaveCount(50);
+  await expect(allTable).toContainText("Annual tax filing");
+  await expect(allTable).toContainText("Team summit");
+  await expect(allTable).toContainText("Old architecture idea");
   const loadMore = page.getByRole("button", { name: "Load more" });
   await expect(loadMore).toBeVisible();
   await loadMore.click();
-  await expect(allList.locator("> li")).toHaveCount(55);
+  await expect(allTable.locator("tbody > tr")).toHaveCount(55);
   await expect(loadMore).toHaveCount(0);
 
   // Search matches Body text ("zephyr").
   await page.getByLabel("Search entries").fill("zephyr");
-  await expect(allList.locator("> li")).toHaveCount(1);
-  await expect(allList).toContainText("Old architecture idea");
+  await expect(allTable.locator("tbody > tr")).toHaveCount(1);
+  await expect(allTable).toContainText("Old architecture idea");
 
   // Search matches Title text ("Annual tax").
   await page.getByLabel("Search entries").fill("Annual tax");
-  await expect(allList.locator("> li")).toHaveCount(1);
-  await expect(allList).toContainText("Annual tax filing");
+  await expect(allTable.locator("tbody > tr")).toHaveCount(1);
+  await expect(allTable).toContainText("Annual tax filing");
 
   await page.getByRole("button", { name: "Clear search" }).click();
 
   // Status presets: Done, Dropped, Active.
   const statusGroup = page.getByRole("group", { name: "Status filter" });
   await statusGroup.getByRole("button", { name: "Done" }).click();
-  await expect(allList.locator("> li")).toHaveCount(1);
-  await expect(allList).toContainText("Team summit");
+  await expect(allTable.locator("tbody > tr")).toHaveCount(1);
+  await expect(allTable).toContainText("Team summit");
 
   await statusGroup.getByRole("button", { name: "Dropped" }).click();
-  await expect(allList.locator("> li")).toHaveCount(1);
-  await expect(allList).toContainText("Old architecture idea");
+  await expect(allTable.locator("tbody > tr")).toHaveCount(1);
+  await expect(allTable).toContainText("Old architecture idea");
 
   await statusGroup.getByRole("button", { name: "Active" }).click();
-  await expect(allList.locator("> li")).toHaveCount(50);
-  await expect(allList).toContainText("Annual tax filing");
-  await expect(allList).not.toContainText("Team summit");
-  await expect(allList).not.toContainText("Old architecture idea");
+  await expect(allTable.locator("tbody > tr")).toHaveCount(50);
+  await expect(allTable).toContainText("Annual tax filing");
+  await expect(allTable).not.toContainText("Team summit");
+  await expect(allTable).not.toContainText("Old architecture idea");
 
   // Switching back to the All status preset restores Done and Dropped entries on page 1.
   await statusGroup.getByRole("button", { name: "All", exact: true }).click();
-  await expect(allList).toContainText("Team summit");
-  await expect(allList).toContainText("Old architecture idea");
+  await expect(allTable).toContainText("Team summit");
+  await expect(allTable).toContainText("Old architecture idea");
 
   // Check Type + Area + Tag filtering.
   await page.getByLabel("Filter by type").selectOption("event");
-  await expect(allList.locator("> li")).toHaveCount(1);
-  await expect(allList).toContainText("Team summit");
+  await expect(allTable.locator("tbody > tr")).toHaveCount(1);
+  await expect(allTable).toContainText("Team summit");
 
   await page.getByRole("button", { name: "Clear filters" }).click();
   await page.getByLabel("Filter by area").selectOption({ label: "Work" });
-  await expect(allList.locator("> li")).toHaveCount(2);
+  await expect(allTable.locator("tbody > tr")).toHaveCount(2);
 
   await page.getByLabel("Filter by tag").selectOption({ label: "#finance" });
-  await expect(allList.locator("> li")).toHaveCount(1);
-  await expect(allList).toContainText("Annual tax filing");
+  await expect(allTable.locator("tbody > tr")).toHaveCount(1);
+  await expect(allTable).toContainText("Annual tax filing");
 });

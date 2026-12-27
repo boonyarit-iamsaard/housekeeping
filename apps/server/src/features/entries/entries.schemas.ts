@@ -133,9 +133,30 @@ export const listEntriesViewSchema = z.enum([
 ]);
 export type ListEntriesView = z.infer<typeof listEntriesViewSchema>;
 
-/** Where a page of `view` ended: the last row's sort key, most significant part first. */
+const sortableViews: ReadonlySet<ListEntriesView> = new Set([
+  "today",
+  "inbox",
+  "waiting",
+  "someday",
+  "stale",
+]);
+
+export const entrySortColumnSchema = z.enum(["title", "status", "area", "date", "deadline"]);
+export const sortDirectionSchema = z.enum(["asc", "desc"]);
+
+const entryColumnSortSchema = z.object({
+  column: entrySortColumnSchema,
+  direction: sortDirectionSchema,
+});
+export type EntryColumnSort = z.infer<typeof entryColumnSortSchema>;
+
+/**
+ * Where a page of `view` ended: the last row's sort key, most significant part
+ * first. `sort` is absent when the page used the view's default order.
+ */
 export interface EntriesCursor {
   view: ListEntriesView;
+  sort?: EntryColumnSort;
   key: string[];
 }
 
@@ -144,9 +165,11 @@ const cursorDateSchema = z.iso.date().refine((value) => !value.startsWith("0000"
 const cursorTimestampSchema = z.iso
   .datetime({ precision: 6 })
   .refine((value) => !value.startsWith("0000"));
-// "infinity" and "24:00:00" are the store's stand-ins for a missing date or time.
-const cursorOptionalDateSchema = cursorDateSchema.or(z.literal("infinity"));
+// The infinities and "24:00:00" are the store's stand-ins for a missing date or time.
+const cursorOptionalDateSchema = cursorDateSchema.or(z.enum(["infinity", "-infinity"]));
 const cursorOptionalTimeSchema = z.iso.time({ precision: 0 }).or(z.literal("24:00:00"));
+// Postgres text cannot hold a NUL character.
+const cursorTextSchema = z.string().refine((value) => !value.includes("\0"));
 const recencyKeySchema = z.tuple([cursorTimestampSchema, z.uuid()]);
 
 // Each tuple mirrors the sort key the store pages that view by.
@@ -173,9 +196,30 @@ const cursorKeySchemas = {
   all: recencyKeySchema,
 } satisfies Record<ListEntriesView, z.ZodType<string[]>>;
 
+const cursorColumnKeySchemas = {
+  title: z.tuple([cursorTextSchema, cursorTimestampSchema, z.uuid()]),
+  status: z.tuple([entryStatusSchema, cursorTimestampSchema, z.uuid()]),
+  area: z.tuple([cursorTextSchema, cursorTimestampSchema, z.uuid()]),
+  date: z.tuple([
+    cursorOptionalDateSchema,
+    cursorOptionalTimeSchema,
+    cursorTimestampSchema,
+    z.uuid(),
+  ]),
+  deadline: z.tuple([cursorOptionalDateSchema, cursorTimestampSchema, z.uuid()]),
+} satisfies Record<EntryColumnSort["column"], z.ZodType<string[]>>;
+
 const cursorPayloadSchema = z
-  .object({ view: listEntriesViewSchema, key: z.array(z.string()) })
-  .refine(({ view, key }) => cursorKeySchemas[view].safeParse(key).success);
+  .object({
+    view: listEntriesViewSchema,
+    sort: entryColumnSortSchema.optional(),
+    key: z.array(z.string()),
+  })
+  .refine(({ view, sort, key }) => {
+    const keySchema =
+      sort === undefined ? cursorKeySchemas[view] : cursorColumnKeySchemas[sort.column];
+    return keySchema.safeParse(key).success;
+  });
 
 export function encodeEntriesCursor(cursor: Readonly<EntriesCursor>): string {
   return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
@@ -207,7 +251,8 @@ const statusFilterQuerySchema = z.string().transform((raw, ctx): EntryStatus[] =
 const cursorQuerySchema = z
   .string()
   .min(1)
-  .max(500)
+  // A title sort's cursor holds a whole Title: 500 characters, JSON-escaped and base64-encoded.
+  .max(5000)
   .transform((raw, ctx): EntriesCursor => {
     const parsed = decodeEntriesCursor(raw);
     if (parsed === null) {
@@ -233,6 +278,8 @@ export const listEntriesQuerySchema = z
     areaId: z.string().uuid().optional(),
     tagId: z.string().uuid().optional(),
     q: z.string().max(200).optional(),
+    sort: entrySortColumnSchema.optional(),
+    direction: sortDirectionSchema.optional(),
     cursor: cursorQuerySchema.optional(),
     limit: z.coerce.number().int().min(1).max(500).optional(),
   })
@@ -326,11 +373,32 @@ export const listEntriesQuerySchema = z
         });
       }
     }
-    if (query.cursor !== undefined && query.cursor.view !== query.view) {
+    if (query.sort !== undefined && !sortableViews.has(query.view)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sort"],
+        message: `sort query parameter is not supported on the ${query.view} view`,
+        params: { code: "unsupported-for-view" },
+      });
+    }
+    if ((query.sort === undefined) !== (query.direction === undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: [query.sort === undefined ? "sort" : "direction"],
+        message: "sort and direction query parameters must be used together",
+        params: { code: "required" },
+      });
+    }
+    if (
+      query.cursor !== undefined &&
+      (query.cursor.view !== query.view ||
+        query.cursor.sort?.column !== query.sort ||
+        query.cursor.sort?.direction !== query.direction)
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["cursor"],
-        message: "cursor was issued for a different view",
+        message: "cursor was issued for a different view, sort or direction",
         params: { code: "invalid-cursor" },
       });
     }

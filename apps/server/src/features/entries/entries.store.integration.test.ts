@@ -6,7 +6,13 @@ import { computeOverdueSignals } from "@housekeeping/domain/entry";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import type { CreateEntryInput } from "./entries.schemas.ts";
-import { decodeEntriesCursor, listEntriesViewSchema } from "./entries.schemas.ts";
+import {
+  decodeEntriesCursor,
+  entrySortColumnSchema,
+  listEntriesQuerySchema,
+  listEntriesViewSchema,
+  sortDirectionSchema,
+} from "./entries.schemas.ts";
 import type { ListEntriesOptions } from "./entries.store.ts";
 import {
   batchUpdateEntries,
@@ -699,6 +705,108 @@ describe("entries.store integration", () => {
       for (const view of listEntriesViewSchema.exclude(["all", "calendar"]).options) {
         await expectPagedTitles(db, { userId, view, today, expected: expected[view] });
       }
+    });
+  });
+
+  it("pages through every column sort in both directions, with missing values last", async () => {
+    await withRollback(async (db) => {
+      const { userId, work } = await setupUser(db);
+      const today = "2026-04-15";
+      // Today's lookahead ends on 2026-04-22, so "bravo" is in Today for its Date only.
+      const inputs: readonly CreateEntryInput[] = [
+        makeInput({ title: "bravo", date: "2026-03-31", deadline: "2026-05-30" }),
+        makeInput({ title: "Alpha", date: "2026-03", areaId: work.id }),
+        makeInput({ title: "charlie", status: "waiting", deadline: "2026-04-20" }),
+        makeInput({ title: "Delta", date: today, time: "09:00", areaId: work.id }),
+        makeInput({ title: "echo", date: today, deadline: "2026-04-16" }),
+      ];
+      await createEntries(db, { userId, inputs });
+
+      // Ties, which include the one shared created_at, fall back to the id in the sort direction.
+      const todayExpected = {
+        title: {
+          asc: ["Alpha", "bravo", "charlie", "Delta", "echo"],
+          desc: ["echo", "Delta", "charlie", "bravo", "Alpha"],
+        },
+        status: {
+          asc: ["bravo", "Alpha", "Delta", "echo", "charlie"],
+          desc: ["charlie", "echo", "Delta", "Alpha", "bravo"],
+        },
+        area: {
+          asc: ["bravo", "charlie", "echo", "Alpha", "Delta"],
+          desc: ["Delta", "Alpha", "echo", "charlie", "bravo"],
+        },
+        date: {
+          asc: ["bravo", "Alpha", "Delta", "echo", "charlie"],
+          desc: ["echo", "Delta", "Alpha", "bravo", "charlie"],
+        },
+        deadline: {
+          asc: ["echo", "charlie", "bravo", "Alpha", "Delta"],
+          desc: ["bravo", "charlie", "echo", "Delta", "Alpha"],
+        },
+      } as const;
+      for (const column of entrySortColumnSchema.options) {
+        for (const direction of sortDirectionSchema.options) {
+          await expectPagedTitles(db, {
+            userId,
+            view: "today",
+            today,
+            sort: { column, direction },
+            expected: todayExpected[column][direction],
+          });
+        }
+      }
+
+      // The other sortable views share the same keys but keep their own conditions.
+      await createEntries(db, {
+        userId,
+        inputs: (["open", "waiting", "someday"] as const).flatMap((status) => [
+          makeInput({ title: `${status} plain`, status }),
+          makeInput({ title: `${status} due`, status, deadline: "2026-12-01", areaId: work.id }),
+          makeInput({ title: `${status} Zulu`, status, deadline: "2026-11-01" }),
+        ]),
+      });
+      for (const view of ["inbox", "waiting", "someday", "stale"] as const) {
+        const all = await listEntries(db, { userId, view, today });
+        const titles = all.items.map((item) => item.title).sort();
+        expect(titles.length).toBeGreaterThan(1);
+        for (const column of entrySortColumnSchema.options) {
+          for (const direction of sortDirectionSchema.options) {
+            const sort = { column, direction };
+            const whole = await listEntries(db, { userId, view, today, sort });
+            const pages = await collectPages(db, { userId, view, today, sort, limit: 1 });
+            expect(pages.flat()).toEqual(whole.items.map((item) => item.title));
+            expect(pages.flat().sort()).toEqual(titles);
+          }
+        }
+      }
+      await expectPagedTitles(db, {
+        userId,
+        view: "inbox",
+        sort: { column: "deadline", direction: "desc" },
+        expected: ["open due", "open Zulu", "open plain"],
+      });
+    });
+  });
+
+  it("pages a title sort past the longest title", async () => {
+    await withRollback(async (db) => {
+      const { userId } = await setupUser(db);
+      const titles = ["\u0e01".repeat(500), "\u0e02".repeat(500)];
+      await createEntries(db, { userId, inputs: titles.map((title) => makeInput({ title })) });
+      const page = await listEntries(db, {
+        userId,
+        view: "inbox",
+        sort: { column: "title", direction: "asc" },
+        limit: 1,
+      });
+      const query = listEntriesQuerySchema.parse({
+        view: "inbox",
+        sort: "title",
+        direction: "asc",
+        cursor: page.nextCursor,
+      });
+      expect(query.cursor?.key[0]).toBe(titles[0]);
     });
   });
 

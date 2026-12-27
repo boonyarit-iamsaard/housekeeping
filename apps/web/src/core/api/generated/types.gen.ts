@@ -398,6 +398,8 @@ export type ListEntriesData = {
         areaId?: string;
         tagId?: string;
         q?: string;
+        sort?: 'title' | 'status' | 'area' | 'date' | 'deadline';
+        direction?: 'asc' | 'desc';
         cursor?: string;
         limit?: number;
     };

@@ -1,19 +1,20 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Search, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import type { EntryType } from "@/core/api/generated/types.gen";
-import { EntryRow } from "@/features/entries/entry-row";
-import { LoadMoreButton } from "@/features/entries/load-more-button";
+import { EntryResults } from "@/features/entries/entry-results";
 import type { AllStatusFilter } from "@/features/entries/queries";
 import { useAllEntriesInfiniteQuery } from "@/features/entries/queries";
 import { useOpenEntry } from "@/features/entries/use-open-entry";
 import { ViewFilters } from "@/features/entries/view-filters";
+import type { AllEntriesSearch } from "@/features/entries/view-search";
+import { MAX_SEARCH_LENGTH, validateAllEntriesSearch } from "@/features/entries/view-search";
 import { ViewStatus } from "@/features/entries/view-status";
 
 export const Route = createFileRoute("/_app/all")({
+  validateSearch: validateAllEntriesSearch,
   component: AllPage,
 });
 
@@ -27,37 +28,52 @@ const STATUS_PRESETS: readonly { value: StatusPreset; label: string }[] = [
 ];
 
 function AllPage() {
-  const [searchInput, setSearchInput] = useState("");
-  const [debouncedQ, setDebouncedQ] = useState("");
-  const [statusPreset, setStatusPreset] = useState<StatusPreset>("all");
-  const [typeFilter, setTypeFilter] = useState<EntryType | "">("");
-  const [areaId, setAreaId] = useState("");
-  const [tagId, setTagId] = useState("");
+  const { q, status, type, areaId, tagId } = Route.useSearch();
+  const navigate = useNavigate();
+  const [searchInput, setSearchInput] = useState(q ?? "");
+  // The search text this page last put in the address, to tell it from a Back or a nav link.
+  const writtenQ = useRef(q);
   const { openEntryId, openEntry } = useOpenEntry();
 
+  function updateSearch(patch: Readonly<AllEntriesSearch>) {
+    void navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }) });
+  }
+
   useEffect(() => {
+    if (q !== writtenQ.current) {
+      writtenQ.current = q;
+      setSearchInput(q ?? "");
+    }
+  }, [q]);
+
+  useEffect(() => {
+    const nextQ = searchInput.trim() || undefined;
+    if (nextQ === writtenQ.current) {
+      return;
+    }
     const timer = window.setTimeout(() => {
-      setDebouncedQ(searchInput);
+      writtenQ.current = nextQ;
+      void navigate({ to: ".", search: (prev) => ({ ...prev, q: nextQ }), replace: true });
     }, 200);
     return () => window.clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, navigate]);
 
   const { data, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } =
     useAllEntriesInfiniteQuery({
-      q: debouncedQ,
-      status: statusPreset === "all" ? undefined : statusPreset,
-      type: typeFilter === "" ? undefined : typeFilter,
-      areaId: areaId || undefined,
-      tagId: tagId || undefined,
+      q,
+      status,
+      type,
+      areaId,
+      tagId,
     });
 
   const entries = data?.pages.flatMap((page) => page.items) ?? [];
   const hasFilters =
     searchInput.trim().length > 0 ||
-    statusPreset !== "all" ||
-    typeFilter !== "" ||
-    areaId.length > 0 ||
-    tagId.length > 0;
+    status !== undefined ||
+    type !== undefined ||
+    areaId !== undefined ||
+    tagId !== undefined;
 
   return (
     <div>
@@ -70,6 +86,7 @@ function AllPage() {
             type="search"
             aria-label="Search entries"
             value={searchInput}
+            maxLength={MAX_SEARCH_LENGTH}
             onChange={(event) => setSearchInput(event.target.value)}
             placeholder="Search title and body..."
             className="pl-9 pr-9"
@@ -80,7 +97,7 @@ function AllPage() {
               aria-label="Clear search"
               onClick={() => {
                 setSearchInput("");
-                setDebouncedQ("");
+                updateSearch({ q: undefined });
               }}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
             >
@@ -96,9 +113,11 @@ function AllPage() {
                 key={preset.value}
                 type="button"
                 size="sm"
-                variant={statusPreset === preset.value ? "default" : "outline"}
-                aria-pressed={statusPreset === preset.value}
-                onClick={() => setStatusPreset(preset.value)}
+                variant={(status ?? "all") === preset.value ? "default" : "outline"}
+                aria-pressed={(status ?? "all") === preset.value}
+                onClick={() =>
+                  updateSearch({ status: preset.value === "all" ? undefined : preset.value })
+                }
               >
                 {preset.label}
               </Button>
@@ -107,12 +126,12 @@ function AllPage() {
 
           <Select
             aria-label="Filter by type"
-            value={typeFilter}
+            value={type ?? ""}
             onChange={(event) => {
-              const value = event.target.value;
-              if (value === "" || value === "task" || value === "event" || value === "note") {
-                setTypeFilter(value);
-              }
+              const { value } = event.target;
+              updateSearch({
+                type: value === "task" || value === "event" || value === "note" ? value : undefined,
+              });
             }}
             className="h-8 w-auto"
           >
@@ -123,10 +142,10 @@ function AllPage() {
           </Select>
 
           <ViewFilters
-            areaId={areaId}
-            tagId={tagId}
-            onAreaChange={setAreaId}
-            onTagChange={setTagId}
+            areaId={areaId ?? ""}
+            tagId={tagId ?? ""}
+            onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
+            onTagChange={(next) => updateSearch({ tagId: next || undefined })}
             showClear={false}
           />
 
@@ -137,11 +156,13 @@ function AllPage() {
               size="sm"
               onClick={() => {
                 setSearchInput("");
-                setDebouncedQ("");
-                setStatusPreset("all");
-                setTypeFilter("");
-                setAreaId("");
-                setTagId("");
+                updateSearch({
+                  q: undefined,
+                  status: undefined,
+                  type: undefined,
+                  areaId: undefined,
+                  tagId: undefined,
+                });
               }}
             >
               <X className="size-3.5" />
@@ -160,23 +181,15 @@ function AllPage() {
       ) : null}
 
       {!isLoading && entries.length > 0 ? (
-        <div className="space-y-4 pb-4">
-          <ul className="divide-y border-b" aria-label="All entries">
-            {entries.map((entry) => (
-              <li key={entry.id}>
-                <EntryRow
-                  entry={entry}
-                  selected={entry.id === openEntryId}
-                  onSelect={(selected) => openEntry(selected.id)}
-                />
-              </li>
-            ))}
-          </ul>
-
-          {hasNextPage ? (
-            <LoadMoreButton isLoading={isFetchingNextPage} onLoadMore={() => fetchNextPage()} />
-          ) : null}
-        </div>
+        <EntryResults
+          entries={entries}
+          label="All entries"
+          openEntryId={openEntryId}
+          onOpenEntry={openEntry}
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+          onLoadMore={() => void fetchNextPage()}
+        />
       ) : null}
     </div>
   );

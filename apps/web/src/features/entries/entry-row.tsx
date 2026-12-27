@@ -1,20 +1,10 @@
 import { isDeadlineUrgent } from "@housekeeping/domain/entry";
-import {
-  AlertTriangle,
-  Ban,
-  Calendar,
-  Check,
-  Clock,
-  FileText,
-  Hourglass,
-  Sparkles,
-} from "lucide-react";
-import type { Entry, EntryStatus } from "@/core/api/generated/types.gen";
+import { AlertTriangle, Ban, Calendar, Clock, FileText, Hourglass, Sparkles } from "lucide-react";
+import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { formatDisplayDate, getLocalToday } from "./dates";
-import { useUpdateEntryMutation } from "./queries";
-import { QuickDatePopover } from "./quick-date-popover";
-import { useUndo } from "./use-undo";
+import { EntryDoneToggle, EntryRowActions } from "./entry-row-actions";
+import { useEntryRowPatch } from "./use-entry-row-patch";
 
 export interface EntryRowProps {
   entry: Entry;
@@ -23,23 +13,12 @@ export interface EntryRowProps {
 }
 
 export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRowProps>) {
-  const updateMutation = useUpdateEntryMutation();
-  const { showEntryUndo } = useUndo();
+  const { applyRowPatch, isPending } = useEntryRowPatch(entry);
   const today = getLocalToday();
   const isDone = entry.status === "done";
   const isDropped = entry.status === "dropped";
   const isWaiting = entry.status === "waiting";
   const isSomeday = entry.status === "someday";
-
-  async function applyRowPatch(
-    patch: Readonly<{ status?: EntryStatus; date?: string | null; time?: string | null }>,
-  ) {
-    const updated = await updateMutation.mutateAsync({
-      id: entry.id,
-      body: patch,
-    });
-    showEntryUndo({ entry, next: updated });
-  }
 
   return (
     <div
@@ -48,20 +27,9 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
         selected && "bg-secondary/60",
       )}
     >
-      <button
-        type="button"
-        aria-label={isDone ? `Reopen ${entry.title}` : `Mark ${entry.title} done`}
-        onClick={() => applyRowPatch({ status: isDone ? "open" : "done" })}
-        disabled={updateMutation.isPending}
-        className={cn(
-          "relative mt-0.5 hidden size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors after:absolute after:-inset-2.5 md:mt-0 md:flex",
-          isDone
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-input hover:border-primary",
-        )}
-      >
-        {isDone ? <Check className="size-3" /> : null}
-      </button>
+      <div className="hidden md:block">
+        <EntryDoneToggle entry={entry} isPending={isPending} onPatch={applyRowPatch} />
+      </div>
 
       <button
         type="button"
@@ -153,70 +121,8 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
         </div>
       </button>
 
-      <div className="hidden shrink-0 items-center gap-0.5 md:flex">
-        <QuickDatePopover
-          entryTitle={entry.title}
-          date={entry.date}
-          time={entry.time}
-          today={today}
-          disabled={updateMutation.isPending}
-          onApply={applyRowPatch}
-        />
-
-        <button
-          type="button"
-          title={isWaiting ? "Reopen from Waiting" : "Waiting"}
-          aria-label={
-            isWaiting ? `Reopen ${entry.title} from Waiting` : `Move ${entry.title} to Waiting`
-          }
-          aria-pressed={isWaiting}
-          disabled={updateMutation.isPending}
-          onClick={() => applyRowPatch({ status: isWaiting ? "open" : "waiting" })}
-          className={cn(
-            "rounded-md p-2 transition-colors disabled:opacity-50",
-            isWaiting
-              ? "bg-secondary text-secondary-foreground"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground",
-          )}
-        >
-          <Hourglass className="size-4" />
-        </button>
-
-        <button
-          type="button"
-          title={isSomeday ? "Reopen from Someday" : "Someday"}
-          aria-label={
-            isSomeday ? `Reopen ${entry.title} from Someday` : `Move ${entry.title} to Someday`
-          }
-          aria-pressed={isSomeday}
-          disabled={updateMutation.isPending}
-          onClick={() => applyRowPatch({ status: isSomeday ? "open" : "someday" })}
-          className={cn(
-            "rounded-md p-2 transition-colors disabled:opacity-50",
-            isSomeday
-              ? "bg-secondary text-secondary-foreground"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground",
-          )}
-        >
-          <Sparkles className="size-4" />
-        </button>
-
-        <button
-          type="button"
-          title={isDropped ? "Reopen" : "Drop"}
-          aria-label={isDropped ? `Reopen ${entry.title}` : `Drop ${entry.title}`}
-          aria-pressed={isDropped}
-          disabled={updateMutation.isPending}
-          onClick={() => applyRowPatch({ status: isDropped ? "open" : "dropped" })}
-          className={cn(
-            "rounded-md p-2 transition-colors disabled:opacity-50",
-            isDropped
-              ? "bg-muted text-foreground"
-              : "text-muted-foreground hover:bg-muted hover:text-destructive",
-          )}
-        >
-          <Ban className="size-4" />
-        </button>
+      <div className="hidden md:block">
+        <EntryRowActions entry={entry} isPending={isPending} onPatch={applyRowPatch} />
       </div>
     </div>
   );

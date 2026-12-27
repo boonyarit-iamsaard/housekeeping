@@ -1,28 +1,6 @@
 import { addCalendarMonths } from "@housekeeping/domain/entry";
-import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { localToday, signUpToToday } from "./helpers.ts";
-
-const API_ORIGIN = process.env.VITE_API_ORIGIN ?? "http://localhost:5000";
-
-async function seedEntries(page: Page, entries: readonly { title: string; date?: string }[]) {
-  await page.evaluate(
-    async ({ apiOrigin, payloads }) => {
-      for (const payload of payloads) {
-        const res = await fetch(`${apiOrigin}/v1/entries`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) {
-          throw new Error(`Failed to seed ${payload.title}: ${res.status}`);
-        }
-      }
-    },
-    { apiOrigin: API_ORIGIN, payloads: entries },
-  );
-}
+import { localToday, seedEntries, signUpToToday } from "./helpers.ts";
 
 test("Inbox past its page size: badge shows the true total and Load more reaches every entry", async ({
   page,
@@ -37,7 +15,7 @@ test("Inbox past its page size: badge shows the true total and Load more reaches
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
   await expect(mainNav.getByLabel("205 in Inbox")).toBeVisible();
 
-  const rows = page.getByRole("list", { name: "Inbox entries" }).locator("> li");
+  const rows = page.getByRole("table", { name: "Inbox entries" }).locator("tbody > tr");
   await expect(rows).toHaveCount(200);
   await expect(page.getByText("Backlog entry 1", { exact: true })).toHaveCount(0);
 

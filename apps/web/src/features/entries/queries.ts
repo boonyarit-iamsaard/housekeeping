@@ -32,6 +32,7 @@ import type {
   EntryCountsResponse,
   EntryListResponse,
   EntryType,
+  ListEntriesData,
   Tag,
   UpdateAreaRequest,
   UpdateEntryRequest,
@@ -48,8 +49,18 @@ export interface EntryFilterOptions {
   tagId?: string;
 }
 
+export type EntrySortColumn = NonNullable<NonNullable<ListEntriesData["query"]>["sort"]>;
+export type SortDirection = NonNullable<NonNullable<ListEntriesData["query"]>["direction"]>;
+
+export interface EntrySort {
+  column: EntrySortColumn;
+  direction: SortDirection;
+}
+
 export interface ViewQueryOptions extends EntryFilterOptions {
   today?: string;
+  /** Replaces the view's default order. */
+  sort?: EntrySort;
 }
 
 export interface FutureLogQueryOptions extends EntryFilterOptions {
@@ -81,6 +92,8 @@ export const entryKeys = {
       options.today ?? null,
       options.areaId ?? null,
       options.tagId ?? null,
+      options.sort?.column ?? null,
+      options.sort?.direction ?? null,
     ] as const,
   futureLog: ({
     today,
@@ -133,16 +146,19 @@ export function useEntriesQuery(view: EntryView, options: Readonly<ViewQueryOpti
     ReturnType<typeof entryKeys.view>,
     string | undefined
   >({
-    queryKey: entryKeys.view(view, { today, areaId: options.areaId, tagId: options.tagId }),
+    queryKey: entryKeys.view(view, { ...options, today }),
     initialPageParam: undefined,
     getNextPageParam: getNextCursor,
     select: flattenPages,
+    // Keeps the column header that was just used, and its focus, on screen.
+    placeholderData: keepPreviousData,
     queryFn: async ({ pageParam }) => {
       const response = await listEntries({
         client: getApiClient(),
         query: {
           view,
           ...(view === "today" || view === "stale" ? { today } : {}),
+          ...(options.sort ? { sort: options.sort.column, direction: options.sort.direction } : {}),
           ...(options.areaId ? { areaId: options.areaId } : {}),
           ...(options.tagId ? { tagId: options.tagId } : {}),
           ...(pageParam === undefined ? {} : { cursor: pageParam }),

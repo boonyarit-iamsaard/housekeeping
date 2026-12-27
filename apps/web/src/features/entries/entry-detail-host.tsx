@@ -60,7 +60,13 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
     activeSession !== null && isEntryDetailDraftDirty(activeSession.baseline, activeSession.draft);
 
   const blocker = useBlocker({
-    shouldBlockFn: () => isDirty && !bypassBlockRef.current,
+    // Sorting or filtering the list behind the details keeps the draft.
+    shouldBlockFn: ({ current, next }) =>
+      isDirty &&
+      !bypassBlockRef.current &&
+      (current.pathname !== next.pathname ||
+        !("entry" in next.search) ||
+        next.search.entry !== entryId),
     withResolver: true,
     enableBeforeUnload: isDirty,
   });

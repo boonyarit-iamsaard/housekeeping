@@ -87,7 +87,7 @@ test("tag suggestions and the date menu work by keyboard", async ({ page }) => {
   await detail.getByLabel("Add tag").press("Enter");
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
-  await expect(page.getByRole("listitem").filter({ hasText: "#errands" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "#errands" })).toBeVisible();
 
   await page.getByText("Second entry").click();
   await detail.getByLabel("Add tag").focus();
