@@ -76,7 +76,7 @@ test("a bulk Date change takes a day or a month, and Undo brings back Date and T
     { title: "Report", date: addCalendarDays(today, -1) },
   ]);
   await page.goto("/today");
-  const table = page.getByRole("table", { name: "Today entries" });
+  const list = page.getByRole("group", { name: "Today entries" });
   const bar = bulkActions(page);
   const toast = page.getByRole("status");
   const setDate = bar.getByRole("button", { name: "Set date of selected entries" });
@@ -95,8 +95,7 @@ test("a bulk Date change takes a day or a month, and Undo brings back Date and T
   await bar.getByRole("button", { name: "Apply" }).click();
   // The Report already had this Date; the Dentist moves and keeps its Time.
   await expect(toast).toContainText('Updated date for "Dentist"');
-  await expect(table.getByText("09:30")).toBeVisible();
-  await expect(table.getByText("1d overdue")).toHaveCount(2);
+  await expect(list.getByText("1 day overdue")).toHaveCount(2);
 
   await page.getByRole("checkbox", { name: "Select all loaded entries" }).check();
   await setDate.click();
@@ -107,8 +106,12 @@ test("a bulk Date change takes a day or a month, and Undo brings back Date and T
   await expect(page.getByText("Nothing planned for today.")).toBeVisible();
 
   await toast.getByRole("button", { name: "Undo" }).click();
-  await expect(table.locator("tbody > tr")).toHaveCount(2);
-  await expect(row(page, "Dentist").getByText("09:30")).toBeVisible();
+  await expect(list.locator("[data-entry-trigger]")).toHaveCount(2);
+  // The Time shows only on its day.
+  await list.getByText("Dentist").click();
+  await expect(
+    page.getByRole("complementary", { name: "Entry details" }).getByLabel("Time", { exact: true }),
+  ).toHaveValue("09:30");
 });
 
 test("a failed bulk change changes nothing, keeps the selection, and can be retried", async ({

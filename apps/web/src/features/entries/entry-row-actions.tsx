@@ -1,4 +1,4 @@
-import { Ban, Check, Cloud, Hourglass } from "lucide-react";
+import { Ban, Cloud, Hourglass } from "lucide-react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { getLocalToday } from "./dates";
@@ -9,26 +9,6 @@ export interface EntryRowActionProps {
   entry: Entry;
   isPending: boolean;
   onPatch: (patch: Readonly<EntryRowPatch>) => Promise<void>;
-}
-
-export function EntryDoneToggle({ entry, isPending, onPatch }: Readonly<EntryRowActionProps>) {
-  const isDone = entry.status === "done";
-  return (
-    <button
-      type="button"
-      aria-label={isDone ? `Reopen ${entry.title}` : `Mark ${entry.title} done`}
-      onClick={() => onPatch({ status: isDone ? "open" : "done" })}
-      disabled={isPending}
-      className={cn(
-        "relative flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors after:absolute after:-inset-2.5",
-        isDone
-          ? "border-primary bg-primary text-primary-foreground"
-          : "border-input hover:border-primary",
-      )}
-    >
-      {isDone ? <Check className="size-3" /> : null}
-    </button>
-  );
 }
 
 export function EntryRowActions({ entry, isPending, onPatch }: Readonly<EntryRowActionProps>) {

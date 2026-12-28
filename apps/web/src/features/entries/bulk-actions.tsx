@@ -1,4 +1,5 @@
 import { RotateCcw, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { useRef } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,8 @@ export interface BulkActionsProps {
   onApply: (patch: Readonly<BulkEntryPatch>) => Promise<void>;
   onRetry: () => Promise<void>;
   onClear: () => void;
+  /** The checkbox for every row, where no table header can hold it. */
+  selectAll?: ReactNode;
 }
 
 /** Stays in place with nothing selected, so that the first selection does not move the rows. */
@@ -27,6 +30,7 @@ export function BulkActions({
   onApply,
   onRetry,
   onClear,
+  selectAll,
 }: Readonly<BulkActionsProps>) {
   const barRef = useRef<HTMLDivElement>(null);
   const hasSelection = selected.length > 0;
@@ -52,6 +56,9 @@ export function BulkActions({
       className="@container sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-15 border-b bg-background px-6 py-2 outline-none"
     >
       <div className="flex min-h-8 flex-wrap items-center gap-1">
+        {selectAll === undefined ? null : (
+          <label className="-my-2 -ml-6 flex h-12 items-center pr-2 pl-6">{selectAll}</label>
+        )}
         <p
           aria-live="polite"
           aria-atomic="true"

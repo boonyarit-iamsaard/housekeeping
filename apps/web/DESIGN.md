@@ -46,15 +46,18 @@ Text meets 4.5:1 contrast. Control borders and focus rings meet 3:1.
 | Planned folder              | `folder-planned`         | `#ddd2f4` | `#7a67a2` |
 | Done today folder           | `folder-done`            | `#e4e1ea` | `#4c4757` |
 
-The folder tokens are for Today's folders, which are not built yet. Only the Stale count
-uses one, in light; in dark it uses `destructive`.
+The folder tokens color Today's folders. The Stale count shares the overdue one in light;
+in dark it uses `destructive`. `folder-done` is for the Done today folder, which is not
+built yet.
 
 ### Changed from the approved pictures
 
 - **Control border.** Light was `#a99fc0`, at most 2.5:1. Dark was `#7d7985`, 2.2:1 on a
   selected entry. The new values reach 3:1 on every surface, selected entries included.
-- **Selected entry, light.** Was `#f3effb`, drawn on a white sheet. Entries sit on the
-  lilac page today, where it was almost invisible.
+- **Selected entry, light.** Was `#f3effb`, drawn on a white sheet. Outside Today, entries
+  sit on the lilac page, where it was almost invisible.
+- **Folder tab text, dark.** White, because `foreground` reaches only 4.3:1 on the tabs.
+  White reaches 4.8:1.
 - **Destructive, muted fill.** The pictures gave no value, so these were chosen to fit.
 - **Stale count, dark.** Was `#f9d3d8`. It uses `destructive`, so late things share one red
   and no extra token is needed.
@@ -79,6 +82,8 @@ file is smaller.
 | Entry title, phone       | 16px / 26px           | 500     |
 | Entry title, table       | 14px / 22px           | 500     |
 | Entry title, desktop row | 14px / 20px, one line | 500     |
+| Entry title, Today       | 16px / 28px, one line | 500     |
+| Folder tab, row detail   | 14px / 20px           | 700     |
 | Button                   | 14px, 12px when small | 700     |
 | Field label              | 14px                  | 500     |
 | Navigation, sidebar      | 14px, active 700      | 600     |
@@ -95,6 +100,9 @@ with a title such as `เรื่องปั๊มน้ำรั่วที�
 The phone layout runs below 768px, with a bottom bar and sheets. From 768px up there is a
 208px sidebar, and Entry details dock beside the list when there is room.
 
+Today's folders are inset 12px on phones and 24px from 768px up. The wider gutter holds
+the selection checkboxes, so they never move the bullets.
+
 ## Elevation & Depth
 
 Surfaces differ by color, not shadow. Only things that float have a shadow: sheets,
@@ -108,9 +116,9 @@ bars match the surface they sit on.
 | ------ | ------------- | ------------------------------------------ |
 | 4px    | `rounded`     | Entries in a calendar month cell           |
 | 6px    | `rounded-sm`  | Menu options, focus outline of a title     |
-| 11px   | `rounded-md`  | Controls and navigation                    |
-| 14px   | `rounded-lg`  | Quick capture box, popovers, undo message  |
-| 16px   | `rounded-xl`  | Dialogs                                    |
+| 11px   | `rounded-md`  | Controls, navigation, a folder's sheet     |
+| 14px   | `rounded-lg`  | Quick capture box, popovers, undo, tab top |
+| 16px   | `rounded-xl`  | Dialogs, folder frame                      |
 | 18px   | `rounded-2xl` | Phone sheets, the add button, sign-in card |
 
 Chips and counts are fully round.
@@ -124,6 +132,25 @@ Chips and counts are fully round.
 - **Chips.** The `tint` utility: `secondary` in light. In dark, `selected` with normal text, so a chip does not
   outshine the primary button. A notice and the selected day on the phone calendar do the
   same, because dark `secondary` equals `primary` and the focus ring.
+- **Folders.** Only on Today: Overdue, Fixed, Planned, in that order. An empty folder is
+  not shown. The tab holds the name and the count, with a plus sign while more entries can
+  be loaded. Each tab stands one step further right, a third of the width on phones and a
+  quarter from 768px up. A 5px frame in the folder's color surrounds one sheet of rows.
+- **Today rows.** A bullet, a one-line title and the detail that matters in that folder:
+  days overdue, time, urgent Deadline, or else Waiting, Note, or the Area and Tags. Bold
+  details are pressing; muted ones are context, and phones leave them out. On phones a
+  warning icon marks a Deadline that shares the row with another detail. Rows are 38px high
+  with a mouse and at least 44px on touch. An open entry has the `selected` fill and a bold
+  title; a checked one has the fill alone.
+- **Row controls.** With a mouse, a row's checkbox and actions appear on hover or keyboard
+  focus, and all checkboxes stay while anything is selected. With a touch screen they
+  always show, below the title when the row is narrow. Phones have neither. In a narrow
+  list, the hover actions close up so that they cover less of the title.
+- **Bullets.** In every list, the bullet says what an entry is: a dot for a Task, a ring for
+  an Event, a dash for a Note, two bars for Waiting, a cross for Done, and the status icon
+  for Someday and Dropped. Status wins over type. The bullet is a button that marks the
+  entry Done or reopens it. It is drawn at 20px, with a 44px touch area (36px with a
+  mouse). Bullets are SVG shapes in the text color, never characters from a font.
 - **Calendar.** Days outside the month recede: half-strength `muted` in light, `card` in
   dark.
 - **Focus.** A 2px ring, 2px away from the control.

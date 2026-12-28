@@ -79,7 +79,7 @@ An optional date-only hard external cutoff where missing an **Entry** carries a 
 _Avoid_: Due Date
 
 **Fixed**:
-How an **Entry** sits on a day it cannot leave without a cost: an **Event** on its **Date**, an **Entry** with a **Time**, or any **Entry** on its **Deadline**.
+How an **Entry** sits on a day it cannot leave without a cost: an **Event** on its **Date**, an **Entry** with a **Time**, or any **Entry** on its **Deadline**. On Today, the Fixed folder also holds entries with an urgent **Deadline**, up to 7 days ahead, unless they are overdue.
 _Avoid_: Scheduled, Hard landscape
 
 **Planned**:

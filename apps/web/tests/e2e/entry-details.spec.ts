@@ -43,7 +43,7 @@ test("detail layouts adapt across 1280px docked, 768px overlay, and 390px sheet 
   await expect(page.getByText("Plan autumn trip")).toBeVisible();
 });
 
-test("phone rows omit inline status/re-date actions and move them into the bottom sheet", async ({
+test("phone rows keep the bullet and move status/re-date actions into the bottom sheet", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -54,7 +54,7 @@ test("phone rows omit inline status/re-date actions and move them into the botto
   await todayInput.press("Enter");
   await expect(page.getByText("Call dentist")).toBeVisible();
 
-  await expect(page.getByRole("button", { name: "Mark Call dentist done" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Mark Call dentist done" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Re-date Call dentist" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Move Call dentist to Waiting" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Move Call dentist to Someday" })).toBeHidden();

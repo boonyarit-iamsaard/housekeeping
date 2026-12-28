@@ -146,8 +146,8 @@ test("a Waiting entry with a past date shows in Today, marked as Waiting and not
 
   await page.reload();
   const row = page
-    .getByRole("table", { name: "Today entries" })
-    .getByRole("row")
+    .getByRole("list", { name: "Planned" })
+    .getByRole("listitem")
     .filter({ hasText: "Chase landlord" });
   await expect(row).toHaveCount(1);
   await expect(row.getByText("Waiting", { exact: true })).toBeVisible();

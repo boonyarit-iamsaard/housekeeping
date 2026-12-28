@@ -87,7 +87,7 @@ test("tag suggestions and the date menu work by keyboard", async ({ page }) => {
   await detail.getByLabel("Add tag").press("Enter");
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
-  await expect(page.getByRole("row").filter({ hasText: "#errands" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "#errands" })).toBeVisible();
 
   await page.getByText("Second entry").click();
   await detail.getByLabel("Add tag").focus();
@@ -139,17 +139,20 @@ test("rows stay readable at 768px and reachable behind the phone capture button"
 
   await page.setViewportSize({ width: 390, height: 500 });
   await page.goto("/today");
-  await page.getByRole("button", { name: new RegExp(names[0]) }).focus();
+  await page.getByRole("button", { name: `Mark ${names[0]} done` }).focus();
   for (const name of names) {
-    const rowButton = page.getByRole("button", { name: new RegExp(name) });
-    await expect(rowButton).toBeFocused();
-    const covered = await rowButton.evaluate((node) => {
-      const box = node.getBoundingClientRect();
-      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      return !node.contains(top);
-    });
-    expect(covered, `${name} is covered`).toBe(false);
-    await page.keyboard.press("Tab");
+    // Each row has two stops: its bullet, then its title.
+    for (const buttonName of [`Mark ${name} done`, name]) {
+      const rowButton = page.getByRole("button", { name: buttonName, exact: true });
+      await expect(rowButton).toBeFocused();
+      const covered = await rowButton.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return !node.contains(top);
+      });
+      expect(covered, `${buttonName} is covered`).toBe(false);
+      await page.keyboard.press("Tab");
+    }
   }
 });
 
