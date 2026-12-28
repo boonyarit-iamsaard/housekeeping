@@ -105,6 +105,34 @@ async function expectNearTop(page: Page) {
   }).toPass({ timeout: 5000 });
 }
 
+test("going back to Future Log keeps the place scrolled to, not the chosen month", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.clock.setFixedTime(NOW);
+  await signUpToToday(page, { prefix: "strip", name: "Strip Owner" });
+  await seedEntries(
+    page,
+    ["2026-05", "2026-08", "2026-10"].flatMap((date) =>
+      Array.from({ length: 12 }, (_, index) => ({ title: `Plan ${index}`, date })),
+    ),
+  );
+  await strip(page).getByRole("link", { name: "July 2026 in Future Log" }).click();
+  await expectNearTop(page);
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  const july = await scrollY();
+  await page.mouse.move(700, 500);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(scrollY).toBe(july + 300);
+
+  await page.getByRole("link", { name: "Today", exact: true }).click();
+  await expect(strip(page)).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "July 2026" })).toBeAttached();
+  // The router can record the position a few pixels before the wheel comes to rest.
+  await expect.poll(async () => Math.abs((await scrollY()) - (july + 300))).toBeLessThan(20);
+});
+
 test("a missing, invalid or unlisted month opens Future Log at the top", async ({ page }) => {
   await page.clock.setFixedTime(NOW);
   await signUpToToday(page, { prefix: "strip", name: "Strip Owner" });

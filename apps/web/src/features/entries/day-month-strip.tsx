@@ -14,13 +14,18 @@ const MONTH_OFFSETS = [1, 2, 3, 4, 5];
 const PHONE_MONTHS = 3;
 
 const CELL_CLASS =
-  "flex h-12 flex-col items-center justify-center rounded-md text-sm font-bold hover-only:md:h-9.5 @2xl:flex-row @2xl:gap-1.5";
+  "flex h-12 flex-col items-center justify-center rounded-md text-sm font-bold @xl:flex-row @xl:gap-1.5 hover-only:@xl:h-9.5";
 const LINK_CLASS = "transition-colors hover:bg-muted";
 
+interface DayMonthStripProps {
+  today: string;
+}
+
 /** Leads from Today to the next days in Calendar and the next months in Future Log. */
-export function DayMonthStrip({ today }: Readonly<{ today: string }>) {
+export function DayMonthStrip({ today }: Readonly<DayMonthStripProps>) {
   return (
     <nav aria-label="Days and months" className="@container">
+      {/* One column each: today, 3 days, and 3 months on phones or 5 from `md`. */}
       <ul className="grid grid-cols-7 gap-1.5 *:min-w-0 md:grid-cols-9">
         <li aria-current="date" className={cn(CELL_CLASS, "bg-primary text-primary-foreground")}>
           <span className="sr-only">{formatFullDayHeading(today)}, today</span>
@@ -51,7 +56,7 @@ export function DayMonthStrip({ today }: Readonly<{ today: string }>) {
                 // Future Log scrolls to the month itself, and the router would then scroll back up.
                 resetScroll={false}
                 aria-label={`${formatMonthHeading(month)} in Future Log`}
-                className={cn(CELL_CLASS, LINK_CLASS, "bg-card")}
+                className={cn(CELL_CLASS, LINK_CLASS, "surface-sheet-faint")}
               >
                 {formatMonthShort(month)}
               </Link>

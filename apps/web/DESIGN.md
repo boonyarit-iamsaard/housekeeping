@@ -134,9 +134,10 @@ Chips and counts are fully round.
   same, because dark `secondary` equals `primary` and the focus ring.
 - **Day and month strip.** Above quick capture on Today: today and the next three days, then
   the next five months, or three on phones. All cells are equally wide. Today is filled with
-  `primary` and is not a link; the other days have the sheet color and the months `card`, so
-  they recede. Cells have no border. They are 48px high on phones and touch screens and 38px
-  with a mouse. The weekday stands above the day number, or beside it when there is room.
+  `primary` and is not a link; the other days have the sheet color. The months have
+  `surface-sheet-faint`, the sheet color at 45% over the page, so they recede. Cells have no
+  border. The weekday (12px, 500) stands above the day number (14px, 700) in 48px cells. When
+  the strip is at least 576px wide it stands beside the number, and cells are 38px with a mouse.
 - **Future Log month.** The month chosen in the strip has a `tint` box around its heading,
   because the last months cannot scroll to the top.
 - **Folders.** Only on Today: Overdue, Fixed, Planned, Done today, in that order. An empty folder is
