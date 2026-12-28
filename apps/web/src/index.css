@@ -157,6 +157,11 @@
   background-color: var(--background);
 }
 
+/* Between the page and a sheet, for cells that recede beside sheet-colored ones. */
+@utility surface-sheet-faint {
+  background-color: color-mix(in srgb, light-dark(#ffffff, #342e49) 45%, transparent);
+}
+
 /* Dark `secondary` equals `primary` and the focus ring, so tinted boxes use `selected` there. */
 @utility tint {
   @apply bg-secondary text-secondary-foreground dark:bg-selected dark:text-foreground;

@@ -286,3 +286,34 @@ test("reopening details at once keeps focus in them", async ({ page }) => {
   await page.waitForTimeout(700);
   await expect(detail.getByLabel("Title")).toBeFocused();
 });
+
+test("opening and closing details keeps the place in a long list", async ({ page }) => {
+  await signUpToToday(page, { prefix: "detail-scroll", name: "Detail Scroll Owner" });
+  await seedEntries(
+    page,
+    Array.from({ length: 50 }, (_, index) => ({ title: `Errand ${index + 1}` })),
+  );
+  const scrollY = () => page.evaluate(() => window.scrollY);
+
+  for (const width of [1280, 768, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/inbox");
+    const row = page.getByText("Errand 20", { exact: true });
+    await row.scrollIntoViewIfNeeded();
+    const start = await scrollY();
+    expect(start).toBeGreaterThan(300);
+
+    await row.click();
+    const close = page.getByRole("button", { name: "Close entry details" });
+    await expect(close).toBeVisible();
+    expect(await scrollY()).toBe(start);
+
+    await close.click();
+    await expect(close).toHaveCount(0);
+    await expect(row).toBeInViewport();
+
+    await page.goBack();
+    await expect(close).toBeVisible();
+    await expect(row).toBeInViewport();
+  }
+});

@@ -61,6 +61,12 @@ export function formatMonthHeading(isoMonth: string): string {
   return formatIsoMonth(isoMonth, "long");
 }
 
+export function formatMonthShort(isoMonth: string): string {
+  return new Intl.DateTimeFormat(undefined, { month: "short" }).format(
+    toLocalDate(`${isoMonth}-01`),
+  );
+}
+
 export function formatWeekdayShort(isoDate: string): string {
   return new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(toLocalDate(isoDate));
 }

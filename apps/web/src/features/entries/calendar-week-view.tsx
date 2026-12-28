@@ -13,6 +13,7 @@ import { formatFullDayHeading, formatMonthHeading, formatWeekdayShort } from "./
 
 export interface CalendarWeekViewProps {
   today: string;
+  selectedDay: string;
   organized: OrganizedCalendarEntries<Entry>;
   openEntryId: string | undefined;
   /** Entries whose move is still being saved; they wait before moving again. */
@@ -32,6 +33,7 @@ function revealHeading(heading: HTMLElement | null) {
 
 export function CalendarWeekView({
   today,
+  selectedDay,
   organized,
   openEntryId,
   pendingMoves,
@@ -156,7 +158,7 @@ export function CalendarWeekView({
                 )}
               >
                 <div
-                  ref={day === today ? revealHeading : undefined}
+                  ref={day === selectedDay ? revealHeading : undefined}
                   className="sticky top-0 z-10 flex items-center justify-between border-b bg-background py-1.5 pl-2 pr-1"
                 >
                   <h3
