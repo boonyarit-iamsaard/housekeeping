@@ -177,11 +177,35 @@ Chips and counts are fully round.
   keyboard reaches them, and all checkboxes stay while anything is selected. With a touch screen they
   always show, below the title when the row is narrow. Phones have neither. In a narrow
   list, the hover actions close up so that they cover less of the title.
-- **Bullets.** In every list, the bullet says what an entry is: a dot for a Task, a ring for
-  an Event, a dash for a Note, two bars for Waiting, a cross for Done, and the status icon
-  for Someday and Dropped. Status wins over type. The bullet is a button that marks the
-  entry Done or reopens it. It is drawn at 20px, with a 44px touch area (36px with a
+- **Bullets.** In every list and the Entry details header, the bullet says what an entry
+  is: a dot for a Task, a ring for an Event, a dash for a Note, two bars for Waiting, a
+  hollow diamond for Someday, a cross for Done, and a slashed circle for Dropped. Status
+  wins over type. The bullet is a button that marks an entry Done, or reopens a closed
+  entry (Done or Dropped). It is drawn at 20px, with a 44px touch area (36px with a
   mouse). Bullets are SVG shapes in the text color, never characters from a font.
+  Navigation and action controls keep Lucide icons (`hourglass` for Waiting, `cloud` for
+  Someday, `check` for Done, `ban` for Dropped).
+- **Tables and lists.** Inbox, Waiting, Someday, Stale, and All place their rows inside a
+  raised `surface-sheet` container (`rounded-xl`, `border`, inset `12px` on phones and
+  below `1024px`, `24px` from `1024px` up). Outer containers never use `overflow-hidden`
+  so focus rings and 44px bullet hit areas are not clipped; first and last rows carry the
+  rounded corners instead. Desktop keeps the sticky `BulkActions` bar (`border-b`) with a
+  divider before `Set date` and exact `Done`, `Waiting`, `Someday`, `Dropped`, and
+  `Set date` labels. Closed entries use `muted-foreground` and strikethrough rather than
+  opacity. An open entry has the `selected` fill and a bold title; a checked one has the
+  fill alone. Stale age renders as a soft `folder-overdue` pill (`Stale (Nd)`) so it stays
+  distinct from red urgent `Deadline`s. Loading reserves the `BulkActions` height on
+  desktop with a sheet-shaped skeleton (`role="status"`). Empty states show a bold heading
+  and a muted hint. Errors use an inline `Alert`
+  (`role="alert"`) with `Retry`; pagination errors stay below the loaded sheet so rows
+  remain interactive.
+- **Filters.** View filter selects (`Area`, `Tag`, `Type`) are `40px` tall on phones and
+  `32px` on desktop. On All, the search box matches quick capture's rounded field with an
+  expanded `Clear search` hit area, and status presets (`All`, `Active`, `Done`, `Dropped`)
+  are rounded pills where the active preset uses `tint` with a subtle `primary/45` border
+  so it leads clearly in light and dark without outshining `+ New entry`. On phones, All
+  keeps Search and status pills visible and collapses `Type`, `Area`, and `Tag` behind a
+  `Filters` toggle with an active count badge.
 - **Calendar.** Days outside the month recede: half-strength `muted` in light, `card` in
   dark.
 - **Focus.** A 2px ring, 2px away from the control.

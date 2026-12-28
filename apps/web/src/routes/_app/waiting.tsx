@@ -20,6 +20,7 @@ function WaitingPage() {
       }}
       errorFallback="Could not load Waiting entries."
       emptyMessage="Nothing waiting right now."
+      emptyHint="Move an entry to Waiting when you are blocked on someone else."
       listAriaLabel="Waiting entries"
     />
   );

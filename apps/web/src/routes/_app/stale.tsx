@@ -17,7 +17,8 @@ function StalePage() {
       today={today}
       subtitle="Open tasks and events more than 7 days overdue. Re-date or drop them."
       errorFallback="Could not load Stale entries."
-      emptyMessage="No stale entries. Everything overdue is within 7 days."
+      emptyMessage="No stale entries."
+      emptyHint="Everything overdue is within 7 days."
       listAriaLabel="Stale entries"
     />
   );

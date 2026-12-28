@@ -13,8 +13,14 @@ export function LoadMoreButton({
 }: Readonly<LoadMoreButtonProps>) {
   return (
     <div className="flex justify-center">
-      <Button type="button" variant="outline" onClick={onLoadMore} disabled={isLoading}>
-        {isLoading ? "Loading more..." : label}
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-10 md:min-h-9"
+        onClick={onLoadMore}
+        disabled={isLoading}
+      >
+        {isLoading ? "Loading more…" : label}
       </Button>
     </div>
   );
