@@ -210,7 +210,7 @@ function CalendarPage() {
 
       {error ? (
         <CalendarAlertBanner
-          message={error instanceof Error ? error.message : "Could not load Calendar entries."}
+          message="Could not load Calendar entries."
           actionLabel="Retry"
           disabled={isFetching}
           onAction={() => void refetch()}

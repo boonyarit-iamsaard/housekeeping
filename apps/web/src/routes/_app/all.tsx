@@ -223,8 +223,7 @@ function AllPage() {
 
       {error !== null && !query.isFetchNextPageError ? (
         <ListLoadError
-          error={error}
-          fallback="Could not load entries."
+          message="Could not load entries."
           isFetching={query.isFetching}
           onRetry={() => void query.refetch()}
           className="mt-3"
@@ -257,8 +256,7 @@ function AllPage() {
           />
           {error !== null && query.isFetchNextPageError ? (
             <ListLoadError
-              error={error}
-              fallback="Could not load entries."
+              message="Could not load entries."
               isFetching={query.isFetching}
               onRetry={() => void query.fetchNextPage()}
               className="mb-4"

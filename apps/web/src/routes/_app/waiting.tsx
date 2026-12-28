@@ -18,7 +18,7 @@ function WaitingPage() {
         defaultStatus: "waiting",
         placeholder: "Add a waiting entry...",
       }}
-      errorFallback="Could not load Waiting entries."
+      errorMessage="Could not load Waiting entries."
       emptyMessage="Nothing waiting right now."
       emptyHint="Move an entry to Waiting when you are blocked on someone else."
       listAriaLabel="Waiting entries"

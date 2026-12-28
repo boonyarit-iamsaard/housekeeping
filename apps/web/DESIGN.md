@@ -78,6 +78,7 @@ file is smaller.
 | Screen heading           | 20px, from 768px up   | 800     |
 | Wordmark                 | 18px                  | 800     |
 | Panel or dialog heading  | 16–20px               | 800     |
+| Year in Future Log       | 18px / 28px           | 800     |
 | Section heading          | 14px / 20px           | 800     |
 | Entry title, phone       | 16px / 26px           | 500     |
 | Entry title, table       | 14px / 22px           | 500     |
@@ -115,7 +116,7 @@ bars match the surface they sit on.
 | Radius | Token         | Use                                        |
 | ------ | ------------- | ------------------------------------------ |
 | 4px    | `rounded`     | Entries in a calendar month cell           |
-| 6px    | `rounded-sm`  | Menu options, focus outline of a title     |
+| 6px    | `rounded-sm`  | Menu options, title focus, marked months   |
 | 11px   | `rounded-md`  | Controls, navigation, a folder's sheet     |
 | 14px   | `rounded-lg`  | Quick capture box, popovers, undo, tab top |
 | 16px   | `rounded-xl`  | Dialogs, folder frame                      |
@@ -158,8 +159,22 @@ Chips and counts are fully round.
   `surface-sheet-faint`, the sheet color at 45% over the page, so they recede. Cells have no
   border. The weekday (12px, 500) stands above the day number (14px, 700) in 48px cells. When
   the strip is at least 576px wide it stands beside the number, and cells are 38px with a mouse.
-- **Future Log month.** The month chosen in the strip has a `tint` box around its heading,
-  because the last months cannot scroll to the top.
+- **Future Log.** Each year is a heading with a muted entry count, above a grid of its
+  months with 8px gaps. The year stays pinned on `background` while its months scroll,
+  below the page header from 768px up and at the top on phones. The grid has four columns
+  when the list is at least 768px wide, two when it is narrower. A month with entries
+  spans the grid as a raised `surface-sheet` card (`rounded-xl`, `border`). Its name,
+  count and `Add` stand on `muted` at 55%, in a 208px rail beside the shared rows, or in a
+  44px bar above them when the list is narrow. An empty month is a 44px
+  `surface-sheet-faint` cell (`rounded-md`, no border) with a muted name, like the strip's
+  months; `Add` opens it into a full-width card to type in. When the list is narrower than
+  344px, these cells show only the plus icon of `Add`. Counts are plain muted numbers,
+  with a plus sign while more entries can be loaded. The current month's name is filled
+  with `primary`. The month chosen in the strip has a `tint` box, because the last months
+  cannot scroll to the top. Both boxes are `rounded-sm`. The years to jump to sit in a
+  grouped `surface-sheet` pill, as in Calendar. Insets follow the tables and lists.
+  Loading shows a card and four cells in outline (`role="status"`). With nothing to show,
+  a short hint stands above the months, which stay usable.
 - **Folders.** Only on Today: Overdue, Fixed, Planned, Done today, in that order. An empty folder is
   not shown. The tab holds the name and the count, with a plus sign while more entries can
   be loaded. Each tab stands one step further right, a third of the width on phones and a
@@ -197,8 +212,8 @@ Chips and counts are fully round.
   distinct from red urgent `Deadline`s. Loading reserves the `BulkActions` height on
   desktop with a sheet-shaped skeleton (`role="status"`). Empty states show a bold heading
   and a muted hint. Errors use an inline `Alert`
-  (`role="alert"`) with `Retry`; pagination errors stay below the loaded sheet so rows
-  remain interactive.
+  (`role="alert"`) that names what could not load, never raw server text, with `Retry`;
+  pagination errors stay below the loaded sheet so rows remain interactive.
 - **Filters.** View filter selects (`Area`, `Tag`, `Type`) are `40px` tall on phones and
   `32px` on desktop. On All, the search box matches quick capture's rounded field with an
   expanded `Clear search` hit area, and status presets (`All`, `Active`, `Done`, `Dropped`)

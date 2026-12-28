@@ -61,6 +61,8 @@ test("Future Log merges a month split across pages, and survives a failed Load m
     .getByRole("button", { name: laterMonth.slice(0, 4) });
   await expect(splitSection.locator("ul > li")).toHaveCount(2);
   await expect(note).toBeVisible();
+  // The rest of this month is on the next page, so its count is not final.
+  await expect(splitSection.getByText("2+ entries", { exact: true })).toBeVisible();
   await expect(laterYear).toHaveCount(0);
 
   // A failed page keeps the loaded timeline and leaves Load more available.
@@ -70,6 +72,9 @@ test("Future Log merges a month split across pages, and survives a failed Load m
   await failedRequest;
   await expect(loadMore).toBeEnabled({ timeout: 15_000 });
   await expect(splitSection.locator("ul > li")).toHaveCount(2);
+  const pageAlert = page.getByRole("alert");
+  await expect(pageAlert).toContainText("Could not load more Future Log entries.");
+  await expect(pageAlert.getByRole("button", { name: "Retry" })).toBeEnabled();
 
   failNextPage = false;
   await loadMore.click();
@@ -79,6 +84,7 @@ test("Future Log merges a month split across pages, and survives a failed Load m
     /Split two/,
     /Split three/,
   ]);
+  await expect(splitSection.getByText("3 entries", { exact: true })).toBeVisible();
   await expect(laterYear).toBeVisible();
   await expect(page.getByText("Far away")).toBeVisible();
   await expect(note).toHaveCount(0);

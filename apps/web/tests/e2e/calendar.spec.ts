@@ -261,7 +261,7 @@ test("calendar loads all pages and shows error with Retry when a page fails", as
 
   await page.goto("/calendar?mode=month");
   const alert = page.getByRole("alert");
-  await expect(alert).toBeVisible();
+  await expect(alert).toContainText("Could not load Calendar entries.");
   await expect(page.locator(`[data-calendar-day="${day}"]`)).toHaveCount(0);
 
   failSecondPage = false;

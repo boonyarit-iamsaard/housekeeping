@@ -14,7 +14,7 @@ function InboxPage() {
       search={Route.useSearch()}
       subtitle="Undated open entries awaiting triage."
       quickCapture={{ defaultDate: null, placeholder: "Capture a fleeting thought..." }}
-      errorFallback="Could not load Inbox."
+      errorMessage="Could not load Inbox."
       emptyMessage="Inbox is empty."
       emptyHint="Capture a thought above whenever something comes to mind."
       listAriaLabel="Inbox entries"
