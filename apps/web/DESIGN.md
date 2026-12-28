@@ -98,7 +98,7 @@ The phone layout runs below 768px, with a bottom bar and sheets. From 768px up t
 ## Elevation & Depth
 
 Surfaces differ by color, not shadow. Only things that float have a shadow: sheets,
-popovers, the undo message and the phone's add button. `surface-detail` and
+dialogs, popovers, the undo message and the phone's add button. `surface-detail` and
 `surface-sheet` also redefine `background` for everything inside them, so rows and sticky
 bars match the surface they sit on.
 
@@ -106,6 +106,7 @@ bars match the surface they sit on.
 
 | Radius | Token         | Use                                        |
 | ------ | ------------- | ------------------------------------------ |
+| 4px    | `rounded`     | Entries in a calendar month cell           |
 | 6px    | `rounded-sm`  | Menu options, focus outline of a title     |
 | 11px   | `rounded-md`  | Controls and navigation                    |
 | 14px   | `rounded-lg`  | Quick capture box, popovers, undo message  |
@@ -121,7 +122,8 @@ Chips and counts are fully round.
 - **Fields.** Sheet color with a control border, on every surface. Placeholders use muted
   text. A select has a muted chevron, inset as far as its text.
 - **Chips.** `secondary` in light. In dark, `selected` with normal text, so a chip does not
-  outshine the primary button.
+  outshine the primary button. A notice and the selected day on the phone calendar do the
+  same, because dark `secondary` equals `primary` and the focus ring.
 - **Calendar.** Days outside the month recede: half-strength `muted` in light, `card` in
   dark.
 - **Focus.** A 2px ring, 2px away from the control.

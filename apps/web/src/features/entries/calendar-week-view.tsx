@@ -23,7 +23,7 @@ export interface CalendarWeekViewProps {
 }
 
 const DROP_TARGET_CLASS =
-  "data-[drop=allowed]:outline-2 data-[drop=allowed]:-outline-offset-2 data-[drop=allowed]:outline-dashed data-[drop=allowed]:outline-primary/50 data-[drop=refused]:opacity-50 data-over:bg-secondary";
+  "data-[drop=allowed]:outline-2 data-[drop=allowed]:-outline-offset-2 data-[drop=allowed]:outline-dashed data-[drop=allowed]:outline-primary/50 data-[drop=refused]:opacity-50 data-over:bg-selected";
 
 /** On a tablet the board is wider than the window, so late-week days can start out of sight. */
 function revealHeading(heading: HTMLElement | null) {

@@ -127,7 +127,7 @@ export function QuickDatePopover({
         className={cn(
           "rounded-md [anchor-name:--date-menu] hover:bg-muted hover:text-foreground disabled:opacity-50",
           isBulk
-            ? "inline-flex h-8 items-center gap-1.5 whitespace-nowrap px-2 text-xs font-medium"
+            ? "inline-flex h-8 items-center gap-1.5 whitespace-nowrap px-2 text-xs font-bold"
             : "p-2 text-muted-foreground",
         )}
       >

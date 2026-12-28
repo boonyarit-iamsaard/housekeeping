@@ -60,7 +60,7 @@ export function CalendarEntryButton({
         variant === "cell" &&
           "rounded px-1.5 py-0.5 text-xs @max-[8rem]:flex-wrap @max-[8rem]:gap-y-0",
         variant === "card" && "flex-wrap gap-y-0.5 rounded-md border px-2 py-1.5 text-xs",
-        selected && "bg-selected outline outline-primary",
+        selected && "bg-selected ring ring-primary",
         !selected && entry.type === "event" && !closed && "bg-muted hover:bg-muted/70",
         !selected && (entry.type !== "event" || closed) && "hover:bg-muted",
         isDeadline && !closed && (urgentDeadline ? "text-destructive" : "text-foreground"),
