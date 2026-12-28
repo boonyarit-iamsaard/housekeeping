@@ -82,7 +82,9 @@ export function CalendarWeekView({
   }
 
   function renderCard(
-    appearance: Readonly<Pick<CalendarDayAppearance<Entry>, "entry" | "isDeadline" | "isDate">>,
+    appearance: Readonly<
+      Pick<CalendarDayAppearance<Entry>, "entry" | "kind" | "isDeadline" | "isDate">
+    >,
   ) {
     const { entry } = appearance;
     const draggable =
@@ -110,10 +112,10 @@ export function CalendarWeekView({
   }
 
   return (
-    <div className="@container min-h-0 flex-1">
+    <div className="@container min-h-0 flex-1 px-3 py-3 md:px-6">
       {/* The month lists sit beside the days, or above them when docked details take the width. */}
-      <div className="flex h-full flex-col @4xl:flex-row">
-        <div className="flex max-h-44 shrink-0 gap-4 overflow-y-auto border-b p-3 @4xl:max-h-none @4xl:w-52 @4xl:flex-col @4xl:border-b-0 @4xl:border-r">
+      <div className="surface-sheet flex h-full flex-col rounded-xl border @4xl:flex-row">
+        <div className="flex max-h-44 shrink-0 gap-4 overflow-y-auto rounded-t-xl border-b bg-card p-3 @4xl:max-h-none @4xl:w-52 @4xl:flex-col @4xl:rounded-l-xl @4xl:rounded-tr-none @4xl:border-b-0 @4xl:border-r">
           {[...organized.byMonth].map(([month, entries]) => {
             const heading = `Any day in ${formatMonthHeading(month)}`;
             return (
@@ -128,12 +130,14 @@ export function CalendarWeekView({
                 )}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <h3 className="text-xs font-medium text-muted-foreground">{heading}</h3>
+                  <h3 className="text-xs font-bold text-muted-foreground">{heading}</h3>
                   <CalendarAddButton date={month} onAdd={onAddEntry} />
                 </div>
                 {entries.length > 0 ? (
-                  <ul className="space-y-1">
-                    {entries.map((entry) => renderCard({ entry, isDeadline: false, isDate: true }))}
+                  <ul className="space-y-1.5">
+                    {entries.map((entry) =>
+                      renderCard({ entry, kind: "planned", isDeadline: false, isDate: true }),
+                    )}
                   </ul>
                 ) : (
                   <p className="text-xs text-muted-foreground">Nothing planned</p>
@@ -144,7 +148,7 @@ export function CalendarWeekView({
         </div>
 
         {/* Scroll padding keeps a focused entry clear of the sticky day headings. */}
-        <div className="min-h-0 min-w-0 flex-1 scroll-pt-12 overflow-auto">
+        <div className="min-h-0 min-w-0 flex-1 scroll-pt-12 overflow-auto rounded-b-xl @4xl:rounded-r-xl @4xl:rounded-bl-none">
           <div className="grid min-h-full min-w-[38.5rem] grid-cols-7 grid-rows-[auto_auto_auto_auto_1fr]">
             {[...organized.byDay].map(([day, { fixed, planned }], index) => (
               <div
@@ -159,7 +163,10 @@ export function CalendarWeekView({
               >
                 <div
                   ref={day === selectedDay ? revealHeading : undefined}
-                  className="sticky top-0 z-10 flex items-center justify-between border-b bg-background py-1.5 pl-2 pr-1"
+                  className={cn(
+                    "sticky top-0 z-10 flex items-center justify-between border-b bg-background py-1.5 pl-2 pr-1",
+                    day === today && "bg-selected/50",
+                  )}
                 >
                   <h3
                     aria-label={formatFullDayHeading(day)}
@@ -168,26 +175,29 @@ export function CalendarWeekView({
                   >
                     <span
                       className={cn(
-                        "flex size-7 items-center justify-center rounded-full text-sm font-semibold",
+                        "flex size-7 items-center justify-center rounded-full text-sm font-bold",
                         day === today && "bg-primary text-primary-foreground",
+                        day === selectedDay && day !== today && "tint",
                       )}
                     >
                       {Number(day.slice(8))}
                     </span>
-                    <span className="text-xs text-muted-foreground">{formatWeekdayShort(day)}</span>
+                    <span className="text-xs font-semibold text-muted-foreground">
+                      {formatWeekdayShort(day)}
+                    </span>
                   </h3>
                   <CalendarAddButton date={day} onAdd={onAddEntry} />
                 </div>
-                <div className="row-start-2 row-end-4 grid min-h-20 grid-cols-1 grid-rows-subgrid border-b bg-card px-1.5 pb-2">
+                <div className="row-start-2 row-end-4 grid min-h-24 grid-cols-1 grid-rows-subgrid border-b bg-folder-fixed/15 px-1.5 pb-2 dark:bg-folder-fixed/10">
                   {fixed.length > 0 ? (
-                    <ul aria-label={`${day} Fixed`} className="row-start-2 space-y-1">
+                    <ul aria-label={`${day} Fixed`} className="row-start-2 space-y-1.5">
                       {fixed.map(renderCard)}
                     </ul>
                   ) : null}
                 </div>
-                <div className="row-start-4 row-end-6 grid min-h-20 grid-cols-1 grid-rows-subgrid px-1.5 pb-2">
+                <div className="row-start-4 row-end-6 grid min-h-24 grid-cols-1 grid-rows-subgrid px-1.5 pb-2">
                   {planned.length > 0 ? (
-                    <ul aria-label={`${day} Planned`} className="row-start-2 space-y-1">
+                    <ul aria-label={`${day} Planned`} className="row-start-2 space-y-1.5">
                       {planned.map(renderCard)}
                     </ul>
                   ) : null}
@@ -197,19 +207,26 @@ export function CalendarWeekView({
 
             {/* One visible label per band; each day's list carries its own accessible name. */}
             {[
-              { label: "Fixed", row: "row-start-2" },
-              { label: "Planned", row: "row-start-4" },
-            ].map(({ label, row }) => (
-              <span
+              { label: "Fixed", row: "row-start-2", color: "bg-folder-fixed" },
+              { label: "Planned", row: "row-start-4", color: "bg-folder-planned" },
+            ].map(({ label, row, color }) => (
+              <div
                 key={label}
                 aria-hidden="true"
                 className={cn(
-                  "pointer-events-none sticky left-0 col-span-full justify-self-start px-2 py-1.5 text-xs font-medium text-muted-foreground",
+                  "pointer-events-none sticky left-0 col-span-full justify-self-start px-2 py-1.5",
                   row,
                 )}
               >
-                {label}
-              </span>
+                <span
+                  className={cn(
+                    "inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold text-folder-foreground",
+                    color,
+                  )}
+                >
+                  {label}
+                </span>
+              </div>
             ))}
           </div>
         </div>
