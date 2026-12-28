@@ -188,7 +188,7 @@ function FutureLogPage() {
                     <h2 className="text-lg font-extrabold">{year}</h2>
                     {yearCount > 0 ? (
                       <p className="text-xs text-muted-foreground">
-                        {formatEntryCount(yearCount, isPartial)}
+                        {formatEntryCount({ count: yearCount, isPartial })}
                       </p>
                     ) : null}
                   </div>
@@ -241,7 +241,10 @@ function FutureLogPage() {
   );
 }
 
-function formatEntryCount(count: number, isPartial: boolean): string {
+function formatEntryCount({
+  count,
+  isPartial,
+}: Readonly<{ count: number; isPartial: boolean }>): string {
   return `${count}${isPartial ? "+" : ""} ${count === 1 && !isPartial ? "entry" : "entries"}`;
 }
 
@@ -299,7 +302,7 @@ function FutureLogMonth({
             tabIndex={-1}
             aria-label={heading}
             // Late months cannot scroll all the way up, so the chosen one is marked too.
-            aria-current={currentMark(isCurrent, isTarget)}
+            aria-current={ariaCurrentValue({ isCurrent, isTarget })}
             className={cn(
               "truncate rounded-sm text-sm/6 font-extrabold",
               !isCard && "font-bold text-muted-foreground",
@@ -312,10 +315,12 @@ function FutureLogMonth({
           </h3>
           {hasEntries ? (
             <p className="ml-1 text-xs font-bold text-muted-foreground">
-              {entries.length}
-              {isPartial ? "+" : null}
+              <span aria-hidden="true">
+                {entries.length}
+                {isPartial ? "+" : null}
+              </span>
               <span className="sr-only">
-                {entries.length === 1 && !isPartial ? " entry" : " entries"}
+                {formatEntryCount({ count: entries.length, isPartial })}
               </span>
             </p>
           ) : (
@@ -392,7 +397,10 @@ function FutureLogMonth({
   );
 }
 
-function currentMark(isCurrent: boolean, isTarget: boolean) {
+function ariaCurrentValue({
+  isCurrent,
+  isTarget,
+}: Readonly<Pick<FutureLogMonthProps, "isCurrent" | "isTarget">>) {
   if (isCurrent) {
     return "date";
   }

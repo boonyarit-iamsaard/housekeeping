@@ -223,7 +223,8 @@ test("future log counts entries by year and month, and marks the current month",
   ]);
   await page.goto("/future-log");
 
-  await expect(page.locator('[data-year="2026"]').getByText("1 entry").first()).toBeVisible();
+  const heading2026 = page.getByRole("heading", { name: "2026", exact: true });
+  await expect(heading2026.locator("..")).toContainText("1 entry");
   await expect(page.locator('[data-year="2027"]').getByText("3 entries")).toBeVisible();
   const february = page.locator('section[data-month="2027-02"]');
   await expect(february.getByText("2 entries", { exact: true })).toBeVisible();
