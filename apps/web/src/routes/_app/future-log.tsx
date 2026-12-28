@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { useEscapeLayer } from "@/core/ui/escape-stack";
-import { formatMonthHeading, getLocalToday } from "@/features/entries/dates";
+import { formatMonthHeading, formatMonthName, getLocalToday } from "@/features/entries/dates";
 import { EntryRow } from "@/features/entries/entry-row";
 import { LoadMoreButton } from "@/features/entries/load-more-button";
 import { useFutureLogEntriesQuery } from "@/features/entries/queries";
@@ -15,7 +15,7 @@ import { useOpenEntry } from "@/features/entries/use-open-entry";
 import { ViewFilters } from "@/features/entries/view-filters";
 import type { ViewFilterSearch } from "@/features/entries/view-search";
 import { validateViewFilterSearch } from "@/features/entries/view-search";
-import { ViewStatus } from "@/features/entries/view-status";
+import { ListLoadError } from "@/features/entries/view-status";
 
 export interface FutureLogSearch extends ViewFilterSearch {
   /** The month to scroll to (`YYYY-MM`). */
@@ -43,13 +43,9 @@ function FutureLogPage() {
   const [addingMonth, setAddingMonth] = useState<string | null>(null);
   const { openEntryId, openEntry } = useOpenEntry();
 
-  const { data, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useFutureLogEntriesQuery({
-      today,
-      includeClosed,
-      areaId,
-      tagId,
-    });
+  const query = useFutureLogEntriesQuery({ today, includeClosed, areaId, tagId });
+  const { data, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const hasActiveFilters = areaId !== undefined || tagId !== undefined;
 
   function updateSearch(patch: Readonly<ViewFilterSearch>) {
     void navigate({ search: (prev) => ({ ...prev, ...patch }) });
@@ -87,6 +83,9 @@ function FutureLogPage() {
     return { entriesByMonth: byMonth, yearGroups: groups };
   }, [today, data]);
 
+  // Pages come in date order, so everything from the last loaded month on may have more entries.
+  const partialFrom = hasNextPage ? data?.at(-1)?.date?.slice(0, 7) : undefined;
+
   const hasLoaded = data !== undefined;
   useEffect(() => {
     if (!hasLoaded || targetMonth === undefined) {
@@ -107,159 +106,329 @@ function FutureLogPage() {
 
   return (
     <div>
-      <div className="space-y-4 border-b px-4 pb-4 md:px-6 md:pt-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            Upcoming months and future years, ordered chronologically.
-          </p>
+      <div className="flex flex-wrap items-center gap-2 px-3 pt-1 *:min-w-0 md:pt-4 lg:px-6">
+        <nav
+          aria-label="Jump to year"
+          className="surface-sheet flex flex-wrap items-center gap-0.5 rounded-md border p-0.5 max-md:w-full"
+        >
+          {yearGroups.map(({ year }) => (
+            <Button
+              key={year}
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="min-h-10 flex-1 rounded-sm md:h-7 md:min-h-7"
+              disabled={!hasLoaded}
+              onClick={() => handleJumpToYear(year)}
+            >
+              {year}
+            </Button>
+          ))}
+        </nav>
 
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={includeClosed}
-              onChange={(event) => setIncludeClosed(event.target.checked)}
-              className="size-4 accent-primary"
-            />
-            <span>Show Done &amp; Dropped</span>
-          </label>
+        <div className="max-md:w-full">
+          <ViewFilters
+            areaId={areaId ?? ""}
+            tagId={tagId ?? ""}
+            onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
+            onTagChange={(next) => updateSearch({ tagId: next || undefined })}
+            // A long Area or Tag name must not push the toolbar onto more lines.
+            selectClassName="max-md:flex-1 max-md:basis-32 md:max-w-40"
+          />
         </div>
 
-        {yearGroups.length > 0 ? (
-          <nav aria-label="Jump to year" className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs text-muted-foreground">Jump to year</span>
-            {yearGroups.map(({ year }) => (
-              <Button
-                key={year}
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleJumpToYear(year)}
-              >
-                {year}
-              </Button>
-            ))}
-          </nav>
-        ) : null}
-
-        <ViewFilters
-          areaId={areaId ?? ""}
-          tagId={tagId ?? ""}
-          onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
-          onTagChange={(next) => updateSearch({ tagId: next || undefined })}
-        />
+        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm max-md:w-full md:min-h-8 lg:ml-auto">
+          <input
+            type="checkbox"
+            checked={includeClosed}
+            onChange={(event) => setIncludeClosed(event.target.checked)}
+            className="size-4 accent-primary"
+          />
+          <span>Show Done &amp; Dropped</span>
+        </label>
       </div>
 
-      <ViewStatus
-        error={error}
-        errorFallback="Could not load Future Log entries."
-        isLoading={isLoading}
-      />
+      {error !== null && !query.isFetchNextPageError ? (
+        <ListLoadError
+          error={error}
+          fallback="Could not load Future Log entries."
+          isFetching={query.isFetching}
+          onRetry={() => void query.refetch()}
+          className="mt-3"
+        />
+      ) : null}
+      {isLoading ? <FutureLogSkeleton /> : null}
 
       {data !== undefined ? (
-        <div className="pb-4">
-          {yearGroups.map(({ year, months }) => (
-            <div key={year} id={`future-log-year-${year}`} data-year={year}>
-              <h2 className="border-b bg-card px-4 py-2 text-sm font-extrabold text-muted-foreground md:px-6">
-                {year}
-              </h2>
-
-              {months.map((month) => {
-                const heading = formatMonthHeading(month);
-                const monthEntries = entriesByMonth.get(month) ?? [];
-                const isAdding = addingMonth === month;
-
-                return (
-                  <section
-                    key={month}
-                    aria-labelledby={`month-heading-${month}`}
-                    data-month={month}
-                    className="border-b xl:grid xl:grid-cols-[14rem_1fr]"
-                  >
-                    <div className="flex items-center justify-between gap-2 self-start px-4 py-1.5 md:px-6 xl:pr-2">
-                      <h3
-                        id={`month-heading-${month}`}
-                        tabIndex={-1}
-                        // Late months cannot scroll all the way up, so the chosen one is marked too.
-                        aria-current={month === targetMonth ? "true" : undefined}
-                        className={cn(
-                          "rounded-sm text-sm font-extrabold",
-                          month === targetMonth && "tint -mx-2 px-2 py-0.5",
-                        )}
-                      >
-                        {heading}
-                      </h3>
-
-                      <Button
-                        type="button"
-                        variant={isAdding ? "secondary" : "ghost"}
-                        size="sm"
-                        aria-label={`Add entry to ${heading}`}
-                        aria-expanded={isAdding}
-                        onClick={() => setAddingMonth(isAdding ? null : month)}
-                      >
-                        <Plus className="size-4" />
-                        Add
-                      </Button>
-                    </div>
-
-                    <div className="min-w-0">
-                      {isAdding ? (
-                        <div className="space-y-2 px-4 py-3 md:px-6">
-                          <QuickCapture
-                            key={month}
-                            defaultDate={month}
-                            filter={{ areaId, tagId }}
-                            placeholder={`Add an entry for ${heading}...`}
-                            autoFocus
-                          />
-                          <div className="flex justify-end">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setAddingMonth(null)}
-                            >
-                              Cancel
-                            </Button>
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {monthEntries.length > 0 ? (
-                        <ul className="divide-y" aria-label={`${heading} entries`}>
-                          {monthEntries.map((entry) => (
-                            <li key={entry.id}>
-                              <EntryRow
-                                entry={entry}
-                                selected={entry.id === openEntryId}
-                                onSelect={(selected) => openEntry(selected.id)}
-                              />
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                      {monthEntries.length === 0 && !isAdding ? (
-                        <p className="px-4 pb-3 text-sm text-muted-foreground md:px-6 xl:py-2.5">
-                          No entries planned.
-                        </p>
-                      ) : null}
-                    </div>
-                  </section>
-                );
-              })}
+        <div className="px-3 pb-8 lg:px-6">
+          {data.length === 0 && !query.isPlaceholderData ? (
+            <div className="px-1 pt-6 text-sm text-muted-foreground">
+              <p className="font-bold text-foreground">
+                {hasActiveFilters ? "No entries match your filters." : "Nothing planned yet."}
+              </p>
+              <p>
+                {hasActiveFilters
+                  ? "Clear the filters to see the rest of Future Log."
+                  : "Add an entry to any month below."}
+              </p>
             </div>
-          ))}
+          ) : null}
+
+          <div className="@container">
+            {yearGroups.map(({ year, months }) => {
+              const yearCount = months.reduce(
+                (count, month) => count + (entriesByMonth.get(month)?.length ?? 0),
+                0,
+              );
+              const isPartial = partialFrom !== undefined && year >= partialFrom.slice(0, 4);
+
+              return (
+                <div key={year} id={`future-log-year-${year}`} data-year={year}>
+                  <div className="flex items-baseline gap-2.5 px-1 pb-2 pt-6">
+                    <h2 className="text-lg font-extrabold">{year}</h2>
+                    {yearCount > 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        {formatEntryCount(yearCount, isPartial)}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 *:min-w-0 @3xl:grid-cols-4">
+                    {months.map((month) => (
+                      <FutureLogMonth
+                        key={month}
+                        month={month}
+                        entries={entriesByMonth.get(month) ?? []}
+                        isPartial={partialFrom !== undefined && month >= partialFrom}
+                        isCurrent={month === today.slice(0, 7)}
+                        isTarget={month === targetMonth}
+                        isAdding={month === addingMonth}
+                        onAddingChange={(isAdding) => setAddingMonth(isAdding ? month : null)}
+                        filter={{ areaId, tagId }}
+                        openEntryId={openEntryId}
+                        onOpenEntry={openEntry}
+                      />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
 
           {hasNextPage ? (
-            <div className="space-y-2 pt-4">
+            <div className="space-y-2 pt-6">
               <p className="text-center text-xs text-muted-foreground">
                 More upcoming entries exist — load more to see later months.
               </p>
-              <LoadMoreButton isLoading={isFetchingNextPage} onLoadMore={() => fetchNextPage()} />
+              <LoadMoreButton
+                isLoading={isFetchingNextPage}
+                onLoadMore={() => void fetchNextPage()}
+              />
             </div>
           ) : null}
         </div>
       ) : null}
+      {error !== null && query.isFetchNextPageError ? (
+        <ListLoadError
+          error={error}
+          fallback="Could not load more Future Log entries."
+          isFetching={query.isFetching}
+          onRetry={() => void fetchNextPage()}
+          className="mb-4"
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function formatEntryCount(count: number, isPartial: boolean): string {
+  return `${count}${isPartial ? "+" : ""} ${count === 1 && !isPartial ? "entry" : "entries"}`;
+}
+
+interface FutureLogMonthProps {
+  month: string;
+  entries: readonly Entry[];
+  /** More of this month's entries may be on a page that is not loaded yet. */
+  isPartial: boolean;
+  isCurrent: boolean;
+  /** The month chosen in the address. */
+  isTarget: boolean;
+  isAdding: boolean;
+  onAddingChange: (isAdding: boolean) => void;
+  filter: Readonly<ViewFilterSearch>;
+  openEntryId: string | undefined;
+  onOpenEntry: (entryId: string) => void;
+}
+
+/** A raised card with its entries, or a small faint cell while the month is empty. */
+function FutureLogMonth({
+  month,
+  entries,
+  isPartial,
+  isCurrent,
+  isTarget,
+  isAdding,
+  onAddingChange,
+  filter,
+  openEntryId,
+  onOpenEntry,
+}: Readonly<FutureLogMonthProps>) {
+  const heading = formatMonthHeading(month);
+  const hasEntries = entries.length > 0;
+  const isCard = hasEntries || isAdding;
+
+  return (
+    <section
+      aria-labelledby={`month-heading-${month}`}
+      data-month={month}
+      className={
+        isCard
+          ? "surface-sheet col-span-full rounded-xl border @3xl:grid @3xl:grid-cols-[13rem_1fr]"
+          : "surface-sheet-faint rounded-md"
+      }
+    >
+      <div
+        className={cn(
+          isCard &&
+            "rounded-t-xl border-b bg-muted/55 @3xl:rounded-l-xl @3xl:rounded-tr-none @3xl:border-b-0 @3xl:border-r",
+        )}
+      >
+        <div className="flex h-11 items-center gap-1 pl-4 pr-1.5">
+          <h3
+            id={`month-heading-${month}`}
+            tabIndex={-1}
+            aria-label={heading}
+            // Late months cannot scroll all the way up, so the chosen one is marked too.
+            aria-current={currentMark(isCurrent, isTarget)}
+            className={cn(
+              "truncate rounded-sm text-sm/6 font-extrabold",
+              !isCard && "font-bold text-muted-foreground",
+              (isCurrent || isTarget) && "-ml-2 px-2",
+              isTarget && !isCurrent && "tint",
+              isCurrent && "bg-primary text-primary-foreground",
+            )}
+          >
+            {formatMonthName(month)}
+          </h3>
+          {hasEntries ? (
+            <p className="ml-1 text-xs font-bold text-muted-foreground">
+              {entries.length}
+              {isPartial ? "+" : null}
+              <span className="sr-only">
+                {entries.length === 1 && !isPartial ? " entry" : " entries"}
+              </span>
+            </p>
+          ) : (
+            <p className="sr-only">{isPartial ? "Entries not loaded yet" : "No entries planned"}</p>
+          )}
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={cn(
+              "ml-auto min-h-10 shrink-0 gap-1 px-2.5 md:min-h-8",
+              !isCard && "text-muted-foreground",
+              isAdding && "tint hover:bg-secondary dark:hover:bg-selected",
+            )}
+            aria-label={`Add entry to ${heading}`}
+            aria-expanded={isAdding}
+            onClick={() => onAddingChange(!isAdding)}
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            {/* Two cells beside each other on small phones have no room for the word. */}
+            <span className={cn(!isCard && "@max-[21.5rem]:hidden")}>Add</span>
+          </Button>
+        </div>
+      </div>
+
+      {isCard ? (
+        <div className="min-w-0">
+          {isAdding ? (
+            <div className={cn("space-y-2 px-4 py-3 md:px-6", hasEntries && "border-b")}>
+              <QuickCapture
+                defaultDate={month}
+                filter={filter}
+                placeholder={`Add an entry for ${heading}...`}
+                autoFocus
+              />
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-10 md:min-h-8"
+                  onClick={() => onAddingChange(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {hasEntries ? (
+            <ul className="divide-y" aria-label={`${heading} entries`}>
+              {entries.map((entry) => (
+                <li
+                  key={entry.id}
+                  // The rows carry the card's corners, because clipping it would cut focus rings.
+                  className={cn(
+                    "last:*:rounded-b-xl @3xl:last:*:rounded-bl-none",
+                    !isAdding && "@3xl:first:*:rounded-tr-xl",
+                  )}
+                >
+                  <EntryRow
+                    entry={entry}
+                    selected={entry.id === openEntryId}
+                    onSelect={(selected) => onOpenEntry(selected.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function currentMark(isCurrent: boolean, isTarget: boolean) {
+  if (isCurrent) {
+    return "date";
+  }
+  return isTarget ? "true" : undefined;
+}
+
+/** The outline of one year, so that the first months do not move the page much. */
+function FutureLogSkeleton() {
+  return (
+    <div role="status" className="px-3 lg:px-6">
+      <span className="sr-only">Loading Future Log</span>
+      <div className="@container">
+        <div className="px-1 pb-2 pt-6">
+          <div className="my-1.5 h-4 w-14 rounded-full bg-muted" />
+        </div>
+        <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-4">
+          <div className="surface-sheet col-span-full rounded-xl border @3xl:grid @3xl:grid-cols-[13rem_1fr]">
+            <div className="flex h-11 items-center rounded-t-xl border-b bg-muted/55 pl-4 @3xl:h-auto @3xl:items-start @3xl:pt-4 @3xl:rounded-l-xl @3xl:rounded-tr-none @3xl:border-b-0 @3xl:border-r">
+              <div className="h-3 w-20 rounded-full bg-muted" />
+            </div>
+            <div className="divide-y">
+              {["w-3/5", "w-2/5", "w-1/2"].map((width) => (
+                <div key={width} className="flex h-14 items-center gap-4 px-4 md:h-11 md:px-6">
+                  <div className="size-3 rounded-full bg-muted" />
+                  <div className={cn("h-3 rounded-full bg-muted", width)} />
+                </div>
+              ))}
+            </div>
+          </div>
+          {[1, 2, 3, 4].map((cell) => (
+            <div key={cell} className="surface-sheet-faint flex h-11 items-center rounded-md pl-4">
+              <div className="h-3 w-16 rounded-full bg-muted" />
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

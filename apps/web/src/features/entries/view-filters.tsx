@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { cn } from "@/core/ui/cn";
 import { useAreasQuery, useTagsQuery } from "./queries";
 
 export interface ViewFiltersProps {
@@ -9,6 +10,7 @@ export interface ViewFiltersProps {
   onAreaChange: (areaId: string) => void;
   onTagChange: (tagId: string) => void;
   showClear?: boolean;
+  selectClassName?: string;
 }
 
 export function ViewFilters({
@@ -17,6 +19,7 @@ export function ViewFilters({
   onAreaChange,
   onTagChange,
   showClear = true,
+  selectClassName,
 }: Readonly<ViewFiltersProps>) {
   const { data: areas = [] } = useAreasQuery();
   const { data: tags = [] } = useTagsQuery();
@@ -28,7 +31,7 @@ export function ViewFilters({
         aria-label="Filter by area"
         value={areaId}
         onChange={(event) => onAreaChange(event.target.value)}
-        className="h-10 w-auto md:h-8"
+        className={cn("h-10 w-auto md:h-8", selectClassName)}
       >
         <option value="">All areas</option>
         {areas.map((area) => (
@@ -42,7 +45,7 @@ export function ViewFilters({
         aria-label="Filter by tag"
         value={tagId}
         onChange={(event) => onTagChange(event.target.value)}
-        className="h-10 w-auto md:h-8"
+        className={cn("h-10 w-auto md:h-8", selectClassName)}
       >
         <option value="">All tags</option>
         {tags.map((tag) => (

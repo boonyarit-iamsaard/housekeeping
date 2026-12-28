@@ -209,3 +209,97 @@ test("stacked Escape dismisses only the topmost overlay across Future Log, detai
   await page.keyboard.press("Escape");
   await expect(captureDialog).toBeHidden();
 });
+
+test("future log counts entries by year and month, and marks the current month", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 10, 18, 10));
+  await signUpToToday(page, { prefix: "future-log", name: "Future Log Owner" });
+  await seedEntries(page, [
+    { title: "Book flights", date: "2026-12" },
+    { title: "Renew lease", date: "2027-02" },
+    { title: "Pay school fees", date: "2027-02-10" },
+    { title: "Service the car", date: "2027-03" },
+  ]);
+  await page.goto("/future-log");
+
+  await expect(page.locator('[data-year="2026"]').getByText("1 entry").first()).toBeVisible();
+  await expect(page.locator('[data-year="2027"]').getByText("3 entries")).toBeVisible();
+  const february = page.locator('section[data-month="2027-02"]');
+  await expect(february.getByText("2 entries", { exact: true })).toBeVisible();
+  await expect(page.locator('section[data-month="2027-01"]')).toContainText("No entries planned");
+
+  await expect(page.getByRole("heading", { name: "November 2026" })).toHaveAttribute(
+    "aria-current",
+    "date",
+  );
+  await expect(page.getByRole("heading", { name: "February 2027" })).not.toHaveAttribute(
+    "aria-current",
+  );
+});
+
+test("future log shows loading, a retryable error, and hints that keep the months usable", async ({
+  page,
+}) => {
+  await signUpToToday(page, { prefix: "future-log", name: "Future Log Owner" });
+  let releaseInitial!: () => void;
+  const initialGate = new Promise<void>((resolve) => {
+    releaseInitial = resolve;
+  });
+  let shouldFail = true;
+  await page.route(/\/v1\/entries\?.*view=future-log/, async (route) => {
+    await initialGate;
+    await (shouldFail ? route.fulfill({ status: 500, json: { error: "Boom" } }) : route.continue());
+  });
+
+  await page.goto("/future-log");
+  await expect(page.getByRole("status").filter({ hasText: "Loading Future Log" })).toBeVisible();
+  releaseInitial();
+  const alert = page.getByRole("alert");
+  await expect(alert).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("section[data-month]")).toHaveCount(0);
+  shouldFail = false;
+  await alert.getByRole("button", { name: "Retry" }).click();
+
+  await expect(page.getByText("Nothing planned yet.")).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await expect(page.locator("section[data-month]")).toHaveCount(13);
+
+  const month = addCalendarMonths(localToday().slice(0, 7), 1);
+  const section = page.locator(`section[data-month="${month}"]`);
+  await section.getByRole("button", { name: /Add entry to/ }).click();
+  await section.getByLabel("Entry title").fill("Book flights");
+  await section.getByLabel("Entry title").press("Enter");
+  await expect(section.getByText("Book flights")).toBeVisible();
+  await expect(section.getByLabel("Entry title")).toBeVisible();
+  await expect(page.getByText("Nothing planned yet.")).toHaveCount(0);
+
+  await page.getByLabel("Filter by area").selectOption({ label: "Work" });
+  await expect(page.getByText("No entries match your filters.")).toBeVisible();
+  await expect(page.locator("section[data-month]")).toHaveCount(13);
+});
+
+test("future log fits a small phone, also while adding to an empty month", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signUpToToday(page, { prefix: "future-log", name: "Future Log Owner" });
+  await page.goto("/future-log");
+  const month = addCalendarMonths(localToday().slice(0, 7), 2);
+  await page
+    .locator(`section[data-month="${month}"]`)
+    .getByRole("button", { name: /Add entry to/ })
+    .click();
+  await expect(page.getByLabel("Entry title")).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("future log shows the whole name of a chosen empty month on a 360px phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.clock.setFixedTime(new Date(2026, 11, 28, 10));
+  await signUpToToday(page, { prefix: "future-log", name: "Future Log Owner" });
+  await page.goto("/future-log?month=2027-09");
+  const heading = page.getByRole("heading", { name: "September 2027" });
+  await expect(heading).toHaveAttribute("aria-current", "true");
+  expect(await heading.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+});
