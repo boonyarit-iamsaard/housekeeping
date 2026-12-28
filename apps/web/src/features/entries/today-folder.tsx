@@ -11,8 +11,11 @@ import { EntryRowActions } from "./entry-row-actions";
 import type { useBulkSelection } from "./use-bulk-selection";
 import { useEntryRowPatch } from "./use-entry-row-patch";
 
+/** The domain sorts unfinished Entries into folders; Done today is a list of its own. */
+type Folder = TodayFolder | "done";
+
 // Each tab stands one step further right. The frame's corner is square where its tab ends flush.
-const FOLDERS: Record<TodayFolder, { label: string; color: string; tab: string; frame: string }> = {
+const FOLDERS: Record<Folder, { label: string; color: string; tab: string; frame: string }> = {
   overdue: {
     label: "Overdue",
     color: "bg-folder-overdue",
@@ -26,6 +29,12 @@ const FOLDERS: Record<TodayFolder, { label: string; color: string; tab: string; 
     tab: "ml-auto md:ml-[50%]",
     frame: "max-md:rounded-tr-none",
   },
+  done: {
+    label: "Done today",
+    color: "bg-folder-done",
+    tab: "ml-auto",
+    frame: "rounded-tr-none",
+  },
 };
 
 export type TodaySelection = Pick<
@@ -34,7 +43,7 @@ export type TodaySelection = Pick<
 >;
 
 export interface TodayFolderSectionProps {
-  folder: TodayFolder;
+  folder: Folder;
   entries: readonly Entry[];
   /** More Entries can be loaded, so the count is not final. */
   hasMore: boolean;
@@ -92,7 +101,7 @@ export function TodayFolderSection({
 
 interface TodayRowProps {
   entry: Entry;
-  folder: TodayFolder;
+  folder: Folder;
   today: string;
   selection: TodaySelection | undefined;
   /** Its details are open. */
@@ -149,6 +158,7 @@ function TodayRow({ entry, folder, today, selection, isOpen, onOpen }: Readonly<
         className={cn(
           "min-w-0 flex-1 truncate rounded-sm py-1 text-left text-base/7 after:absolute after:inset-0 md:basis-52 hover-only:basis-0",
           isOpen ? "font-bold" : "font-medium",
+          folder === "done" && "text-muted-foreground line-through",
         )}
       >
         {entry.title}
@@ -223,6 +233,8 @@ function TodayContext({ entry }: Readonly<Pick<TodayRowProps, "entry">>) {
   let text = [entry.area.name, ...entry.tags.map((tag) => `#${tag.name}`)].join(" ");
   if (entry.status === "waiting") {
     text = "Waiting";
+  } else if (entry.status === "done") {
+    text = "Done";
   } else if (entry.type === "note") {
     text = "Note";
   }

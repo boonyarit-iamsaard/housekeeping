@@ -11,12 +11,14 @@ test("row status and quick re-date changes can be undone", async ({ page }) => {
 
   // Mark Done -> Undo restores entry to Today.
   const todayList = page.getByRole("group", { name: "Today entries" });
+  const doneList = page.getByRole("list", { name: "Done today" });
   await page.getByRole("button", { name: "Mark Water plants done" }).click();
-  await expect(todayList.getByText("Water plants")).toBeHidden();
+  await expect(doneList.getByText("Water plants")).toBeVisible();
 
   const statusToast = page.getByRole("status");
   await expect(statusToast).toContainText('Marked "Water plants" done');
   await statusToast.getByRole("button", { name: "Undo" }).click();
+  await expect(doneList).toHaveCount(0);
   await expect(todayList.getByText("Water plants")).toBeVisible();
   await expect(statusToast).toHaveCount(0);
 
@@ -92,8 +94,9 @@ test("only the latest change can be undone", async ({ page }) => {
   await expect(statusToast).toContainText('Marked "Second task" done');
   await statusToast.getByRole("button", { name: "Undo" }).click();
 
-  await expect(page.getByText("Second task")).toBeVisible();
-  await expect(page.getByText("First task")).toBeHidden();
+  const doneList = page.getByRole("list", { name: "Done today" });
+  await expect(doneList.getByRole("listitem")).toHaveText([/First task/]);
+  await expect(page.getByRole("button", { name: "Mark Second task done" })).toBeVisible();
   await expect(statusToast).toHaveCount(0);
 });
 
@@ -155,6 +158,6 @@ test("failed Undo shows an error with Retry and works by keyboard", async ({ pag
   await expect(retryButton).toBeVisible();
   await retryButton.click();
 
-  await expect(page.getByText("Retry task")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark Retry task done" })).toBeVisible();
   await expect(statusToast).toHaveCount(0);
 });

@@ -73,7 +73,7 @@ test("phone rows keep the bullet and move status/re-date actions into the bottom
 
   await quickStatus.getByRole("button", { name: "Done" }).click();
   await expect(sheet).toBeHidden();
-  await expect(page.getByText("Call dentist", { exact: true })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Reopen Call dentist" })).toBeVisible();
 });
 
 test("open entry lives in the page address, survives refresh, loads off-list entries, and handles unknown ids", async ({

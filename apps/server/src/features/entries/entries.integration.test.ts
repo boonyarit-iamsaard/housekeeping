@@ -779,4 +779,46 @@ describe("areas and tags API integration", () => {
     );
     expect(wrongViewRange.status).toBe(400);
   });
+
+  it("validates and serves the closed-time filters of GET /v1/entries?view=all", async () => {
+    const app = createServerApp();
+    const cookie = await signUpAndGetCookie(app, "http-closed");
+    const createRes = await createEntryRequest(app, {
+      cookie,
+      body: { title: "Closed HTTP task", status: "done" },
+    });
+    const { closedAt } = await parseJson(createRes, entrySchema);
+    if (closedAt === null) {
+      throw new Error("Expected a Done entry to have closedAt");
+    }
+
+    async function list(query: string) {
+      return app.request(`${BASE_URL}/v1/entries?${query}`, { headers: { cookie } });
+    }
+
+    const fromRes = await list(`view=all&closedFrom=${closedAt}`);
+    expect(fromRes.status).toBe(200);
+    const fromBody = await parseJson(fromRes, entryListResponseSchema);
+    expect(fromBody.items.map((item) => item.title)).toEqual(["Closed HTTP task"]);
+
+    const beforeRes = await list(`view=all&closedBefore=${closedAt}`);
+    expect(beforeRes.status).toBe(200);
+    expect((await parseJson(beforeRes, entryListResponseSchema)).items).toEqual([]);
+
+    for (const query of [
+      "view=all&closedFrom=2026-04-29",
+      "view=all&closedFrom=2026-04-29T00:00:00",
+      "view=all&closedBefore=2026-02-30T00:00:00Z",
+      // Postgres has no year 0.
+      "view=all&closedFrom=0000-01-01T00:00:00Z",
+      "view=all&closedFrom=2026-04-30T00:00:00Z&closedBefore=2026-04-29T00:00:00Z",
+      "view=all&closedFrom=2026-04-29T00:00:00Z&closedBefore=2026-04-29T00:00:00Z",
+      "view=today&today=2026-04-29&closedFrom=2026-04-29T00:00:00Z",
+      "view=inbox&closedBefore=2026-04-29T00:00:00Z",
+    ]) {
+      const response = await list(query);
+      expect(response.status, query).toBe(400);
+      expect(response.headers.get("content-type")).toContain(PROBLEM_MEDIA_TYPE);
+    }
+  });
 });
