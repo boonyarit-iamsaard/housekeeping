@@ -1,9 +1,10 @@
-import { buildFutureLogMonths } from "@housekeeping/domain/entry";
+import { buildFutureLogMonths, isValidIsoMonth } from "@housekeeping/domain/entry";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Entry } from "@/core/api/generated/types.gen";
+import { cn } from "@/core/ui/cn";
 import { useEscapeLayer } from "@/core/ui/escape-stack";
 import { formatMonthHeading, getLocalToday } from "@/features/entries/dates";
 import { EntryRow } from "@/features/entries/entry-row";
@@ -16,15 +17,28 @@ import type { ViewFilterSearch } from "@/features/entries/view-search";
 import { validateViewFilterSearch } from "@/features/entries/view-search";
 import { ViewStatus } from "@/features/entries/view-status";
 
+export interface FutureLogSearch extends ViewFilterSearch {
+  /** The month to scroll to (`YYYY-MM`). */
+  month?: string;
+}
+
+function validateFutureLogSearch(search: Record<string, unknown>): FutureLogSearch {
+  const { month } = search;
+  return {
+    month: typeof month === "string" && isValidIsoMonth(month) ? month : undefined,
+    ...validateViewFilterSearch(search),
+  };
+}
+
 export const Route = createFileRoute("/_app/future-log")({
-  validateSearch: validateViewFilterSearch,
+  validateSearch: validateFutureLogSearch,
   component: FutureLogPage,
 });
 
 function FutureLogPage() {
   const today = getLocalToday();
   const [includeClosed, setIncludeClosed] = useState(false);
-  const { areaId, tagId } = Route.useSearch();
+  const { month: targetMonth, areaId, tagId } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [addingMonth, setAddingMonth] = useState<string | null>(null);
   const { openEntryId, openEntry } = useOpenEntry();
@@ -72,6 +86,17 @@ function FutureLogPage() {
     }
     return { entriesByMonth: byMonth, yearGroups: groups };
   }, [today, data]);
+
+  const hasLoaded = data !== undefined;
+  useEffect(() => {
+    if (!hasLoaded || targetMonth === undefined) {
+      return;
+    }
+    const heading = document.getElementById(`month-heading-${targetMonth}`);
+    heading?.scrollIntoView({ block: "start" });
+    // The keyboard goes on from the month, not from the top of the page.
+    heading?.focus({ preventScroll: true });
+  }, [hasLoaded, targetMonth]);
 
   function handleJumpToYear(year: string) {
     document.getElementById(`future-log-year-${year}`)?.scrollIntoView({
@@ -151,7 +176,16 @@ function FutureLogPage() {
                     className="border-b xl:grid xl:grid-cols-[14rem_1fr]"
                   >
                     <div className="flex items-center justify-between gap-2 self-start px-4 py-1.5 md:px-6 xl:pr-2">
-                      <h3 id={`month-heading-${month}`} className="text-sm font-extrabold">
+                      <h3
+                        id={`month-heading-${month}`}
+                        tabIndex={-1}
+                        // Late months cannot scroll all the way up, so the chosen one is marked too.
+                        aria-current={month === targetMonth ? "true" : undefined}
+                        className={cn(
+                          "rounded-sm text-sm font-extrabold",
+                          month === targetMonth && "tint -mx-2 px-2 py-0.5",
+                        )}
+                      >
                         {heading}
                       </h3>
 

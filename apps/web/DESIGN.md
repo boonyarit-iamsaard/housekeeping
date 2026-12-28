@@ -132,6 +132,13 @@ Chips and counts are fully round.
 - **Chips.** The `tint` utility: `secondary` in light. In dark, `selected` with normal text, so a chip does not
   outshine the primary button. A notice and the selected day on the phone calendar do the
   same, because dark `secondary` equals `primary` and the focus ring.
+- **Day and month strip.** Above quick capture on Today: today and the next three days, then
+  the next five months, or three on phones. All cells are equally wide. Today is filled with
+  `primary` and is not a link; the other days have the sheet color and the months `card`, so
+  they recede. Cells have no border. They are 48px high on phones and touch screens and 38px
+  with a mouse. The weekday stands above the day number, or beside it when there is room.
+- **Future Log month.** The month chosen in the strip has a `tint` box around its heading,
+  because the last months cannot scroll to the top.
 - **Folders.** Only on Today: Overdue, Fixed, Planned, Done today, in that order. An empty folder is
   not shown. The tab holds the name and the count, with a plus sign while more entries can
   be loaded. Each tab stands one step further right, a third of the width on phones and a

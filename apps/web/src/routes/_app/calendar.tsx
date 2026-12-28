@@ -223,6 +223,7 @@ function CalendarPage() {
       {!error && organized !== null && mode === "week" ? (
         <CalendarWeekView
           today={today}
+          selectedDay={selectedDay}
           organized={organized}
           openEntryId={openEntryId}
           pendingMoves={pendingMoves}

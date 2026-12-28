@@ -9,6 +9,7 @@ import { cn } from "@/core/ui/cn";
 import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
 import { BulkActions } from "./bulk-actions";
 import { formatFullDayHeading } from "./dates";
+import { DayMonthStrip } from "./day-month-strip";
 import { LoadMoreButton } from "./load-more-button";
 import { useDoneTodayQuery, useEntriesQuery } from "./queries";
 import { QuickCapture } from "./quick-capture";
@@ -56,6 +57,7 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
     <div>
       <div className="space-y-4 border-b px-4 pb-4 md:px-6 md:pt-4">
         <p className="text-sm text-muted-foreground">{formatFullDayHeading(today)}</p>
+        <DayMonthStrip today={today} />
         <QuickCapture
           defaultDate={today}
           filter={{ areaId, tagId }}
