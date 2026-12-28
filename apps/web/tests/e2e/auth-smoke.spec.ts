@@ -24,13 +24,13 @@ test("two-origin sign-up, reload persistence, sign-out, and return sign-in flow"
 
   // Signed-in user lands directly on Today.
   await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   await expect(page.getByText(email).first()).toBeVisible();
 
   // Reload preserves the authenticated cross-origin cookie session.
   await page.reload();
   await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
 
   // Sign out clears the session and returns to sign-in.
   await page.getByRole("button", { name: "Sign out" }).click();

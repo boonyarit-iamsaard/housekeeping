@@ -428,7 +428,7 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
 
   // Reload so TanStack Query fetches the tags/areas created by raw seed fetches above.
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
 
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
   await openView(mainNav, "All");
