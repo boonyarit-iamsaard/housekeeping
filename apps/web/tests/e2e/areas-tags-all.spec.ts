@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { seedEntries, signUpToToday } from "./helpers.ts";
+import { openView, seedEntries, signUpToToday } from "./helpers.ts";
 
 const API_ORIGIN = process.env.VITE_API_ORIGIN ?? "http://localhost:5000";
 
@@ -9,9 +9,7 @@ test("areas management: Personal protected, create/duplicate/rename, and delete 
   await signUpToToday(page, { prefix: "areas", name: "Areas Owner" });
 
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
-  await mainNav.getByRole("link", { name: "Areas" }).click();
-  await expect(page).toHaveURL(/\/areas$/);
-  await expect(page.getByRole("heading", { name: "Areas" })).toBeVisible();
+  await openView(mainNav, "Areas");
 
   // Personal is protected and exposes no rename or delete controls.
   const personalRow = page.getByRole("listitem").filter({ hasText: "Personal" });
@@ -38,9 +36,7 @@ test("areas management: Personal protected, create/duplicate/rename, and delete 
   await expect(page.getByRole("listitem").filter({ hasText: "Fitness" })).toBeVisible();
 
   // Capture two entries in Inbox and assign them to Fitness.
-  await mainNav.getByRole("link", { name: /Inbox/ }).click();
-  await expect(page).toHaveURL(/\/inbox$/);
-  await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+  await openView(mainNav, "Inbox");
 
   for (const title of ["Morning run", "Stretch routine"]) {
     await page.getByLabel("Entry title").fill(title);
@@ -55,7 +51,7 @@ test("areas management: Personal protected, create/duplicate/rename, and delete 
   }
 
   // Delete Fitness and verify the reassigned entry count banner.
-  await mainNav.getByRole("link", { name: "Areas" }).click();
+  await openView(mainNav, "Areas");
   const fitnessRow = page.getByRole("listitem").filter({ hasText: "Fitness" });
   await fitnessRow.getByRole("button", { name: "Delete Fitness" }).click();
   await fitnessRow.getByRole("button", { name: "Confirm delete" }).click();
@@ -66,7 +62,7 @@ test("areas management: Personal protected, create/duplicate/rename, and delete 
   await expect(page.getByRole("listitem").filter({ hasText: "Fitness" })).toHaveCount(0);
 
   // Back in Inbox, both entries now belong to Personal.
-  await mainNav.getByRole("link", { name: /Inbox/ }).click();
+  await openView(mainNav, "Inbox");
   const runRow = page.getByRole("row").filter({ hasText: "Morning run" });
   const stretchRow = page.getByRole("row").filter({ hasText: "Stretch routine" });
   await expect(runRow).toContainText("Personal");
@@ -77,9 +73,7 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
   await signUpToToday(page, { prefix: "tags", name: "Tags Owner" });
 
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
-  await mainNav.getByRole("link", { name: /Inbox/ }).click();
-  await expect(page).toHaveURL(/\/inbox$/);
-  await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+  await openView(mainNav, "Inbox");
 
   await page.getByPlaceholder("Capture a fleeting thought...").fill("Buy groceries");
   await page.getByLabel("Entry title").press("Enter");
@@ -311,9 +305,7 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
 
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
-  await mainNav.getByRole("link", { name: "All" }).click();
-  await expect(page).toHaveURL(/\/all$/);
-  await expect(page.getByRole("heading", { name: "All" })).toBeVisible();
+  await openView(mainNav, "All");
 
   // All view omits inline quick-add.
   await expect(page.getByLabel("Entry title")).toHaveCount(0);

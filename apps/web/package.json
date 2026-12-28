@@ -10,9 +10,9 @@
     "generate:api:check": "tsx scripts/generate-api.ts --check",
     "start": "vite preview --port 4000 --strictPort",
     "test": "vitest run",
-    "test:e2e": "tsx tests/e2e/run.ts",
+    "test:e2e": "tsc --noEmit && tsx tests/e2e/run.ts",
     "test:e2e:ci": "tsx tests/e2e/run.ts --ci",
-    "test:e2e:shot": "tsx tests/e2e/run.ts shot.spec.ts",
+    "test:e2e:shot": "tsc --noEmit && tsx tests/e2e/run.ts shot.spec.ts",
     "test:watch": "vitest",
     "types:check": "tsc --noEmit"
   },

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { localToday, seedEntries, signUpToToday } from "./helpers.ts";
+import { localToday, openView, seedEntries, signUpToToday } from "./helpers.ts";
 
 test("detail layouts adapt across 1280px docked, 768px overlay, and 390px sheet while preserving unsaved edits", async ({
   page,
@@ -95,7 +95,7 @@ test("open entry lives in the page address, survives refresh, loads off-list ent
 
   // Grab Inbox entry id by opening it in Inbox, then navigate back to Today with ?entry=<id>.
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
-  await mainNav.getByRole("link", { name: /Inbox/ }).click();
+  await openView(mainNav, "Inbox");
   await page.getByText("Inbox secret").click();
   await expect(page).toHaveURL(/\?entry=/);
   const inboxUrl = new URL(page.url());

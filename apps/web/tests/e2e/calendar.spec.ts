@@ -1,7 +1,7 @@
 import { addCalendarDays, addCalendarMonths } from "@housekeeping/domain/entry";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { localToday, seedEntries, shownDate, signUpToToday } from "./helpers.ts";
+import { localToday, openView, seedEntries, shownDate, signUpToToday } from "./helpers.ts";
 
 function calendarDay(page: Page, date: string) {
   return page.locator(`[data-calendar-day="${date}"]`);
@@ -60,11 +60,7 @@ test("desktop month shows Fixed vs Planned, placements, Any day, busy +N more, a
     { title: "Buy groceries", date: day15 },
   ]);
 
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name: "Calendar" })
-    .click();
-  await expect(page).toHaveURL(/\/calendar/);
+  await openView(page.getByRole("navigation", { name: "Main navigation" }), "Calendar");
   await page.getByRole("button", { name: "Month", exact: true }).click();
 
   // Weekday headers start with Mon
@@ -171,8 +167,7 @@ test("phone bottom bar, day list with Fixed/Planned and Any day, and opening det
     "Future Log",
     "More",
   ]);
-  await mobileNav.getByRole("link", { name: "Calendar" }).click();
-  await expect(page).toHaveURL(/\/calendar/);
+  await openView(mobileNav, "Calendar");
 
   await page.locator(`[data-calendar-day="${targetDay}"] button`).first().click();
   const selectedDaySection = page.getByRole("region", { name: "Selected day" });
@@ -297,10 +292,7 @@ test("desktop opens on the current week, and the mode survives switching, refres
     { title: "Someday idea", status: "someday", date: today },
   ]);
 
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name: "Calendar" })
-    .click();
+  await openView(page.getByRole("navigation", { name: "Main navigation" }), "Calendar");
   const week = page.getByRole("button", { name: "Week", exact: true });
   const month = page.getByRole("button", { name: "Month", exact: true });
   const days = page.locator("[data-calendar-day]");
