@@ -127,7 +127,7 @@ export function QuickDatePopover({
         className={cn(
           "rounded-md [anchor-name:--date-menu] hover:bg-muted hover:text-foreground disabled:opacity-50",
           isBulk
-            ? "inline-flex h-8 items-center gap-1.5 whitespace-nowrap px-2 text-xs font-medium"
+            ? "inline-flex h-8 items-center gap-1.5 whitespace-nowrap px-2 text-xs font-bold"
             : "p-2 text-muted-foreground",
         )}
       >
@@ -138,7 +138,7 @@ export function QuickDatePopover({
       {open ? (
         <div
           // Opens on the side of its button with more room, and scrolls when even that is short.
-          className="fixed z-50 my-1 max-h-[calc(100%-0.5rem)] w-max overflow-y-auto rounded-lg border bg-background p-1.5 shadow-lg sm:flex [position-anchor:--date-menu] [position-area:bottom_span-left] [position-try:most-height_flip-block]"
+          className="fixed z-50 my-1 max-h-[calc(100%-0.5rem)] w-max overflow-y-auto rounded-lg border surface-sheet p-1.5 shadow-lg sm:flex [position-anchor:--date-menu] [position-area:bottom_span-left] [position-try:most-height_flip-block]"
           role="group"
           aria-label="Date options"
         >

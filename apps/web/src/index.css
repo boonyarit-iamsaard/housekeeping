@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/anuphan";
 
 @theme inline {
   --color-background: var(--background);
@@ -16,46 +18,75 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-selected: var(--selected);
+  --color-icon-fill: var(--icon-fill);
+  --color-icon-fill-active: var(--icon-fill-active);
+  --color-folder-overdue: var(--folder-overdue);
+  --color-folder-fixed: var(--folder-fixed);
+  --color-folder-planned: var(--folder-planned);
+  --color-folder-done: var(--folder-done);
+  /* Nunito has no Thai letters, so Thai falls through to Anuphan. */
+  --font-sans: "Nunito Variable", "Anuphan Variable", ui-sans-serif, system-ui, sans-serif;
+  /* The default 16px line cuts the tops of stacked Thai marks where text is truncated. */
+  --text-xs--line-height: 1.5;
+  --radius-sm: 6px;
+  --radius-md: 11px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --radius-2xl: 18px;
 }
 
 :root {
   color-scheme: light dark;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.22 0.012 220);
-  --card: oklch(0.975 0.004 210);
-  --card-foreground: oklch(0.22 0.012 220);
-  --muted: oklch(0.955 0.006 210);
-  --muted-foreground: oklch(0.47 0.015 220);
-  --border: oklch(0.915 0.007 210);
-  /* Darker than the prototype: a control's edge needs 3:1 contrast (WCAG 1.4.11). */
-  --input: oklch(0.63 0.015 210);
-  --ring: oklch(0.46 0.085 205);
-  --primary: oklch(0.46 0.085 205);
-  --primary-foreground: oklch(0.99 0.005 200);
-  --secondary: oklch(0.94 0.025 200);
-  --secondary-foreground: oklch(0.34 0.07 208);
-  --destructive: oklch(0.52 0.18 27);
-  --destructive-foreground: oklch(0.99 0.002 25);
+  --background: #f6f4fa;
+  --foreground: #29233a;
+  --card: #fcfcfe;
+  --card-foreground: #29233a;
+  --muted: #edebf2;
+  --muted-foreground: #625e70;
+  --border: #edebf2;
+  /* Darker than the approved #a99fc0: a control's edge needs 3:1 contrast (WCAG 1.4.11). */
+  --input: #8a7fa3;
+  --ring: #5b4a86;
+  --primary: #5b4a86;
+  --primary-foreground: #ffffff;
+  --secondary: #e5dcf7;
+  --secondary-foreground: #29233a;
+  --destructive: #b3263e;
+  --destructive-foreground: #ffffff;
+  /* Deeper than the approved #f3effb, which was drawn on a white sheet and fades on the page. */
+  --selected: #ebe4f9;
+  --icon-fill: #cfbdf2;
+  --icon-fill-active: #cfbdf2;
+  --folder-overdue: #f9d3d8;
+  --folder-fixed: #f8e9c2;
+  --folder-planned: #ddd2f4;
+  --folder-done: #e4e1ea;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: oklch(0.18 0.006 220);
-    --foreground: oklch(0.95 0.004 220);
-    --card: oklch(0.215 0.008 220);
-    --card-foreground: oklch(0.95 0.004 220);
-    --muted: oklch(0.26 0.01 220);
-    --muted-foreground: oklch(0.73 0.012 220);
-    --border: oklch(0.295 0.01 220);
-    --input: oklch(0.54 0.014 220);
-    --ring: oklch(0.78 0.1 200);
-    --primary: oklch(0.78 0.1 200);
-    --primary-foreground: oklch(0.2 0.03 210);
-    --secondary: oklch(0.31 0.035 210);
-    --secondary-foreground: oklch(0.9 0.05 200);
-    --destructive: oklch(0.74 0.14 25);
-    --destructive-foreground: oklch(0.16 0.02 25);
+    --background: #272238;
+    --foreground: #f3f2f0;
+    --card: #211d30;
+    --card-foreground: #f3f2f0;
+    --muted: #403a55;
+    --muted-foreground: #c2c0c4;
+    --border: #47425a;
+    /* Lighter than the approved #7d7985, for 3:1 contrast on a selected entry too. */
+    --input: #9d98a8;
+    --ring: #e5dcf7;
+    --primary: #e5dcf7;
+    --primary-foreground: #29233a;
+    --destructive: #ffa3ad;
+    --destructive-foreground: #29233a;
+    --selected: #4a435f;
+    --icon-fill: #5d5080;
+    --icon-fill-active: #c3aeee;
+    --folder-overdue: #9e6169;
+    --folder-fixed: #7e714e;
+    --folder-planned: #7a67a2;
+    --folder-done: #4c4757;
   }
 }
 
@@ -110,6 +141,22 @@
 
 @utility px-safe {
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
+/* A raised surface is the page color for everything on it, so its rows and bars match. */
+@utility surface-detail {
+  --background: light-dark(#fcfcfe, #312b46);
+  background-color: var(--background);
+}
+
+@utility surface-sheet {
+  --background: light-dark(#ffffff, #342e49);
+  background-color: var(--background);
+}
+
+/* Dark `secondary` equals `primary` and the focus ring, so tinted boxes use `selected` there. */
+@utility tint {
+  @apply bg-secondary text-secondary-foreground dark:bg-selected dark:text-foreground;
 }
 
 @utility sheet-enter {

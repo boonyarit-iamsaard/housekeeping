@@ -60,7 +60,8 @@ Date you plan to look at something.
 
 - Name: Housekeeping.
 - **Confirmed:** neat, clean, and cozy, in the approved
-  [Lilac hint direction](../../docs/design/lilac-hint/README.md). The phone layout should feel like a mobile
+  [Lilac hint direction](../../docs/design/lilac-hint/README.md), recorded in
+  [DESIGN.md](DESIGN.md). The phone layout should feel like a mobile
   app; the desktop layout should feel like a full-feature admin panel.
 
 ## Evidence on Hand

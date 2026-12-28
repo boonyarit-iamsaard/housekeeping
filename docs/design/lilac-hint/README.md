@@ -1,8 +1,8 @@
 # Lilac hint: the approved redesign direction
 
-Approved by the owner on 2026-12-28. These pictures of Today are the visual reference for the redesign. The app does not look like this yet.
+Approved by the owner on 2026-12-28. These pictures of Today are the visual reference for the redesign. The app has its colors, fonts, icons and navigation; the Today layout is still to come.
 
-Once `apps/web/DESIGN.md` exists, it is the authority on the look, and this folder is the history behind it.
+[apps/web/DESIGN.md](../../../apps/web/DESIGN.md) is the authority on the look, including values that changed after these pictures. This folder is the history behind it.
 
 | Screen  | Light                                      | Dark                                     |
 | ------- | ------------------------------------------ | ---------------------------------------- |
@@ -45,6 +45,5 @@ Values used in the pictures:
 
 ## Still open
 
-- **Thai font.** Nunito has no Thai letters. Choose a companion font and check it with Thai and mixed titles.
 - **Every screen except Today.** The others inherit this look, but their layouts have not been drawn.
 - **Done today.** The Today query leaves out closed entries, so this folder needs a server change.

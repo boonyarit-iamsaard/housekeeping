@@ -27,10 +27,10 @@ export function CaptureDialog({
       onClose={onClose}
       ariaLabel={heading ?? "Capture entry"}
       backdropClassName="items-end justify-center md:items-start md:pt-[18vh]"
-      panelClassName="w-full rounded-t-2xl bg-background p-4 pb-safe-8 shadow-xl md:w-[30rem] md:rounded-xl md:pb-4"
+      panelClassName="w-full rounded-t-2xl surface-sheet p-4 pb-safe-8 shadow-xl md:w-[30rem] md:rounded-xl md:pb-4"
     >
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-semibold">{heading ?? "Capture to Inbox"}</h2>
+        <h2 className="text-base font-extrabold">{heading ?? "Capture to Inbox"}</h2>
         <button
           type="button"
           aria-label="Close capture dialog"

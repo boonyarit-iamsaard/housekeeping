@@ -24,7 +24,7 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
     <div
       className={cn(
         "relative flex items-start gap-3 px-4 py-3 transition-colors md:items-center md:px-6 md:py-1.5",
-        selected ? "bg-secondary/60" : "hover:bg-muted/60",
+        selected ? "bg-selected" : "hover:bg-muted/60",
       )}
     >
       <div className="hidden md:block">
@@ -42,7 +42,8 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
           <EntryTypeIcon type={entry.type} className="mt-1.25 size-3.5 md:mt-0" />
           <span
             className={cn(
-              "line-clamp-2 text-base font-medium md:truncate md:text-sm",
+              // The line height keeps the tone marks of a hidden third Thai line out of view.
+              "line-clamp-2 text-base/6.5 font-medium md:truncate md:text-sm",
               isClosedEntryStatus(entry.status) && "text-muted-foreground line-through",
             )}
           >

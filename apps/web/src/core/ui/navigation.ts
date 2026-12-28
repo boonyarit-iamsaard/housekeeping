@@ -1,14 +1,14 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  AlertTriangle,
-  Calendar,
   CalendarDays,
-  CalendarRange,
-  FolderKanban,
+  ClockAlert,
+  Cloud,
   Hourglass,
   Inbox,
   List,
-  Sparkles,
+  Shapes,
+  Sun,
+  Telescope,
 } from "lucide-react";
 
 export type NavRoutePath =
@@ -61,7 +61,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {
     to: "/today",
     label: "Today",
-    icon: CalendarDays,
+    icon: Sun,
     section: "primary",
     mobilePlacement: "bar",
   },
@@ -80,14 +80,14 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {
     to: "/calendar",
     label: "Calendar",
-    icon: Calendar,
+    icon: CalendarDays,
     section: "primary",
     mobilePlacement: "bar",
   },
   {
     to: "/future-log",
     label: "Future Log",
-    icon: CalendarRange,
+    icon: Telescope,
     section: "primary",
     mobilePlacement: "bar",
   },
@@ -101,14 +101,14 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {
     to: "/someday",
     label: "Someday",
-    icon: Sparkles,
+    icon: Cloud,
     section: "review",
     mobilePlacement: "more",
   },
   {
     to: "/stale",
     label: "Stale",
-    icon: AlertTriangle,
+    icon: ClockAlert,
     section: "review",
     mobilePlacement: "more",
     badge: {
@@ -127,7 +127,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {
     to: "/areas",
     label: "Areas",
-    icon: FolderKanban,
+    icon: Shapes,
     section: "archive",
     mobilePlacement: "more",
   },

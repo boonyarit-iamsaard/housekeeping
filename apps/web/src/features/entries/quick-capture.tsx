@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Calendar, Hourglass, Plus, Sparkles, X } from "lucide-react";
+import { Calendar, Plus, X } from "lucide-react";
 import type { SubmitEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import type { CreateEntryRequest } from "@/core/api/generated/types.gen";
 import { createIdempotencyKey } from "@/core/api/http";
 import { formatDisplayDate } from "./dates";
 import { useAreasQuery, useCreateEntryMutation, useTagsQuery } from "./queries";
+import { STATUS_DISPLAY } from "./status-display";
 import type { ViewFilterSearch } from "./view-search";
 
 export type QuickCaptureStatus = "open" | "waiting" | "someday";
@@ -128,7 +129,7 @@ export function QuickCapture({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-2">
-      <div className="flex items-center gap-2 rounded-lg border border-input bg-background p-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring">
+      <div className="flex items-center gap-2 rounded-lg surface-sheet border border-input p-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring">
         <Input
           ref={titleRef}
           aria-label="Entry title"
@@ -156,8 +157,8 @@ export function QuickCapture({
 
         {hasStatusChip ? (
           <CaptureChip
-            icon={activeStatus === "waiting" ? Hourglass : Sparkles}
-            label={activeStatus === "waiting" ? "Waiting" : "Someday"}
+            icon={STATUS_DISPLAY[activeStatus].icon}
+            label={STATUS_DISPLAY[activeStatus].label}
             clearLabel="Clear default status"
             onClear={handleClearStatus}
           />
@@ -195,7 +196,7 @@ export function QuickCapture({
 }
 
 interface CaptureChipProps {
-  icon?: LucideIcon;
+  icon?: LucideIcon | null;
   label: string;
   clearLabel: string;
   onClear: () => void;
@@ -203,14 +204,14 @@ interface CaptureChipProps {
 
 function CaptureChip({ icon: Icon, label, clearLabel, onClear }: Readonly<CaptureChipProps>) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-secondary-foreground">
+    <span className="inline-flex max-w-full items-center gap-1 rounded-full tint px-2.5 py-0.5">
       {Icon ? <Icon className="size-3 shrink-0" /> : null}
       <span className="truncate">{label}</span>
       <button
         type="button"
         aria-label={clearLabel}
         onClick={onClear}
-        className="ml-0.5 shrink-0 rounded-full p-1.5 hover:bg-background/60"
+        className="ml-0.5 shrink-0 rounded-full p-1.5 hover:bg-current/10"
       >
         <X className="size-3" />
       </button>

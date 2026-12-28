@@ -78,14 +78,14 @@ function AreasPage() {
       {notice ? (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-lg bg-secondary px-3.5 py-2.5 text-sm text-secondary-foreground"
+          className="flex items-center justify-between gap-3 rounded-lg tint px-3.5 py-2.5 text-sm"
         >
           <span>{notice}</span>
           <button
             type="button"
             aria-label="Dismiss notice"
             onClick={() => setNotice(null)}
-            className="rounded-md p-1 hover:bg-background/60"
+            className="rounded-md p-1 hover:bg-current/10"
           >
             <X className="size-4" />
           </button>
@@ -191,7 +191,7 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium">{area.name}</span>
             {area.isProtected ? (
-              <span className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                 <Lock className="size-3" />
                 Protected
               </span>

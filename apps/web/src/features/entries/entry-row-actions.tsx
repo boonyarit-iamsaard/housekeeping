@@ -1,4 +1,4 @@
-import { Ban, Check, Hourglass, Sparkles } from "lucide-react";
+import { Ban, Check, Cloud, Hourglass } from "lucide-react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { getLocalToday } from "./dates";
@@ -81,7 +81,7 @@ export function EntryRowActions({ entry, isPending, onPatch }: Readonly<EntryRow
             : "text-muted-foreground hover:bg-muted hover:text-foreground",
         )}
       >
-        <Sparkles className="size-4" />
+        <Cloud className="size-4" />
       </button>
 
       <button

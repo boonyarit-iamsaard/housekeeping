@@ -164,7 +164,7 @@ export function EntryDetailForm({
                 "flex items-center justify-center gap-1 rounded-md border px-2 py-2 text-xs font-medium transition-colors disabled:opacity-50",
                 active
                   ? "border-primary bg-secondary text-secondary-foreground"
-                  : "border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                  : "surface-sheet border-input text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
               {StatusIcon === null ? null : <StatusIcon className="size-3.5" />}
@@ -194,7 +194,7 @@ export function EntryDetailForm({
           value={draft.body}
           onChange={(event) => onChangeDraft((prev) => ({ ...prev, body: event.target.value }))}
           placeholder="Optional Markdown details..."
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm"
+          className="w-full rounded-md surface-sheet border border-input px-3 py-2 text-base placeholder:text-muted-foreground md:text-sm"
         />
       </div>
 

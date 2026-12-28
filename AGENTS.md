@@ -52,8 +52,8 @@ Load the `impeccable` skill before the first edit to anything a user sees in
 other skill, including `/implement`, and in every subagent. Use `/tdd` for
 behavior and `impeccable` for how it looks.
 
-`apps/web/DESIGN.md` is the authority on the look. Until it exists, follow the
-approved direction in
+[apps/web/DESIGN.md](apps/web/DESIGN.md) is the authority on the look; update it in the
+same change that alters the look. The approved pictures are in
 [docs/design/lilac-hint/README.md](docs/design/lilac-hint/README.md).
 [apps/web/PRODUCT.md](apps/web/PRODUCT.md) holds the product facts.
 

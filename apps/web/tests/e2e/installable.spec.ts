@@ -14,8 +14,8 @@ test("the browser finds the app installable, with its own icons and no service w
     start_url: "/today",
     display: "standalone",
     // The light --background; a manifest cannot hold a dark one.
-    theme_color: "#ffffff",
-    background_color: "#ffffff",
+    theme_color: "#f6f4fa",
+    background_color: "#f6f4fa",
   });
 
   const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");

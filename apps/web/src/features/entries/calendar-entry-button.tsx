@@ -55,15 +55,13 @@ export function CalendarEntryButton({
       aria-current={selected ? "true" : undefined}
       onClick={onSelect}
       className={cn(
-        "flex w-full min-w-0 items-center gap-1.5 rounded text-left transition-colors",
-        variant === "list" && "px-3 py-2 text-sm",
-        variant === "cell" && "px-1.5 py-0.5 text-xs @max-[8rem]:flex-wrap @max-[8rem]:gap-y-0",
-        variant === "card" && "flex-wrap gap-y-0.5 border px-2 py-1.5 text-xs",
-        selected && "bg-secondary/70",
-        !selected &&
-          entry.type === "event" &&
-          !closed &&
-          "bg-secondary/50 text-secondary-foreground hover:bg-secondary/70",
+        "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors",
+        variant === "list" && "rounded-md px-3 py-2 text-sm",
+        variant === "cell" &&
+          "rounded px-1.5 py-0.5 text-xs @max-[8rem]:flex-wrap @max-[8rem]:gap-y-0",
+        variant === "card" && "flex-wrap gap-y-0.5 rounded-md border px-2 py-1.5 text-xs",
+        selected && "bg-selected ring ring-primary",
+        !selected && entry.type === "event" && !closed && "bg-muted hover:bg-muted/70",
         !selected && (entry.type !== "event" || closed) && "hover:bg-muted",
         isDeadline && !closed && (urgentDeadline ? "text-destructive" : "text-foreground"),
       )}

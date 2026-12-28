@@ -49,14 +49,43 @@ export const Route = createFileRoute("/_app")({
   component: AppLayout,
 });
 
-function filledBadgeClass(tone: ResolvedNavBadge["tone"]): string {
-  return tone === "destructive"
-    ? "bg-destructive text-destructive-foreground"
-    : "bg-primary text-primary-foreground";
+const NAV_ACTIVE_CLASS =
+  "data-[status=active]:bg-secondary data-[status=active]:font-bold data-[status=active]:text-secondary-foreground";
+
+/** The fill is a second copy below the lines, so it never covers an icon's inner details. */
+function NavIcon({ icon: Icon, className }: Readonly<{ icon: LucideIcon; className: string }>) {
+  return (
+    <span className="relative">
+      <Icon
+        className={cn(
+          "absolute inset-0 fill-icon-fill stroke-none group-data-[status=active]/nav:fill-icon-fill-active",
+          className,
+        )}
+      />
+      <Icon className={cn("relative", className)} />
+    </span>
+  );
+}
+
+function NavBadge({ badge, className }: Readonly<{ badge: ResolvedNavBadge; className?: string }>) {
+  return (
+    <span
+      aria-label={badge.ariaLabel}
+      className={cn(
+        "min-w-5 rounded-full px-1.5 text-center text-xs font-bold leading-5",
+        badge.tone === "destructive"
+          ? "bg-folder-overdue text-foreground dark:bg-destructive dark:text-destructive-foreground"
+          : "bg-primary text-primary-foreground dark:group-data-[status=active]/nav:bg-secondary-foreground dark:group-data-[status=active]/nav:text-secondary",
+        className,
+      )}
+    >
+      {badge.count}
+    </span>
+  );
 }
 
 function MobileTabIcon({
-  icon: Icon,
+  icon,
   badge,
 }: Readonly<{
   icon: LucideIcon;
@@ -64,17 +93,12 @@ function MobileTabIcon({
 }>) {
   return (
     <div className="relative">
-      <Icon className="size-[22px]" />
+      <NavIcon icon={icon} className="size-[22px]" />
       {badge ? (
-        <span
-          aria-label={badge.ariaLabel}
-          className={cn(
-            "absolute -right-2.5 -top-1.5 min-w-4 rounded-full px-1 text-center text-[10px] font-semibold leading-4",
-            filledBadgeClass(badge.tone),
-          )}
-        >
-          {badge.count}
-        </span>
+        <NavBadge
+          badge={badge}
+          className="absolute -right-2.5 -top-1.5 min-w-4 px-1 text-[10px] leading-4"
+        />
       ) : null}
     </div>
   );
@@ -89,24 +113,13 @@ function NavRowContent({
   badge: ResolvedNavBadge | null;
   variant: "sidebar" | "sheet";
 }>) {
-  const Icon = item.icon;
   return (
     <>
       <span className={cn("flex items-center", variant === "sheet" ? "gap-3" : "gap-2.5")}>
-        <Icon className={variant === "sheet" ? "size-5 text-muted-foreground" : "size-4"} />
+        <NavIcon icon={item.icon} className={variant === "sheet" ? "size-5" : "size-[18px]"} />
         <span>{item.label}</span>
       </span>
-      {badge ? (
-        <span
-          aria-label={badge.ariaLabel}
-          className={cn(
-            "text-xs",
-            badge.tone === "destructive" ? "font-medium text-destructive" : "text-muted-foreground",
-          )}
-        >
-          {badge.count}
-        </span>
-      ) : null}
+      {badge ? <NavBadge badge={badge} /> : null}
     </>
   );
 }
@@ -152,8 +165,8 @@ function AppLayout() {
     <UndoProvider>
       <div className="flex min-h-dvh">
         {/* Desktop left sidebar */}
-        <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col overflow-y-auto border-r bg-card pb-safe-0 pt-safe-0 md:flex">
-          <p className="px-5 pb-3 pt-5 text-sm font-semibold">Housekeeping</p>
+        <aside className="sticky top-0 hidden h-dvh w-52 shrink-0 flex-col overflow-y-auto border-r bg-card pb-safe-0 pt-safe-0 md:flex">
+          <p className="px-5 pb-3 pt-5 text-lg font-extrabold">Housekeeping</p>
 
           <nav className="flex-1 space-y-5 px-2.5 pb-4" aria-label="Main navigation">
             {NAV_SECTIONS.map((section) => {
@@ -168,11 +181,10 @@ function AppLayout() {
                     <Link
                       key={item.to}
                       to={item.to}
-                      activeProps={{
-                        className:
-                          "bg-secondary text-secondary-foreground font-medium hover:bg-secondary",
-                      }}
-                      className="flex h-8 items-center justify-between rounded-md px-2.5 text-sm transition-colors hover:bg-muted"
+                      className={cn(
+                        "group/nav flex h-9 items-center justify-between rounded-md px-2.5 text-sm font-semibold transition-colors hover:bg-muted",
+                        NAV_ACTIVE_CLASS,
+                      )}
                     >
                       <NavRowContent
                         item={item}
@@ -204,7 +216,7 @@ function AppLayout() {
         {/* Main content area */}
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="z-20 flex items-center justify-between bg-background px-4 pb-2 pt-safe-5 md:sticky md:top-0 md:h-[calc(3.5rem+env(safe-area-inset-top))] md:border-b md:px-6 md:pb-0 md:pt-safe-0">
-            <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight md:text-base md:font-semibold">
+            <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-tight md:text-xl">
               {currentItem?.label}
             </h1>
             <Button
@@ -238,14 +250,16 @@ function AppLayout() {
         {/* Phone bottom navigation bar */}
         <nav
           aria-label="Mobile navigation"
-          className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-5 border-t bg-background px-safe pb-safe-0 md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-5 border-t bg-card px-safe pb-safe-0 md:hidden"
         >
           {mobileBarItems.map((item) => (
             <Link
               key={item.to}
               to={item.to}
-              activeProps={{ className: "text-primary font-semibold" }}
-              className="flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[11px] text-muted-foreground"
+              className={cn(
+                "group/nav m-1 flex min-w-0 flex-col items-center justify-center gap-1 rounded-md px-0.5 text-[11px] font-semibold",
+                NAV_ACTIVE_CLASS,
+              )}
             >
               <MobileTabIcon icon={item.icon} badge={getNavBadge(item, badgeCounts)} />
               <span className="max-w-full truncate">{item.label}</span>
@@ -257,11 +271,10 @@ function AppLayout() {
             aria-label="More"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen(true)}
+            data-status={currentItem?.mobilePlacement === "more" ? "active" : undefined}
             className={cn(
-              "flex flex-col items-center justify-center gap-1 text-[11px]",
-              currentItem?.mobilePlacement === "more"
-                ? "font-semibold text-primary"
-                : "text-muted-foreground",
+              "group/nav m-1 flex flex-col items-center justify-center gap-1 rounded-md text-[11px] font-semibold",
+              NAV_ACTIVE_CLASS,
             )}
           >
             <MobileTabIcon icon={MoreHorizontal} badge={moreBadge} />
@@ -275,10 +288,10 @@ function AppLayout() {
           onClose={() => setMoreOpen(false)}
           ariaLabel="More views"
           backdropClassName="items-end justify-center"
-          panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl bg-background px-4 pb-safe-8 pt-3 shadow-xl"
+          panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl surface-sheet px-4 pb-safe-8 pt-3 shadow-xl"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">More views</h2>
+            <h2 className="text-base font-extrabold">More views</h2>
             <button
               type="button"
               aria-label="Close more views"
@@ -289,13 +302,16 @@ function AppLayout() {
             </button>
           </div>
 
-          <div className="divide-y">
+          <div className="space-y-1 pb-3 pt-1">
             {mobileMoreItems.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
                 onClick={() => setMoreOpen(false)}
-                className="flex h-13 items-center justify-between text-base"
+                className={cn(
+                  "group/nav flex h-13 items-center justify-between rounded-md px-3 text-base font-semibold",
+                  NAV_ACTIVE_CLASS,
+                )}
               >
                 <NavRowContent item={item} badge={getNavBadge(item, badgeCounts)} variant="sheet" />
               </Link>
