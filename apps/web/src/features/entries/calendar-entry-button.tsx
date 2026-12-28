@@ -42,6 +42,13 @@ function renderEntryLeadingIcon({
   );
 }
 
+const CALENDAR_KIND_CLASS = {
+  fixed:
+    "border border-folder-fixed bg-folder-fixed/40 hover:bg-folder-fixed/55 dark:bg-folder-fixed/30 dark:hover:bg-folder-fixed/40",
+  planned:
+    "border border-dashed border-input bg-folder-planned/30 hover:bg-folder-planned/45 dark:bg-folder-planned/25 dark:hover:bg-folder-planned/35",
+} as const satisfies Record<CalendarDayAppearance<Entry>["kind"], string>;
+
 export function CalendarEntryButton({
   appearance,
   today,
@@ -73,23 +80,16 @@ export function CalendarEntryButton({
         variant === "cell" &&
           "rounded px-1.5 py-0.5 text-xs @max-[8rem]:flex-wrap @max-[8rem]:gap-y-0",
         variant === "card" && "flex-wrap gap-y-0.5 rounded-md px-2 py-1.5 text-xs",
-        selected && "bg-selected font-bold ring-2 ring-primary",
-        !selected &&
-          variant === "card" &&
-          kind === "fixed" &&
-          "border border-folder-fixed bg-folder-fixed/40 hover:bg-folder-fixed/55 dark:bg-folder-fixed/30 dark:hover:bg-folder-fixed/40",
-        !selected &&
-          variant === "card" &&
-          kind === "planned" &&
-          "border border-dashed border-input/70 bg-folder-planned/30 hover:bg-folder-planned/45 dark:bg-folder-planned/25 dark:hover:bg-folder-planned/35",
-        !selected &&
-          variant === "cell" &&
-          kind === "fixed" &&
-          "border border-folder-fixed bg-folder-fixed/45 hover:bg-folder-fixed/65 dark:bg-folder-fixed/35 dark:hover:bg-folder-fixed/45",
-        !selected &&
-          variant === "cell" &&
-          kind === "planned" &&
-          "border border-dashed border-input/60 bg-folder-planned/30 hover:bg-folder-planned/45 dark:bg-folder-planned/25 dark:hover:bg-folder-planned/35",
+        (variant === "card" || variant === "cell") &&
+          (selected
+            ? cn(
+                kind === "fixed"
+                  ? "border border-folder-fixed"
+                  : "border border-dashed border-input",
+                "bg-selected font-bold ring-2 ring-primary",
+              )
+            : CALENDAR_KIND_CLASS[kind]),
+        variant === "list" && selected && "bg-selected font-bold ring-2 ring-primary",
         isDeadline &&
           !closed &&
           (urgentDeadline ? "font-semibold text-destructive" : "text-foreground"),

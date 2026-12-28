@@ -209,46 +209,22 @@ function CalendarPage() {
       </div>
 
       {error ? (
-        <div className="mx-3 mt-3 md:mx-6">
-          <Alert className="flex flex-wrap items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2 break-words">
-              <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-              <span>
-                {error instanceof Error ? error.message : "Could not load Calendar entries."}
-              </span>
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-9 shrink-0 text-foreground md:min-h-8"
-              disabled={isFetching}
-              onClick={() => void refetch()}
-            >
-              Retry
-            </Button>
-          </Alert>
-        </div>
+        <CalendarAlertBanner
+          message={error instanceof Error ? error.message : "Could not load Calendar entries."}
+          actionLabel="Retry"
+          disabled={isFetching}
+          onAction={() => void refetch()}
+          className="mt-3"
+        />
       ) : null}
 
       {moveError !== null ? (
-        <div className="mx-3 mt-2 md:mx-6">
-          <Alert className="flex flex-wrap items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2 break-words">
-              <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-              <span>{moveError}</span>
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-9 shrink-0 text-foreground md:min-h-8"
-              onClick={dismissMoveError}
-            >
-              Dismiss
-            </Button>
-          </Alert>
-        </div>
+        <CalendarAlertBanner
+          message={moveError}
+          actionLabel="Dismiss"
+          onAction={dismissMoveError}
+          className="mt-2"
+        />
       ) : null}
 
       {isLoading ? <CalendarSkeleton mode={mode} /> : null}
@@ -294,19 +270,56 @@ function CalendarPage() {
   );
 }
 
+const SKELETON_WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+
+function CalendarAlertBanner({
+  message,
+  actionLabel,
+  disabled = false,
+  onAction,
+  className,
+}: Readonly<{
+  message: string;
+  actionLabel: string;
+  disabled?: boolean;
+  onAction: () => void;
+  className?: string;
+}>) {
+  return (
+    <div className={cn("mx-3 md:mx-6", className)}>
+      <Alert className="flex flex-wrap items-center justify-between gap-3">
+        <span className="flex min-w-0 items-center gap-2 break-words">
+          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+          <span>{message}</span>
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-9 shrink-0 text-foreground md:min-h-8"
+          disabled={disabled}
+          onClick={onAction}
+        >
+          {actionLabel}
+        </Button>
+      </Alert>
+    </div>
+  );
+}
+
 function CalendarSkeleton({ mode }: Readonly<{ mode: CalendarMode }>) {
   if (mode === "week") {
     return (
-      <div role="status" className="min-h-0 flex-1 px-3 py-3 md:px-6">
+      <div role="status" className="@container min-h-0 flex-1 px-3 py-3 md:px-6">
         <span className="sr-only">Loading calendar</span>
-        <div className="surface-sheet flex h-full flex-col rounded-xl border lg:flex-row">
-          <div className="space-y-3 rounded-t-xl border-b bg-card p-3 lg:w-52 lg:rounded-l-xl lg:rounded-tr-none lg:border-b-0 lg:border-r">
+        <div className="surface-sheet flex h-full flex-col rounded-xl border @4xl:flex-row">
+          <div className="space-y-3 rounded-t-xl border-b bg-card p-3 @4xl:w-52 @4xl:rounded-l-xl @4xl:rounded-tr-none @4xl:border-b-0 @4xl:border-r">
             <div className="h-3 w-28 rounded-full bg-muted" />
             <div className="h-9 rounded-md bg-muted" />
             <div className="h-9 rounded-md bg-muted" />
           </div>
           <div className="grid flex-1 grid-cols-7 divide-x">
-            {["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((key) => (
+            {SKELETON_WEEKDAYS.map((key) => (
               <div key={key} className="flex flex-col">
                 <div className="flex items-center gap-1.5 border-b p-2">
                   <div className="size-7 rounded-full bg-muted" />
@@ -337,7 +350,7 @@ function CalendarSkeleton({ mode }: Readonly<{ mode: CalendarMode }>) {
       </div>
       <div className="surface-sheet hidden flex-1 flex-col rounded-xl border md:flex">
         <div className="grid grid-cols-7 rounded-t-xl border-b bg-card px-2 py-2.5">
-          {["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((key) => (
+          {SKELETON_WEEKDAYS.map((key) => (
             <div key={key} className="h-3 w-8 rounded-full bg-muted" />
           ))}
         </div>

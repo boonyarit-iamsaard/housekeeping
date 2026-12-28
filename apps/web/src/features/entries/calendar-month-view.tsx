@@ -70,11 +70,15 @@ function AnyDayEntryList({
               onClick={() => onOpenEntry(entry.id)}
               className={cn(
                 variant === "desktop"
-                  ? "inline-flex items-center gap-1.5 rounded-md border border-dashed border-input/60 bg-folder-planned/30 px-2.5 py-1 text-xs font-medium transition-colors hover:bg-folder-planned/45 dark:bg-folder-planned/25 dark:hover:bg-folder-planned/35"
+                  ? cn(
+                      "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                      !isSelected &&
+                        "border border-dashed border-input bg-folder-planned/30 hover:bg-folder-planned/45 dark:bg-folder-planned/25 dark:hover:bg-folder-planned/35",
+                    )
                   : "flex min-h-11 w-full items-center gap-2.5 px-3.5 py-2 text-left text-base/6.5 font-medium hover:bg-muted/60 first:rounded-t-xl last:rounded-b-xl",
                 isSelected &&
                   (variant === "desktop"
-                    ? "border-solid border-primary bg-selected font-bold"
+                    ? "border border-dashed border-input bg-selected font-bold ring-2 ring-primary"
                     : "bg-selected font-bold"),
                 closed && "text-muted-foreground line-through",
               )}
@@ -115,24 +119,30 @@ function DayAppearanceSections({
     );
   }
 
+  const sections = [
+    { label: "Fixed", color: "bg-folder-fixed", items: fixed },
+    { label: "Planned", color: "bg-folder-planned", items: planned },
+  ].filter((section) => section.items.length > 0);
+
   return (
     <div className="space-y-3">
-      {fixed.length > 0 ? (
-        <section aria-label="Fixed">
+      {sections.map(({ label, color, items }) => (
+        <section key={label} aria-label={label}>
           <h4
             className={cn(
-              "inline-flex items-center gap-2 rounded-t-lg bg-folder-fixed px-3.5 pt-1 pb-0.5 text-sm font-bold text-folder-foreground",
+              "inline-flex items-center gap-2 rounded-t-lg px-3.5 pt-1 pb-0.5 text-sm font-bold text-folder-foreground",
+              color,
               headingClassName,
             )}
           >
-            <span>Fixed</span>
-            <span>{fixed.length}</span>
+            <span>{label}</span>
+            <span>{items.length}</span>
           </h4>
-          <div className="rounded-xl rounded-tl-none bg-folder-fixed p-1">
+          <div className={cn("rounded-xl rounded-tl-none p-1", color)}>
             <ul className="surface-sheet divide-y rounded-md">
-              {fixed.map((item) => (
+              {items.map((item) => (
                 <li
-                  key={`${item.entry.id}-${item.isDeadline ? "deadline" : "date"}`}
+                  key={`${item.entry.id}-${item.isDeadline ? "deadline" : item.kind}`}
                   className="first:rounded-t-md last:rounded-b-md"
                 >
                   <CalendarEntryButton
@@ -146,38 +156,7 @@ function DayAppearanceSections({
             </ul>
           </div>
         </section>
-      ) : null}
-
-      {planned.length > 0 ? (
-        <section aria-label="Planned">
-          <h4
-            className={cn(
-              "inline-flex items-center gap-2 rounded-t-lg bg-folder-planned px-3.5 pt-1 pb-0.5 text-sm font-bold text-folder-foreground",
-              headingClassName,
-            )}
-          >
-            <span>Planned</span>
-            <span>{planned.length}</span>
-          </h4>
-          <div className="rounded-xl rounded-tl-none bg-folder-planned p-1">
-            <ul className="surface-sheet divide-y rounded-md">
-              {planned.map((item) => (
-                <li
-                  key={`${item.entry.id}-planned`}
-                  className="first:rounded-t-md last:rounded-b-md"
-                >
-                  <CalendarEntryButton
-                    appearance={item}
-                    today={today}
-                    selected={item.entry.id === openEntryId}
-                    onSelect={() => onOpenEntry(item.entry.id)}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      ) : null}
+      ))}
     </div>
   );
 }
@@ -269,6 +248,7 @@ export function CalendarMonthView({
                   type="button"
                   aria-label={dayLabel}
                   aria-pressed={isSelected}
+                  aria-current={isToday ? "date" : undefined}
                   onClick={() => onSelectDay(date)}
                   className="flex h-12 w-full flex-col items-center justify-center gap-0.5 md:pointer-events-none md:h-auto md:items-start"
                 >
