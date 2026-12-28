@@ -181,7 +181,7 @@ test("mobile weekly reset: More menu badge, navigation links, and 1-tap Drop", a
   await page.getByText("Fix leaky faucet", { exact: true }).click();
   const detailSheet = page.getByRole("dialog", { name: "Entry details" });
   await expect(detailSheet).toBeVisible();
-  await detailSheet.getByRole("button", { name: "Dropped" }).click();
+  await detailSheet.getByRole("button", { name: "Drop", exact: true }).click();
   await expect(detailSheet).toBeHidden();
   await expect(page.getByText("Fix leaky faucet", { exact: true })).toBeHidden();
   await expect(mobileNav.getByLabel("1 Stale")).toHaveCount(0);

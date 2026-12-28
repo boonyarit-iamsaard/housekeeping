@@ -128,7 +128,27 @@ Chips and counts are fully round.
 - **Buttons.** Primary is filled. Outline has the sheet color with a control border. Ghost
   has no box until hover.
 - **Fields.** Sheet color with a control border, on every surface. Placeholders use muted
-  text. A select has a muted chevron, inset as far as its text.
+  text. A select has a muted chevron, inset as far as its text. In Entry details, property
+  labels sit top-left with full-width controls directly beneath them so the eye follows
+  one vertical rail. Disabled fields and buttons drop to 50% opacity; pending submits read
+  `Adding…`, `Saving…`, or `Deleting…`. Errors use a soft `destructive` alert (`role="alert"`)
+  with a leading warning icon while keeping the user's input intact.
+- **Dialogs and sheets.** On desktop, Capture opens as a `480px` upper-third dialog
+  (`surface-sheet`, `rounded-xl`, shadow); on phones it opens as a bottom sheet
+  (`rounded-t-2xl`) with a centered drag handle pill. In both, the Title field takes focus
+  immediately and no extra keyboard-hint footer is shown. Context chips sit beneath the
+  capture box using `tint` (or `muted` for Inbox).
+- **Details panel.** Entry details sit on `surface-detail`: docked (`384px`, `border-l`)
+  from `1280px` up, a right slide-over from `768px` to `1279px`, and full-size (`h-dvh`)
+  on phones. The sticky header pairs the BuJo bullet with quiet inline `Type` and `Status`
+  selects (no box until hover or focus) and a close button. Below it, the scrollable body
+  reads `Title` (heading-style on desktop, bordered editable box on phones) and `Body`,
+  then divided rows for `Date`, `Deadline`, `Area`, and `Tags`, followed by `Mark done`
+  (or `Reopen`) and a 2×2 grid of `Re-date`, `Waiting`, `Someday`, and `Drop`. `Re-date`
+  opens a portaled popover stacked cleanly for narrow screens. The sticky footer holds a
+  quiet `Delete` action (inline `Confirm delete` on click; placed beneath the action grid
+  on phones), a ghost `Cancel`, and `Save`. `Mark done` is primary while clean; `Save`
+  becomes the sole primary button whenever there are unsaved edits or an error.
 - **Chips.** The `tint` utility: `secondary` in light. In dark, `selected` with normal text, so a chip does not
   outshine the primary button. A notice and the selected day on the phone calendar do the
   same, because dark `secondary` equals `primary` and the focus ring.

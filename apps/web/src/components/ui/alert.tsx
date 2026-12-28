@@ -8,7 +8,7 @@ export function Alert({ className, ...props }: Readonly<AlertProps>) {
     <div
       role="alert"
       className={cn(
-        "rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive",
+        "flex items-start gap-2 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2 text-sm text-destructive",
         className,
       )}
       {...props}

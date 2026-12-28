@@ -1,6 +1,7 @@
 import { useBlocker } from "@tanstack/react-router";
-import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { AlertCircle, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { useEscapeLayer } from "@/core/ui/escape-stack";
@@ -81,8 +82,26 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
   }
 
   const activeSession = session !== null && session.baseline.id === entryId ? session : null;
+  const hasLoadedSession = activeSession !== null;
   const isDirty =
     activeSession !== null && isEntryDetailDraftDirty(activeSession.baseline, activeSession.draft);
+
+  // When an overlay dialog swaps its loading header for EntryDetailForm, keep focus inside.
+  useLayoutEffect(() => {
+    if (isDocked || !hasLoadedSession) {
+      return;
+    }
+    const dialog = document.querySelector<HTMLDialogElement>(
+      'dialog[open][aria-label="Entry details"]',
+    );
+    if (dialog === null) {
+      return;
+    }
+    const active = document.activeElement;
+    if (active === null || active === document.body || active === dialog) {
+      dialog.querySelector<HTMLButtonElement>('button[aria-label="Close entry details"]')?.focus();
+    }
+  }, [isDocked, hasLoadedSession, entryId]);
 
   const blocker = useBlocker({
     // Sorting or filtering the list behind the details keeps the draft.
@@ -131,47 +150,47 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
   }
 
   function renderContent() {
+    if (activeSession !== null) {
+      return (
+        <EntryDetailForm
+          entry={activeSession.baseline}
+          draft={activeSession.draft}
+          isDirty={isDirty}
+          confirmingDelete={activeSession.confirmingDelete}
+          errorMessage={activeSession.errorMessage}
+          onChangeDraft={(updater) =>
+            setSession((prev) => (prev === null ? prev : { ...prev, draft: updater(prev.draft) }))
+          }
+          onChangeConfirmingDelete={(confirmingDelete) =>
+            setSession((prev) => (prev === null ? prev : { ...prev, confirmingDelete }))
+          }
+          onChangeErrorMessage={(errorMessage) =>
+            setSession((prev) => (prev === null ? prev : { ...prev, errorMessage }))
+          }
+          onSaved={handleSaved}
+          onDeleted={handleDeleted}
+          onClose={() => onClose()}
+        />
+      );
+    }
+
     return (
-      <div className="flex min-h-full flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-extrabold">Entry details</h2>
+      <div className="flex min-h-full flex-col gap-4 px-4 py-4 pt-safe-4 md:px-5 md:py-5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-extrabold tracking-tight">Entry details</h2>
           <button
             type="button"
             aria-label="Close entry details"
             onClick={() => onClose()}
-            className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:size-8"
           >
             <X className="size-4" />
           </button>
         </div>
 
-        {activeSession !== null ? (
-          <EntryDetailForm
-            entry={activeSession.baseline}
-            draft={activeSession.draft}
-            isDirty={isDirty}
-            confirmingDelete={activeSession.confirmingDelete}
-            errorMessage={activeSession.errorMessage}
-            onChangeDraft={(updater) =>
-              setSession((prev) => (prev === null ? prev : { ...prev, draft: updater(prev.draft) }))
-            }
-            onChangeConfirmingDelete={(confirmingDelete) =>
-              setSession((prev) => (prev === null ? prev : { ...prev, confirmingDelete }))
-            }
-            onChangeErrorMessage={(errorMessage) =>
-              setSession((prev) => (prev === null ? prev : { ...prev, errorMessage }))
-            }
-            onSaved={handleSaved}
-            onDeleted={handleDeleted}
-            onClose={() => onClose()}
-          />
-        ) : null}
+        {isLoading ? <p className="text-sm text-muted-foreground">Loading entry...</p> : null}
 
-        {activeSession === null && isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading entry...</p>
-        ) : null}
-
-        {activeSession === null && error && isEntryNotFoundProblem(error) ? (
+        {error && isEntryNotFoundProblem(error) ? (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
               Entry not found. It may have been deleted or the link may be invalid.
@@ -182,9 +201,12 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
           </div>
         ) : null}
 
-        {activeSession === null && error && !isEntryNotFoundProblem(error) ? (
+        {error && !isEntryNotFoundProblem(error) ? (
           <div className="space-y-3">
-            <p className="text-sm text-destructive">{error.message}</p>
+            <Alert>
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span>{error.message}</span>
+            </Alert>
             <div className="flex gap-2">
               <Button type="button" size="sm" onClick={() => refetch()}>
                 Retry
@@ -204,7 +226,7 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
       {isDocked && entryId !== undefined ? (
         <aside
           aria-label="Entry details"
-          className="sticky top-0 h-dvh w-96 shrink-0 overflow-y-auto border-l surface-detail p-5 pb-safe-5"
+          className="sticky top-0 flex h-dvh w-96 shrink-0 flex-col overflow-hidden border-l surface-detail"
         >
           {renderContent()}
         </aside>
@@ -215,8 +237,8 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
           open={entryId !== undefined}
           onClose={() => onClose()}
           ariaLabel="Entry details"
-          backdropClassName="items-end justify-end md:items-stretch"
-          panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl surface-detail p-5 pb-safe-5 shadow-xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:border-l"
+          backdropClassName="items-stretch justify-end"
+          panelClassName="flex h-full max-h-none w-full flex-col overflow-hidden rounded-none surface-detail shadow-xl md:max-w-md md:border-l"
         >
           {renderContent()}
         </ModalOverlay>

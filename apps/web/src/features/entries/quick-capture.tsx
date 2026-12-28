@@ -1,7 +1,8 @@
 import type { LucideIcon } from "lucide-react";
-import { Calendar, Plus, X } from "lucide-react";
+import { AlertCircle, Calendar, Plus, X } from "lucide-react";
 import type { SubmitEvent } from "react";
 import { useEffect, useRef, useState } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { CreateEntryRequest } from "@/core/api/generated/types.gen";
@@ -135,31 +136,40 @@ export function QuickCapture({
   }
 
   const hasStatusChip = activeStatus === "waiting" || activeStatus === "someday";
+  const isPending = createMutation.isPending;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-2">
-      <div className="flex items-center gap-2 rounded-lg surface-sheet border border-input p-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring">
+    <form onSubmit={handleSubmit} className="space-y-2.5">
+      <div className="flex items-center gap-2 rounded-lg surface-sheet border border-input p-1.5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring">
         <Input
           ref={titleRef}
           aria-label="Entry title"
           placeholder={placeholder}
           value={title}
+          disabled={isPending}
           onChange={(event) => handleTitleChange(event.target.value)}
-          className="border-0 bg-transparent outline-none"
+          className="border-0 bg-transparent px-2.5 outline-none"
         />
         <Button
           type="submit"
           size="sm"
-          disabled={title.trim().length === 0 || createMutation.isPending}
+          disabled={title.trim().length === 0 || isPending}
+          className="h-10 shrink-0 px-4 text-sm md:h-8 md:px-3 md:text-xs"
         >
-          <Plus className="size-4" />
-          Add
+          {isPending ? (
+            "Adding…"
+          ) : (
+            <>
+              <Plus className="size-4" />
+              Add
+            </>
+          )}
         </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {activeDate === null && !hasStatusChip ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground">
+          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 font-semibold text-muted-foreground">
             Inbox
           </span>
         ) : null}
@@ -169,6 +179,7 @@ export function QuickCapture({
             icon={STATUS_DISPLAY[activeStatus].icon}
             label={STATUS_DISPLAY[activeStatus].label}
             clearLabel="Clear default status"
+            disabled={isPending}
             onClear={handleClearStatus}
           />
         ) : null}
@@ -178,6 +189,7 @@ export function QuickCapture({
             icon={Calendar}
             label={formatDisplayDate(activeDate)}
             clearLabel="Clear default date"
+            disabled={isPending}
             onClear={handleClearDate}
           />
         ) : null}
@@ -186,6 +198,7 @@ export function QuickCapture({
           <CaptureChip
             label={activeArea.name}
             clearLabel="Clear default area"
+            disabled={isPending}
             onClear={handleClearArea}
           />
         ) : null}
@@ -194,12 +207,18 @@ export function QuickCapture({
           <CaptureChip
             label={`#${activeTag.name}`}
             clearLabel="Clear default tag"
+            disabled={isPending}
             onClear={handleClearTag}
           />
         ) : null}
-
-        {errorMessage ? <span className="text-destructive">{errorMessage}</span> : null}
       </div>
+
+      {errorMessage ? (
+        <Alert>
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <span>{errorMessage}</span>
+        </Alert>
+      ) : null}
     </form>
   );
 }
@@ -208,19 +227,27 @@ interface CaptureChipProps {
   icon?: LucideIcon | null;
   label: string;
   clearLabel: string;
+  disabled?: boolean;
   onClear: () => void;
 }
 
-function CaptureChip({ icon: Icon, label, clearLabel, onClear }: Readonly<CaptureChipProps>) {
+function CaptureChip({
+  icon: Icon,
+  label,
+  clearLabel,
+  disabled = false,
+  onClear,
+}: Readonly<CaptureChipProps>) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1 rounded-full tint px-2.5 py-0.5">
+    <span className="inline-flex max-w-full items-center gap-1 rounded-full tint py-0.5 pl-2.5 pr-1 font-semibold">
       {Icon ? <Icon className="size-3 shrink-0" /> : null}
       <span className="truncate">{label}</span>
       <button
         type="button"
         aria-label={clearLabel}
+        disabled={disabled}
         onClick={onClear}
-        className="ml-0.5 shrink-0 rounded-full p-1.5 hover:bg-current/10"
+        className="ml-0.5 shrink-0 rounded-full p-1.5 hover:bg-current/10 disabled:opacity-50"
       >
         <X className="size-3" />
       </button>

@@ -110,7 +110,7 @@ test("phone bottom sheet one-tap status change can be undone", async ({ page }) 
 
   await page.getByText("Phone errand").click();
   const sheet = page.getByRole("dialog", { name: "Entry details" });
-  await sheet.getByRole("button", { name: "Dropped" }).click();
+  await sheet.getByRole("button", { name: "Drop", exact: true }).click();
   await expect(sheet).toBeHidden();
   const todayList = page.getByRole("group", { name: "Today entries" });
   await expect(todayList.getByText("Phone errand")).toBeHidden();
