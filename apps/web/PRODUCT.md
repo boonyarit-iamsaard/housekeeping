@@ -12,10 +12,12 @@ web
 
 ## Users
 
-One owner, who is also the maintainer. Two situations:
+**Confirmed:** the owner, who is also the maintainer, and their household. Each
+person has their own account and their own entries. Phone and desktop matter equally:
 
 - **Phone:** capture a thought in under two seconds, check Today, tick things off.
-- **Desktop:** plan ahead, search history, and walk the Weekly Reset.
+- **Desktop:** plan the morning, work from Today all day, search history, and walk the
+  Weekly Reset.
 
 ## Product Purpose
 
@@ -36,16 +38,18 @@ Date you plan to look at something.
 - Weekly Reset: walk Inbox, Waiting, Stale, and Someday. It is a passive rhythm.
 - Planning: Future Log, covering the current month, the next 12, and later months
   that hold entries.
+- **Confirmed:** entries are written in English and Thai.
 
 ## Capabilities and Constraints
 
-- Views today: Today, Inbox, Future Log, Waiting, Someday, Stale, All, Areas.
+- Views today: Today, Inbox, Calendar, Future Log, Waiting, Someday, Stale, All, Areas.
 - Every Entry row offers done, re-date, Waiting, Someday, and Drop in one step.
 - Terminology follows the root `GLOSSARY.md`, including its _Avoid_ lists.
 - React, TanStack Router and Query, Tailwind 4, and Base UI, against a separate
   API origin.
-- **Confirmed:** a calendar view is missing and wanted. This reverses the "no
-  calendar grid in v1" decision in #24.
+- **Confirmed:** the redesign replaces the look and keeps the user journey: the views
+  and what each one does.
+- **Open:** whether household members will ever share entries. Nothing is shared today.
 - **Confirmed:** Calendar sits beside Future Log, with Month and Week. Desktop opens on
   Week; the phone shows the month and a day list.
 - **Confirmed:** desktop adds a sortable table, a docked detail pane, and bulk status
@@ -55,13 +59,14 @@ Date you plan to look at something.
 ## Brand Commitments
 
 - Name: Housekeeping.
-- **Confirmed:** neat, clean, and modern. The phone layout should feel like a mobile
+- **Confirmed:** neat, clean, and cozy, in the approved
+  [Lilac hint direction](../../docs/design/lilac-hint/README.md). The phone layout should feel like a mobile
   app; the desktop layout should feel like a full-feature admin panel.
 
 ## Evidence on Hand
 
 `pnpm db:seed` creates sample entries for a demo account. There are no
-testimonials, usage metrics, or other users; do not invent any.
+testimonials or usage metrics; do not invent any.
 
 ## Product Principles
 

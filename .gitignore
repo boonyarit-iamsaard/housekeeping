@@ -17,6 +17,9 @@ apps/web/shots/
 /.sonar-reports/
 /.scannerwork/
 
+# Claude Code settings for one machine
+.claude/settings.local.json
+
 # Editor and OS files
 .idea/
 .DS_Store
