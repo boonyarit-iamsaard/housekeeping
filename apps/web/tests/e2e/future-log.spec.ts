@@ -1,6 +1,6 @@
 import { addCalendarMonths } from "@housekeeping/domain/entry";
 import { expect, test } from "@playwright/test";
-import { chooseDate, localToday, seedEntries, signUpToToday } from "./helpers.ts";
+import { chooseDate, localToday, openView, seedEntries, signUpToToday } from "./helpers.ts";
 
 test("future log: 12-month horizon, inline month capture, ordering, year jump, and closed toggle", async ({
   page,
@@ -14,9 +14,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await signUpToToday(page, { prefix: "future-log", name: "Future Log Owner" });
 
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
-  await mainNav.getByRole("link", { name: "Future Log" }).click();
-  await expect(page).toHaveURL(/\/future-log$/);
-  await expect(page.getByRole("heading", { name: "Future Log" })).toBeVisible();
+  await openView(mainNav, "Future Log");
 
   // Renders current month + next 12 months (13 sections total), each with an inline + Add button.
   const monthSections = page.locator("section[data-month]");
@@ -89,8 +87,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await captureDialog.getByLabel("Entry title").press("Enter");
   await expect(captureDialog).toBeHidden();
 
-  await mainNav.getByRole("link", { name: /Inbox/ }).click();
-  await expect(page).toHaveURL(/\/inbox$/);
+  await openView(mainNav, "Inbox");
   await page.getByText("Sabbatical planning").click();
   detail = page.getByRole("complementary", { name: "Entry details" });
   await detail.getByRole("button", { name: "month", exact: true }).click();
@@ -99,8 +96,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await expect(detail).toBeHidden();
 
   // Return to Future Log and jump to the future year section.
-  await mainNav.getByRole("link", { name: "Future Log" }).click();
-  await expect(page).toHaveURL(/\/future-log$/);
+  await openView(mainNav, "Future Log");
   const yearJumpNav = page.getByRole("navigation", { name: "Jump to year" });
   await expect(yearJumpNav.getByRole("button", { name: futureYear })).toBeVisible();
   await yearJumpNav.getByRole("button", { name: futureYear }).click();
@@ -166,9 +162,7 @@ test("mobile navigation exposes Future Log in the 4-tab bottom bar", async ({ pa
   await expect(mobileNav.getByRole("link", { name: "Future Log" })).toBeVisible();
   await expect(mobileNav.getByRole("button", { name: /More/ })).toBeVisible();
 
-  await mobileNav.getByRole("link", { name: "Future Log" }).click();
-  await expect(page).toHaveURL(/\/future-log$/);
-  await expect(page.getByRole("heading", { name: "Future Log" })).toBeVisible();
+  await openView(mobileNav, "Future Log");
 });
 
 test("stacked Escape dismisses only the topmost overlay across Future Log, detail sheet, popover, and global capture", async ({
@@ -179,8 +173,7 @@ test("stacked Escape dismisses only the topmost overlay across Future Log, detai
   await signUpToToday(page, { prefix: "escape-stack", name: "Escape Stack Owner" });
 
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
-  await mainNav.getByRole("link", { name: "Future Log" }).click();
-  await expect(page).toHaveURL(/\/future-log$/);
+  await openView(mainNav, "Future Log");
 
   // Open inline month capture and create an entry (keeping inline capture open).
   const targetSection = page.locator(`section[data-month="${targetMonth}"]`);

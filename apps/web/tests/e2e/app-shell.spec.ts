@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signUpToToday } from "./helpers.ts";
+import { openView, signUpToToday } from "./helpers.ts";
 
 const VIEWS = [
   "Today",
@@ -11,7 +11,7 @@ const VIEWS = [
   "Stale",
   "All",
   "Areas",
-];
+] as const;
 
 test("layout switches at 768px and quick capture opens from every view", async ({ page }) => {
   await signUpToToday(page, { prefix: "shell" });
@@ -22,7 +22,7 @@ test("layout switches at 768px and quick capture opens from every view", async (
   await page.setViewportSize({ width: 768, height: 900 });
   await expect(mobileNav).toBeHidden();
   for (const view of VIEWS) {
-    await mainNav.getByRole("link", { name: view }).click();
+    await openView(mainNav, view);
     await expect(page.getByRole("heading", { level: 1, name: view })).toBeVisible();
     await page.getByRole("button", { name: "New entry" }).click();
     await expect(capture.getByLabel("Entry title")).toBeFocused();
@@ -33,15 +33,11 @@ test("layout switches at 768px and quick capture opens from every view", async (
   await page.setViewportSize({ width: 767, height: 900 });
   await expect(mainNav).toBeHidden();
   for (const view of VIEWS) {
-    const tab = mobileNav.getByRole("link", { name: view });
-    if ((await tab.count()) > 0) {
-      await tab.click();
+    if ((await mobileNav.getByRole("link", { name: view }).count()) > 0) {
+      await openView(mobileNav, view);
     } else {
       await mobileNav.getByRole("button", { name: "More" }).click();
-      await page
-        .getByRole("dialog", { name: "More views" })
-        .getByRole("link", { name: view })
-        .click();
+      await openView(page.getByRole("dialog", { name: "More views" }), view);
     }
     await expect(page.getByRole("heading", { level: 1, name: view })).toBeVisible();
     await page.getByRole("button", { name: "Capture entry" }).click();

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signUpToToday } from "./helpers.ts";
+import { openView, signUpToToday } from "./helpers.ts";
 
 const API_ORIGIN = process.env.VITE_API_ORIGIN ?? "http://localhost:5000";
 
@@ -24,8 +24,8 @@ test("desktop daily loop: capture, Inbox badge, quick re-date, detail edit, Done
   await expect(page.getByLabel("1 in Inbox").first()).toBeVisible();
 
   // Navigate to Inbox and quick re-date the entry to Today.
-  await page.getByRole("link", { name: /Inbox/ }).first().click();
-  await expect(page).toHaveURL(/\/inbox$/);
+  const mainNav = page.getByRole("navigation", { name: "Main navigation" });
+  await openView(mainNav, "Inbox");
   await expect(page.getByText("Read architecture notes")).toBeVisible();
   await page.getByRole("button", { name: "Re-date Read architecture notes" }).click();
   await page.getByRole("menuitem", { name: "Today" }).click();
@@ -33,8 +33,7 @@ test("desktop daily loop: capture, Inbox badge, quick re-date, detail edit, Done
   await expect(page.getByLabel("1 in Inbox")).toHaveCount(0);
 
   // Return to Today, open detail drawer, edit Title/Body/Area, save, reload.
-  await page.getByRole("link", { name: "Today" }).first().click();
-  await expect(page).toHaveURL(/\/today$/);
+  await openView(mainNav, "Today");
   await page.getByText("Read architecture notes", { exact: true }).click();
 
   const detail = page.getByRole("complementary", { name: "Entry details" });
@@ -77,8 +76,7 @@ test("mobile daily loop: bottom bar badge, FAB capture, and detail bottom sheet"
   const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
   await expect(mobileNav.getByLabel("1 in Inbox")).toBeVisible();
 
-  await mobileNav.getByRole("link", { name: /Inbox/ }).click();
-  await expect(page).toHaveURL(/\/inbox$/);
+  await openView(mobileNav, "Inbox");
   await page.getByText("Mobile inbox idea").click();
   await expect(page.getByRole("dialog", { name: "Entry details" })).toBeVisible();
 });

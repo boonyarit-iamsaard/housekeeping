@@ -43,7 +43,12 @@ pnpm db:start
 pnpm db:stop
 ```
 
-On a fresh clone, run `pnpm install` at the repository root.
+On a fresh clone, and again when Playwright's version changes, run:
+
+```sh
+pnpm install
+pnpm --filter @housekeeping/web exec playwright install chromium
+```
 
 ## UI work
 
@@ -74,6 +79,8 @@ in light and dark to `apps/web/shots/`, which git ignores. `SHOT_WIDTHS`
 
 ```sh
 SHOT_ROUTES=today,all SHOT_DIR=shots/before pnpm test:e2e:shot
+# After the edit: also saves <route>-compare.png, each shot beside its "before"
+SHOT_ROUTES=today,all SHOT_DIR=shots/after pnpm test:e2e:shot
 ```
 
 Only Chromium is supported; see

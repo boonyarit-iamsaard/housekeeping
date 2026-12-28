@@ -28,6 +28,27 @@ export async function signUpToToday(
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
 }
 
+// Content only that view shows. The address and heading change while the old view is still on screen.
+const VIEW_CONTENT = {
+  Today: (page: Page) => page.getByPlaceholder("Add a task for today..."),
+  Inbox: (page: Page) => page.getByPlaceholder("Capture a fleeting thought..."),
+  Calendar: (page: Page) => page.getByRole("button", { name: /^Previous (week|month)$/ }),
+  "Future Log": (page: Page) => page.getByText("Upcoming months and future years"),
+  Waiting: (page: Page) => page.getByPlaceholder("Add a waiting entry..."),
+  Someday: (page: Page) => page.getByPlaceholder("Add a someday idea..."),
+  Stale: (page: Page) => page.getByText("Open tasks and events more than 7 days overdue"),
+  All: (page: Page) => page.getByPlaceholder("Search title and body..."),
+  Areas: (page: Page) => page.getByLabel("New area name"),
+};
+
+/** Follows a view's link in `nav` and waits until that view has replaced the old one. */
+export async function openView(nav: Locator, view: keyof typeof VIEW_CONTENT): Promise<void> {
+  await nav.getByRole("link", { name: view }).click();
+  const path = view.toLowerCase().replace(" ", "-");
+  await expect(nav.page()).toHaveURL(new RegExp(`/${path}(\\?|$)`));
+  await expect(VIEW_CONTENT[view](nav.page())).toBeVisible();
+}
+
 export interface SeedPayload {
   title: string;
   type?: "task" | "event" | "note";

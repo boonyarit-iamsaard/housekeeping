@@ -5,6 +5,7 @@ import {
   chooseDate,
   expectChosen,
   localToday,
+  openView,
   pickDate,
   shownDate,
   signUpToToday,
@@ -39,8 +40,7 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   await expect(mainNav.getByLabel("1 Stale")).toBeVisible();
 
   // Navigate to Stale: entry is listed, no inline quick-add input, global capture still works.
-  await mainNav.getByRole("link", { name: /Stale/ }).click();
-  await expect(page).toHaveURL(/\/stale$/);
+  await openView(mainNav, "Stale");
   await expect(
     page.getByRole("table", { name: "Stale entries" }).getByText("Renew passport"),
   ).toBeVisible();
@@ -68,8 +68,7 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   await expect(mainNav.getByLabel("1 Stale")).toHaveCount(0);
 
   // Waiting view: clearable Waiting default chip.
-  await mainNav.getByRole("link", { name: "Waiting" }).click();
-  await expect(page).toHaveURL(/\/waiting$/);
+  await openView(mainNav, "Waiting");
   await expect(page.getByRole("button", { name: "Clear default status" })).toBeVisible();
   await page.getByLabel("Entry title").fill("Await landlord reply");
   await page.getByLabel("Entry title").press("Enter");
@@ -83,18 +82,14 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   await expect(mainNav.getByLabel("2 in Inbox")).toBeVisible();
 
   // Someday view: clearable Someday default chip.
-  await mainNav.getByRole("link", { name: "Someday" }).click();
-  await expect(page).toHaveURL(/\/someday$/);
-  // Waiting has the same chip and input, and stays on screen briefly after the URL changes.
-  await expect(page.getByPlaceholder("Add a someday idea...")).toBeVisible();
+  await openView(mainNav, "Someday");
   await expect(page.getByRole("button", { name: "Clear default status" })).toBeVisible();
   await page.getByLabel("Entry title").fill("Learn woodworking");
   await page.getByLabel("Entry title").press("Enter");
   await expect(page.getByText("Learn woodworking")).toBeVisible();
 
   // 1-click inline transitions: Inbox -> Waiting -> Someday -> Drop.
-  await mainNav.getByRole("link", { name: /Inbox/ }).click();
-  await expect(page).toHaveURL(/\/inbox$/);
+  await openView(mainNav, "Inbox");
   await expect(page.getByText("Global capture from stale", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Move Global capture from stale to Waiting" }).click();
   await expect(page.getByText("Global capture from stale", { exact: true })).toBeHidden();
@@ -107,25 +102,23 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeHidden();
 
-  await mainNav.getByRole("link", { name: "Today" }).click();
-  await expect(page).toHaveURL(/\/today$/);
+  await openView(mainNav, "Today");
   await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeVisible();
   await expect(page.getByText("14:30")).toBeVisible();
   await page.getByRole("button", { name: "Re-date Cleared chip inbox note" }).click();
   await page.getByRole("menuitem", { name: "Clear (Inbox)" }).click();
   await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeHidden();
 
-  await mainNav.getByRole("link", { name: /Inbox/ }).click();
-  await expect(page).toHaveURL(/\/inbox$/);
+  await openView(mainNav, "Inbox");
   await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeVisible();
   await expect(page.getByText("14:30")).toHaveCount(0);
 
-  await mainNav.getByRole("link", { name: "Waiting" }).click();
+  await openView(mainNav, "Waiting");
   await expect(page.getByText("Global capture from stale", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Move Global capture from stale to Someday" }).click();
   await expect(page.getByText("Global capture from stale", { exact: true })).toBeHidden();
 
-  await mainNav.getByRole("link", { name: "Someday" }).click();
+  await openView(mainNav, "Someday");
   await expect(page.getByText("Global capture from stale", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Drop Global capture from stale" }).click();
   await expect(page.getByText("Global capture from stale", { exact: true })).toBeHidden();
@@ -183,8 +176,7 @@ test("mobile weekly reset: More menu badge, navigation links, and 1-tap Drop", a
   await expect(moreSheet.getByRole("link", { name: "Areas" })).toBeVisible();
 
   // Navigate to Stale, open the entry bottom sheet, drop via sheet action, and verify badge clears.
-  await moreSheet.getByRole("link", { name: /Stale/ }).click();
-  await expect(page).toHaveURL(/\/stale$/);
+  await openView(moreSheet, "Stale");
   await expect(page.getByText("Fix leaky faucet", { exact: true })).toBeVisible();
   await page.getByText("Fix leaky faucet", { exact: true }).click();
   const detailSheet = page.getByRole("dialog", { name: "Entry details" });
@@ -218,8 +210,7 @@ test("date and time precision transitions match between quick date popover and d
 
   // Open Future Log so the month-precision entry is visible.
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
-  await mainNav.getByRole("link", { name: "Future Log" }).click();
-  await expect(page).toHaveURL(/\/future-log$/);
+  await openView(mainNav, "Future Log");
   await expect(page.getByText("Plan quarterly review", { exact: true })).toBeVisible();
 
   // QuickDatePopover: Month -> Day preserves the chosen non-current month as YYYY-MM-01.
