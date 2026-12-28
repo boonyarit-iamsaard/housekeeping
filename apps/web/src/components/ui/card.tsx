@@ -5,7 +5,10 @@ export interface CardProps extends ComponentProps<"div"> {}
 
 export function Card({ className, ...props }: Readonly<CardProps>) {
   return (
-    <div className={cn("rounded-2xl border surface-sheet text-foreground", className)} {...props} />
+    <div
+      className={cn("rounded-2xl border surface-sheet text-card-foreground", className)}
+      {...props}
+    />
   );
 }
 

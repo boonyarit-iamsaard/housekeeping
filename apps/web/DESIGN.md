@@ -121,7 +121,7 @@ Chips and counts are fully round.
   has no box until hover.
 - **Fields.** Sheet color with a control border, on every surface. Placeholders use muted
   text. A select has a muted chevron, inset as far as its text.
-- **Chips.** `secondary` in light. In dark, `selected` with normal text, so a chip does not
+- **Chips.** The `tint` utility: `secondary` in light. In dark, `selected` with normal text, so a chip does not
   outshine the primary button. A notice and the selected day on the phone calendar do the
   same, because dark `secondary` equals `primary` and the focus ring.
 - **Calendar.** Days outside the month recede: half-strength `muted` in light, `card` in

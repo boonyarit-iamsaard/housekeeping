@@ -229,7 +229,7 @@ export function CalendarMonthView({
                     outside && "text-muted-foreground",
                     isSelected &&
                       !isToday &&
-                      "bg-secondary font-semibold text-secondary-foreground max-md:dark:bg-selected max-md:dark:text-foreground md:bg-transparent md:font-normal md:text-foreground",
+                      "tint font-semibold md:bg-transparent md:font-normal md:text-foreground",
                     isToday && "bg-primary font-semibold text-primary-foreground",
                   )}
                 >

@@ -154,6 +154,11 @@
   background-color: var(--background);
 }
 
+/* Dark `secondary` equals `primary` and the focus ring, so tinted boxes use `selected` there. */
+@utility tint {
+  @apply bg-secondary text-secondary-foreground dark:bg-selected dark:text-foreground;
+}
+
 @utility sheet-enter {
   animation: sheet-enter 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }

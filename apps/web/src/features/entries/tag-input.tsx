@@ -92,7 +92,7 @@ export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInp
           {value.map((tag) => (
             <li
               key={tag.toLowerCase()}
-              className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground dark:bg-selected dark:text-foreground"
+              className="inline-flex items-center gap-1 rounded-full tint px-2.5 py-0.5 text-xs font-medium"
             >
               <span>#{tag}</span>
               <button
@@ -136,7 +136,7 @@ export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInp
           <div
             role="listbox"
             aria-label="Tag suggestions"
-            className="absolute inset-x-0 z-20 mt-1 max-h-48 overflow-y-auto rounded-md border surface-sheet p-1 shadow-lg"
+            className="absolute inset-x-0 z-20 mt-1 max-h-48 overflow-y-auto rounded-lg border surface-sheet p-1 shadow-lg"
           >
             {matchingTags.map((tag) => (
               <button

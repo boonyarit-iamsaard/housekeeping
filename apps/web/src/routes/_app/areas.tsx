@@ -78,7 +78,7 @@ function AreasPage() {
       {notice ? (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-lg bg-secondary px-3.5 py-2.5 text-sm text-secondary-foreground dark:bg-selected dark:text-foreground"
+          className="flex items-center justify-between gap-3 rounded-lg tint px-3.5 py-2.5 text-sm"
         >
           <span>{notice}</span>
           <button
