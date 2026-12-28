@@ -17,6 +17,7 @@ export function useOpenEntry() {
     }
     void navigate({
       to: ".",
+      resetScroll: false,
       search: (prev) => ({ ...prev, entry: id }),
     });
   }
@@ -27,6 +28,7 @@ export function useOpenEntry() {
     }
     void navigate({
       to: ".",
+      resetScroll: false,
       search: (prev) => ({ ...prev, entry: undefined }),
       replace: options?.replace,
     });

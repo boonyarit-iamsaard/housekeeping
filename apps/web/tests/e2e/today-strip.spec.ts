@@ -129,7 +129,7 @@ test("going back to Future Log keeps the place scrolled to, not the chosen month
   await expect(strip(page)).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "July 2026" })).toBeAttached();
-  // The router can record the position a few pixels before the wheel comes to rest.
+  // Playwright nudges the page by a few pixels when it clicks the sidebar link.
   await expect.poll(async () => Math.abs((await scrollY()) - (july + 300))).toBeLessThan(20);
 });
 
