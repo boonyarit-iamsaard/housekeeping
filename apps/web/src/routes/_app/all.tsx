@@ -221,14 +221,13 @@ function AllPage() {
         </div>
       </div>
 
-      {error !== null && !query.isFetchNextPageError ? (
-        <ListLoadError
-          message="Could not load entries."
-          isFetching={query.isFetching}
-          onRetry={() => void query.refetch()}
-          className="mt-3"
-        />
-      ) : null}
+      <ListLoadError
+        isShown={error !== null && !query.isFetchNextPageError}
+        message="Could not load entries."
+        isFetching={query.isFetching}
+        onRetry={() => void query.refetch()}
+        className="mt-3"
+      />
 
       {isLoading ? <ListSkeleton label="All entries" /> : null}
 
@@ -254,14 +253,13 @@ function AllPage() {
             isFetchingNextPage={isFetchingNextPage}
             onLoadMore={() => void fetchNextPage()}
           />
-          {error !== null && query.isFetchNextPageError ? (
-            <ListLoadError
-              message="Could not load entries."
-              isFetching={query.isFetching}
-              onRetry={() => void query.fetchNextPage()}
-              className="mb-4"
-            />
-          ) : null}
+          <ListLoadError
+            isShown={error !== null && query.isFetchNextPageError}
+            message="Could not load entries."
+            isFetching={query.isFetching}
+            onRetry={() => void query.fetchNextPage()}
+            className="mb-4"
+          />
         </>
       ) : null}
     </div>

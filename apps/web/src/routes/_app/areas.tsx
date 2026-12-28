@@ -117,44 +117,45 @@ function AreasPage() {
         </DeletedNotice>
       ) : null}
 
-      {error ? (
+      <div>
         <ListLoadError
+          isShown={error !== null}
           message="Could not load areas."
           isFetching={isFetching}
           onRetry={() => refetch()}
-          className="mx-0 lg:mx-0"
+          className="mx-0 mb-4 lg:mx-0"
         />
-      ) : null}
 
-      {isLoading ? <AreasSkeleton /> : null}
+        {isLoading ? <AreasSkeleton /> : null}
 
-      {areas.length > 0 ? (
-        <Folder
-          color="bg-folder-planned"
-          frameClassName="rounded-tl-none"
-          tab={
-            <>
-              <span>Areas</span>
-              <span>{areas.length}</span>
-            </>
-          }
-        >
-          <ul className="surface-sheet divide-y rounded-md" aria-label="Areas list">
-            {areas.map((area) => (
-              <AreaRow
-                key={area.id}
-                area={area}
-                onDeleted={({ reassignedCount, takesFocus }) =>
-                  setNotice({
-                    text: formatReassignedNotice(area.name, reassignedCount),
-                    takesFocus,
-                  })
-                }
-              />
-            ))}
-          </ul>
-        </Folder>
-      ) : null}
+        {areas.length > 0 ? (
+          <Folder
+            color="bg-folder-planned"
+            frameClassName="rounded-tl-none"
+            tab={
+              <>
+                <span>Areas</span>
+                <span>{areas.length}</span>
+              </>
+            }
+          >
+            <ul className="surface-sheet divide-y rounded-md" aria-label="Areas list">
+              {areas.map((area) => (
+                <AreaRow
+                  key={area.id}
+                  area={area}
+                  onDeleted={({ reassignedCount, takesFocus }) =>
+                    setNotice({
+                      text: formatReassignedNotice(area.name, reassignedCount),
+                      takesFocus,
+                    })
+                  }
+                />
+              ))}
+            </ul>
+          </Folder>
+        ) : null}
+      </div>
 
       {areas.length === 1 && areas[0]?.isProtected ? (
         <p className="px-1 text-sm text-muted-foreground md:px-0">

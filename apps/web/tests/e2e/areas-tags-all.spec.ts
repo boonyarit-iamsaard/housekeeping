@@ -190,9 +190,14 @@ test("a failed areas load offers Retry", async ({ page }) => {
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("Could not load areas.", { timeout: 15_000 });
   failing = false;
-  await alert.getByRole("button", { name: "Retry" }).click();
+  await alert.getByRole("button", { name: "Retry" }).press("Enter");
   await expect(page.getByRole("listitem").filter({ hasText: "Personal" })).toBeVisible();
   await expect(alert).toHaveCount(0);
+
+  // Focus stays where Retry was, and the keyboard goes on from there.
+  await expect(page.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Rename Work" })).toBeFocused();
 });
 
 test("inline tag creation, autocomplete, and in-view area/tag filters", async ({ page }) => {

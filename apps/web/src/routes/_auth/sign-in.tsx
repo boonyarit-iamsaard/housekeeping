@@ -97,7 +97,7 @@ function SignInPage() {
         </Button>
       </form>
 
-      {signUpStatus === "open" ? (
+      {signUpStatus !== "closed" ? (
         <p className="mt-4 text-center text-sm text-muted-foreground">
           Need an account?{" "}
           <Link to="/sign-up" className="font-medium text-foreground underline underline-offset-4">

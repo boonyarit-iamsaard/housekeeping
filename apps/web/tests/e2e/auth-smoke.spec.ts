@@ -81,3 +81,54 @@ test("a failed sign-in explains itself and keeps the form and the focus", async 
   await expect(submit).toBeFocused();
   await expect(page.getByLabel("Password")).toHaveValue("not the password");
 });
+
+test("a failed sign-up check says so, and can be tried again", async ({ page }) => {
+  let failing = true;
+  await page.route("**/sign-up", async (route) => {
+    await (failing && route.request().resourceType() !== "document"
+      ? route.fulfill({ status: 503, json: {} })
+      : route.continue());
+  });
+
+  // Not knowing is not the same as closed, so the way in stays.
+  await page.goto("/sign-in");
+  await page.getByRole("link", { name: "Create one" }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("Could not check whether sign-up is open.");
+  await expect(page.getByText("New accounts are turned off")).toHaveCount(0);
+
+  const tryAgain = page.getByRole("button", { name: "Try again" });
+  await tryAgain.press("Enter");
+  await expect(tryAgain).toBeEnabled();
+  await expect(alert).toBeVisible();
+
+  failing = false;
+  await tryAgain.press("Enter");
+  await expect(page.getByRole("button", { name: "Create account" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Name")).toBeFocused();
+});
+
+test("signed-out pages say that they are loading", async ({ page }) => {
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/api/auth/get-session", async (route) => {
+    await gate.promise;
+    await route.continue();
+  });
+  await page.goto("/sign-in");
+  await expect(page.getByRole("status")).toHaveText("Loading");
+  gate.resolve();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveCount(0);
+});
+
+test("an unreachable server is explained in plain words", async ({ page }) => {
+  await page.route("**/api/auth/get-session", (route) => route.abort());
+  await page.goto("/sign-in");
+  await expect(page.getByText("Housekeeping could not load.")).toBeVisible();
+  await expect(page.getByText("Failed to fetch")).toHaveCount(0);
+
+  await page.unroute("**/api/auth/get-session");
+  await page.getByRole("link", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});

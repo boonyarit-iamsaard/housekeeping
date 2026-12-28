@@ -208,6 +208,9 @@ Chips and counts are fully round.
   heading and at least half the width. Sign in has the tab on the left in `folder-planned`,
   Create account on the right, and Sign up closed on the right in `folder-done`, with an
   outline `Back to sign in`. Fields and buttons are 44px on phones and 36px from 768px up.
+  Loading shows the same folder with a blank tab and grey bars (`role="status"`). When the
+  check for open sign-up fails, Create account says so, with an outline `Try again` in place
+  of the form; it never claims that sign-up is closed.
 - **Row controls.** Areas aside, with a mouse, a row's checkbox and actions appear on hover, or
   when the keyboard reaches them, and all checkboxes stay while anything is selected. With a
   touch screen they always show, below the title when the row is narrow. Phones have neither. In
@@ -232,8 +235,10 @@ Chips and counts are fully round.
   distinct from red urgent `Deadline`s. Loading reserves the `BulkActions` height on
   desktop with a sheet-shaped skeleton (`role="status"`). Empty states show a bold heading
   and a muted hint. Errors use an inline `Alert`
-  (`role="alert"`) that names what could not load, never raw server text, with `Retry`;
-  pagination errors stay below the loaded sheet so rows remain interactive.
+  (`role="alert"`) with a leading warning icon that names what could not load, never raw
+  server text, with `Retry`. Today and Areas use the same one. After `Retry` the focus stays
+  where the error was. Pagination errors stay below the loaded sheet so rows remain
+  interactive.
 - **Filters.** View filter selects (`Area`, `Tag`, `Type`) are `40px` tall on phones and
   `32px` on desktop. On All, the search box matches quick capture's rounded field with an
   expanded `Clear search` hit area, and status presets (`All`, `Active`, `Done`, `Dropped`)

@@ -236,6 +236,7 @@ test("Today says when it is loading, could not load, and has nothing to show", a
   await expect(page.getByText("Nothing planned for today.")).toHaveCount(0);
 
   await page.unroute(/\/v1\/entries\?.*view=today/);
-  await alert.getByRole("button", { name: "Retry" }).click();
+  await alert.getByRole("button", { name: "Retry" }).press("Enter");
   await expect(page.getByText("Nothing planned for today.")).toBeVisible();
+  await expect(page.locator(":focus")).toHaveCount(1);
 });

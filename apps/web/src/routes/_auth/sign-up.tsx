@@ -1,7 +1,7 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { AlertCircle } from "lucide-react";
 import type { SubmitEvent } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AuthFolder } from "@/components/auth-folder";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,9 @@ function SignUpPage() {
   const { signUpStatus } = Route.useLoaderData();
   const { queryClient } = Route.useRouteContext();
   const navigate = useNavigate();
+  const router = useRouter();
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [checking, setChecking] = useState(false);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -32,7 +35,7 @@ function SignUpPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  if (signUpStatus !== "open") {
+  if (signUpStatus === "closed") {
     return (
       <AuthFolder
         title="Sign up closed"
@@ -48,6 +51,14 @@ function SignUpPage() {
         </Link>
       </AuthFolder>
     );
+  }
+
+  async function handleCheckAgain() {
+    // Try again goes away once the form is there.
+    contentRef.current?.focus();
+    setChecking(true);
+    await router.invalidate();
+    setChecking(false);
   }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -72,65 +83,85 @@ function SignUpPage() {
 
   return (
     <AuthFolder title="Create account" description="Set up your Housekeeping account." side="right">
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {errorMessage ? (
-          <Alert>
-            <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            <span>{errorMessage}</span>
-          </Alert>
-        ) : null}
+      <div ref={contentRef} tabIndex={-1} className="outline-none">
+        {signUpStatus === "unknown" ? (
+          <div className="space-y-4">
+            <Alert>
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span>Could not check whether sign-up is open.</span>
+            </Alert>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 w-full md:h-9"
+              disabled={checking}
+              onClick={handleCheckAgain}
+            >
+              {checking ? "Checking…" : "Try again"}
+            </Button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {errorMessage ? (
+              <Alert>
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>{errorMessage}</span>
+              </Alert>
+            ) : null}
 
-        <div className="space-y-1.5">
-          <Label htmlFor="sign-up-name">Name</Label>
-          <Input
-            id="sign-up-name"
-            name="name"
-            type="text"
-            autoComplete="name"
-            required
-            className="h-11 md:h-9"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sign-up-name">Name</Label>
+              <Input
+                id="sign-up-name"
+                name="name"
+                type="text"
+                autoComplete="name"
+                required
+                className="h-11 md:h-9"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="sign-up-email">Email</Label>
-          <Input
-            id="sign-up-email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            className="h-11 md:h-9"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sign-up-email">Email</Label>
+              <Input
+                id="sign-up-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                className="h-11 md:h-9"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="sign-up-password">Password</Label>
-          <Input
-            id="sign-up-password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            required
-            className="h-11 md:h-9"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sign-up-password">Password</Label>
+              <Input
+                id="sign-up-password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                required
+                className="h-11 md:h-9"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </div>
 
-        <Button
-          type="submit"
-          className="h-11 w-full md:h-9"
-          focusableWhenDisabled
-          disabled={submitting}
-        >
-          {submitting ? "Creating account…" : "Create account"}
-        </Button>
-      </form>
+            <Button
+              type="submit"
+              className="h-11 w-full md:h-9"
+              focusableWhenDisabled
+              disabled={submitting}
+            >
+              {submitting ? "Creating account…" : "Create account"}
+            </Button>
+          </form>
+        )}
+      </div>
 
       <p className="mt-4 text-center text-sm text-muted-foreground">
         Already have an account?{" "}
