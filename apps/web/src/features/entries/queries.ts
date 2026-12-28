@@ -74,6 +74,10 @@ export interface CalendarQueryOptions extends EntryFilterOptions {
   today?: string;
 }
 
+export interface DoneTodayQueryOptions extends EntryFilterOptions {
+  today: string;
+}
+
 export interface AllEntriesQueryOptions extends EntryFilterOptions {
   q?: string;
   status?: AllStatusFilter;
@@ -128,7 +132,7 @@ export const entryKeys = {
     end,
     areaId,
     tagId,
-  }: Readonly<{ start: string; end: string } & EntryFilterOptions>) =>
+  }: Readonly<{ start: string; end: string; areaId?: string; tagId?: string }>) =>
     ["entries", "view", "done-in-day", start, end, areaId ?? null, tagId ?? null] as const,
   counts: (today: string) => ["entries", "counts", today] as const,
   detail: (id: string, today: string) => ["entries", "detail", id, today] as const,
@@ -177,11 +181,7 @@ export function useEntriesQuery(view: EntryView, options: Readonly<ViewQueryOpti
 }
 
 /** Entries marked Done during the local day `today`, latest first. */
-export function useDoneTodayQuery({
-  today,
-  areaId,
-  tagId,
-}: Readonly<EntryFilterOptions & { today: string }>) {
+export function useDoneTodayQuery({ today, areaId, tagId }: Readonly<DoneTodayQueryOptions>) {
   const { start, end } = getLocalDayBounds(today);
   return useInfiniteQuery<
     EntryListResponse,
@@ -191,6 +191,8 @@ export function useDoneTodayQuery({
     string | undefined
   >({
     queryKey: entryKeys.doneInDay({ start, end, areaId, tagId }),
+    // Every change waits for the lists to refresh, so a failure here must not hold up the rest.
+    retry: false,
     initialPageParam: undefined,
     getNextPageParam: getNextCursor,
     select: flattenPages,

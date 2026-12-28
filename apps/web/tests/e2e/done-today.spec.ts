@@ -137,14 +137,16 @@ test("the rest of Today works when Done today cannot load", async ({ page }) => 
   ]);
   await expect(folderTitles(page, "Planned")).toHaveText(["Water plants"]);
   const loading = page.getByText("Loading what you finished today...");
-  await expect(loading).toBeVisible();
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText("Could not load what you finished today.", { timeout: 15_000 });
+  await expect(alert).toContainText("Could not load what you finished today.");
 
   // Even with nothing else to show, Today does not claim to be empty.
   await page.getByRole("button", { name: "Mark Water plants done" }).click();
   await expect(folderTitles(page, "Planned")).toHaveCount(0);
-  await expect(alert).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("status").getByRole("button", { name: "Undo" })).toBeVisible({
+    timeout: 3000,
+  });
+  await expect(alert).toBeVisible();
   await expect(page.getByText("Nothing planned for today.")).toHaveCount(0);
 
   // Trying again says so, and keeps the keyboard's place.
@@ -156,4 +158,20 @@ test("the rest of Today works when Done today cannot load", async ({ page }) => 
   await expect(titles).toHaveText(["Water plants", "Done already"]);
   await expect(page.locator(":focus").filter({ has: titles })).toHaveCount(1);
   await expect(alert).toHaveCount(0);
+});
+
+test("Today does not claim to be empty while Done today refreshes", async ({ page }) => {
+  await openToday(page, [{ title: "Water plants", date: localToday() }]);
+  await expect(folderTitles(page, "Planned")).toHaveText(["Water plants"]);
+  const refresh = Promise.withResolvers<void>();
+  await page.route(DONE_REQUEST, async (route) => {
+    await refresh.promise;
+    await route.continue();
+  });
+
+  await page.getByRole("button", { name: "Mark Water plants done" }).click();
+  await expect(folderTitles(page, "Planned")).toHaveCount(0);
+  await expect(page.getByText("Nothing planned for today.")).toHaveCount(0, { timeout: 1 });
+  refresh.resolve();
+  await expect(folderTitles(page, "Done today")).toHaveText(["Water plants"]);
 });

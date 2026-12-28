@@ -11,6 +11,7 @@ import { EntryRowActions } from "./entry-row-actions";
 import type { useBulkSelection } from "./use-bulk-selection";
 import { useEntryRowPatch } from "./use-entry-row-patch";
 
+/** The domain sorts unfinished Entries into folders; Done today is a list of its own. */
 type Folder = TodayFolder | "done";
 
 // Each tab stands one step further right. The frame's corner is square where its tab ends flush.

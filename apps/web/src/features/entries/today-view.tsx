@@ -79,7 +79,7 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
         </div>
       )}
       {todayQuery.isLoading ? <TodaySkeleton /> : null}
-      {!todayQuery.isLoading && !doneQuery.isLoading && !hasError && rows.length === 0 ? (
+      {!todayQuery.isLoading && !doneQuery.isFetching && !hasError && rows.length === 0 ? (
         <TodayEmpty hasActiveFilters={hasActiveFilters} />
       ) : null}
       {!todayQuery.isLoading &&
@@ -148,9 +148,9 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
 /** While both lists refresh, an Entry can be in each. Its newer copy says where it belongs. */
 function keepLatestCopies(entries: readonly Entry[], doneEntries: readonly Entry[]) {
   const updatedAt = new Map(doneEntries.map((entry) => [entry.id, entry.updatedAt]));
-  const open = entries.filter((entry) => entry.updatedAt > (updatedAt.get(entry.id) ?? ""));
-  const openIds = new Set(open.map((entry) => entry.id));
-  return [open, doneEntries.filter((entry) => !openIds.has(entry.id))] as const;
+  const unfinished = entries.filter((entry) => entry.updatedAt > (updatedAt.get(entry.id) ?? ""));
+  const unfinishedIds = new Set(unfinished.map((entry) => entry.id));
+  return [unfinished, doneEntries.filter((entry) => !unfinishedIds.has(entry.id))] as const;
 }
 
 interface TodayLoadErrorProps {
