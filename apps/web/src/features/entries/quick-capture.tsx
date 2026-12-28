@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Calendar, Hourglass, Plus, Sparkles, X } from "lucide-react";
+import { Calendar, Cloud, Hourglass, Plus, X } from "lucide-react";
 import type { SubmitEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -128,7 +128,7 @@ export function QuickCapture({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-2">
-      <div className="flex items-center gap-2 rounded-lg border border-input bg-background p-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring">
+      <div className="flex items-center gap-2 rounded-lg surface-sheet border border-input p-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring">
         <Input
           ref={titleRef}
           aria-label="Entry title"
@@ -156,7 +156,7 @@ export function QuickCapture({
 
         {hasStatusChip ? (
           <CaptureChip
-            icon={activeStatus === "waiting" ? Hourglass : Sparkles}
+            icon={activeStatus === "waiting" ? Hourglass : Cloud}
             label={activeStatus === "waiting" ? "Waiting" : "Someday"}
             clearLabel="Clear default status"
             onClear={handleClearStatus}
@@ -203,14 +203,14 @@ interface CaptureChipProps {
 
 function CaptureChip({ icon: Icon, label, clearLabel, onClear }: Readonly<CaptureChipProps>) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-secondary-foreground">
+    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-secondary-foreground dark:bg-selected dark:text-foreground">
       {Icon ? <Icon className="size-3 shrink-0" /> : null}
       <span className="truncate">{label}</span>
       <button
         type="button"
         aria-label={clearLabel}
         onClick={onClear}
-        className="ml-0.5 shrink-0 rounded-full p-1.5 hover:bg-background/60"
+        className="ml-0.5 shrink-0 rounded-full p-1.5 hover:bg-current/10"
       >
         <X className="size-3" />
       </button>

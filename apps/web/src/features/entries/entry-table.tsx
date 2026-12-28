@@ -216,7 +216,7 @@ function EntryTableRow({
         // Opaque, because the row actions take the same background to cover the Area.
         "group/row relative transition-colors",
         selected || checked
-          ? "bg-[color-mix(in_oklab,var(--secondary)_60%,var(--background))]"
+          ? "bg-selected"
           : "bg-background hover:bg-[color-mix(in_oklab,var(--muted)_60%,var(--background))]",
       )}
     >
@@ -252,7 +252,8 @@ function EntryTableRow({
             <EntryTypeIcon type={entry.type} className="size-3.5" />
             <span
               className={cn(
-                "line-clamp-2 min-w-0 break-words font-medium",
+                // The line height keeps the tone marks of a hidden third Thai line out of view.
+                "line-clamp-2 min-w-0 break-words font-medium leading-5.5",
                 isClosed && "text-muted-foreground line-through",
               )}
             >

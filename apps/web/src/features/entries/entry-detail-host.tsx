@@ -132,7 +132,7 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
     return (
       <div className="flex min-h-full flex-col gap-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold">Entry details</h2>
+          <h2 className="text-lg font-extrabold">Entry details</h2>
           <button
             type="button"
             aria-label="Close entry details"
@@ -202,7 +202,7 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
       {isDocked && entryId !== undefined ? (
         <aside
           aria-label="Entry details"
-          className="sticky top-0 h-dvh w-96 shrink-0 overflow-y-auto border-l bg-background p-5 pb-safe-5"
+          className="sticky top-0 h-dvh w-96 shrink-0 overflow-y-auto border-l surface-detail p-5 pb-safe-5"
         >
           {renderContent()}
         </aside>
@@ -214,7 +214,7 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
           onClose={() => onClose()}
           ariaLabel="Entry details"
           backdropClassName="items-end justify-end md:items-stretch"
-          panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl bg-background p-5 pb-safe-5 shadow-xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:border-l"
+          panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl surface-detail p-5 pb-safe-5 shadow-xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:border-l"
         >
           {renderContent()}
         </ModalOverlay>
@@ -225,11 +225,11 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
         onClose={() => blocker.reset?.()}
         ariaLabel="Unsaved changes"
         backdropClassName="items-center justify-center p-4"
-        panelClassName="w-full max-w-sm rounded-xl border bg-background p-5 shadow-xl"
+        panelClassName="w-full max-w-sm rounded-xl border surface-sheet p-5 shadow-xl"
       >
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <h2 className="text-base font-semibold">Unsaved changes</h2>
+            <h2 className="text-lg font-extrabold">Unsaved changes</h2>
             <p className="text-sm text-muted-foreground">
               You have unsaved edits to this entry. Discard them?
             </p>

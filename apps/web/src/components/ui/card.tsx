@@ -5,7 +5,7 @@ export interface CardProps extends ComponentProps<"div"> {}
 
 export function Card({ className, ...props }: Readonly<CardProps>) {
   return (
-    <div className={cn("rounded-2xl border bg-card text-card-foreground", className)} {...props} />
+    <div className={cn("rounded-2xl border surface-sheet text-foreground", className)} {...props} />
   );
 }
 
@@ -19,7 +19,7 @@ export interface CardTitleProps extends ComponentProps<"h1"> {}
 
 export function CardTitle({ className, ...props }: Readonly<CardTitleProps>) {
   return (
-    <h1 className={cn("text-xl font-semibold tracking-tight", className)} {...props}>
+    <h1 className={cn("text-xl font-extrabold tracking-tight", className)} {...props}>
       {props.children}
     </h1>
   );

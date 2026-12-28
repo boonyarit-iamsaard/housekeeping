@@ -134,7 +134,7 @@ function FutureLogPage() {
         <div className="pb-4">
           {yearGroups.map(({ year, months }) => (
             <div key={year} id={`future-log-year-${year}`} data-year={year}>
-              <h2 className="border-b bg-card px-4 py-2 text-sm font-semibold text-muted-foreground md:px-6">
+              <h2 className="border-b bg-card px-4 py-2 text-sm font-extrabold text-muted-foreground md:px-6">
                 {year}
               </h2>
 
@@ -151,7 +151,7 @@ function FutureLogPage() {
                     className="border-b xl:grid xl:grid-cols-[14rem_1fr]"
                   >
                     <div className="flex items-center justify-between gap-2 self-start px-4 py-1.5 md:px-6 xl:pr-2">
-                      <h3 id={`month-heading-${month}`} className="text-sm font-semibold">
+                      <h3 id={`month-heading-${month}`} className="text-sm font-extrabold">
                         {heading}
                       </h3>
 

@@ -69,7 +69,7 @@ export function Calendar({
           month_caption: "flex h-(--cell) items-center justify-center",
           dropdowns: "flex gap-1",
           dropdown:
-            "h-8 rounded-md border border-input bg-background px-1 text-base font-medium md:text-sm",
+            "h-8 rounded-md surface-sheet border border-input px-1 text-base font-medium md:text-sm",
           // The select already shows the choice.
           caption_label: "hidden",
           month_grid: "border-collapse",

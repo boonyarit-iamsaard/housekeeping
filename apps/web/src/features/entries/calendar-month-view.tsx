@@ -66,7 +66,7 @@ function AnyDayEntryList({
                   ? "rounded-md border px-2.5 py-0.5 text-xs font-medium transition-colors hover:bg-muted"
                   : "flex w-full items-center rounded-md px-3 py-2 text-left text-sm hover:bg-muted",
                 isSelected &&
-                  (variant === "desktop" ? "border-primary bg-secondary/70" : "bg-secondary/70"),
+                  (variant === "desktop" ? "border-primary bg-selected" : "bg-selected"),
                 closed && "text-muted-foreground line-through",
               )}
             >
@@ -212,7 +212,7 @@ export function CalendarMonthView({
               data-calendar-day={date}
               className={cn(
                 "group relative min-w-0 md:min-h-28 md:border-b md:border-r md:p-1.5",
-                outside && "md:bg-card",
+                outside && "md:bg-muted/50 md:dark:bg-card",
               )}
             >
               {/* Day button: interactive on phone, static header on desktop */}
@@ -308,7 +308,7 @@ export function CalendarMonthView({
       <section aria-label="Selected day" className="mt-2 border-t px-4 pb-4 md:hidden">
         {/* Beside the headings, clear of the floating capture button on the right. */}
         <div className="flex items-center gap-1 pt-2">
-          <h3 className="text-sm font-semibold">{formatFullDayHeading(selectedDay)}</h3>
+          <h3 className="text-sm font-extrabold">{formatFullDayHeading(selectedDay)}</h3>
           <CalendarAddButton date={selectedDay} onAdd={onAddEntry} className="size-11" />
         </div>
         <div className="pt-1">
@@ -322,7 +322,7 @@ export function CalendarMonthView({
 
         <section aria-label="Any day" className="mt-5 border-t pt-4">
           <div className="flex items-center gap-1">
-            <h3 className="text-sm font-semibold">Any day</h3>
+            <h3 className="text-sm font-extrabold">Any day</h3>
             <CalendarAddButton date={month} onAdd={onAddEntry} className="size-11" />
           </div>
           <AnyDayEntryList
@@ -340,12 +340,12 @@ export function CalendarMonthView({
         onClose={() => setExpandedDay(null)}
         ariaLabel={expandedDay ? formatFullDayHeading(expandedDay) : "Day entries"}
         backdropClassName="items-center justify-center p-4"
-        panelClassName="max-h-[80dvh] w-full max-w-md overflow-y-auto rounded-xl border bg-background p-5 shadow-xl"
+        panelClassName="max-h-[80dvh] w-full max-w-md overflow-y-auto rounded-xl border surface-sheet p-5 shadow-xl"
       >
         {expandedDay !== null && expandedBucket !== null ? (
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-base font-semibold">{formatFullDayHeading(expandedDay)}</h3>
+              <h3 className="text-lg font-extrabold">{formatFullDayHeading(expandedDay)}</h3>
               <button
                 type="button"
                 aria-label="Close day details"

@@ -55,7 +55,7 @@ export function DatePicker({
             variant="outline"
             aria-label={`${label}: ${text}`}
             className={cn(
-              "w-full min-w-0 justify-start border-input px-3 text-base font-normal md:text-sm",
+              "w-full min-w-0 justify-start px-3 text-base font-normal md:text-sm",
               value.length === 0 && "text-muted-foreground",
             )}
           />

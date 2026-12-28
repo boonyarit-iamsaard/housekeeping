@@ -27,7 +27,7 @@ export function PopoverContent({ className, ...props }: Readonly<PopoverContentP
       <BasePopover.Positioner align="start" sideOffset={4} collisionPadding={16} className="z-50">
         <BasePopover.Popup
           className={cn(
-            "max-h-(--available-height) overflow-y-auto rounded-lg border bg-background text-foreground shadow-lg outline-none",
+            "max-h-(--available-height) overflow-y-auto rounded-lg border surface-sheet text-foreground shadow-lg outline-none",
             className,
           )}
           {...props}

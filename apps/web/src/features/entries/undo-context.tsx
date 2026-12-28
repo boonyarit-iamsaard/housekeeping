@@ -108,7 +108,7 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
                 setFocused(false);
               }
             }}
-            className="pointer-events-auto flex items-center justify-between gap-3 rounded-lg border bg-card px-4 py-2.5 text-sm text-card-foreground shadow-lg"
+            className="pointer-events-auto flex items-center justify-between gap-3 rounded-lg border surface-sheet px-4 py-2.5 text-sm text-foreground shadow-lg"
           >
             <p className="min-w-0 flex-1 truncate">
               {errorMessage !== null ? `Could not undo: ${errorMessage}` : action.message}

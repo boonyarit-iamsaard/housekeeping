@@ -85,7 +85,7 @@ function AreasPage() {
             type="button"
             aria-label="Dismiss notice"
             onClick={() => setNotice(null)}
-            className="rounded-md p-1 hover:bg-background/60"
+            className="rounded-md p-1 hover:bg-current/10"
           >
             <X className="size-4" />
           </button>
