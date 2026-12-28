@@ -14,10 +14,20 @@ type-checking, tests, and builds, and CI runs everything including audits.
 Hooks only report, so fix and stage again.
 
 ```sh
+# Routine CI gate (matches .husky/pre-push and .github/workflows/ci.yaml)
+pnpm run ci
+
+# Production-build browser gate (separate due to local resource limits)
+pnpm run ci:e2e
+
+# Auto-fix lint, formatting, and markdown
+pnpm fix
+
 # Formatting and linting
 pnpm format
 pnpm lint:md
 pnpm lint
+pnpm lint:fix
 
 # Database migrations
 pnpm check:database-migrations
@@ -107,8 +117,9 @@ wait for the checks again.
 
 The development machine runs out of memory before CPU, and containers share a
 4 GB Docker VM. Run one container-backed task at a time, such as a database
-test suite: never run two at once, nor two copies of one (including across
-parallel subagents).
+test suite (`pnpm test`, `pnpm run ci`) or a browser suite (`pnpm test:e2e`,
+`pnpm run ci:e2e`, `pnpm test:e2e:shot`): never run two at once, nor two copies
+of one (including across parallel subagents).
 
 A local Sonar scan (`pnpm sonar:scan`) runs alone: never beside tests, builds,
 another scan, or any other container-backed task. See

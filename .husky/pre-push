@@ -1,9 +1,4 @@
 #!/bin/sh
 # The CI checks from ci.yaml. Audits and workflow linting stay in CI.
 
-sh -e .husky/pre-commit
-pnpm check:database-migrations
-pnpm check:migration-freeze
-pnpm types:check
-pnpm test
-pnpm build
+pnpm run ci
