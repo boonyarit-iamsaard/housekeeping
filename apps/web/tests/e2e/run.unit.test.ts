@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { runE2e } from "./run.ts";
 
 interface SpawnCallOptions {
   cwd?: string;
@@ -16,12 +17,15 @@ function createMockChild(): MockChildProcess {
   });
 }
 
-const spawnMock = vi.fn((..._args: [string, readonly string[], Readonly<SpawnCallOptions>?]) =>
-  createMockChild(),
-);
-const mkdtempMock = vi.fn();
-const rmMock = vi.fn();
-const createServerMock = vi.fn();
+const { spawnMock, mkdtempMock, rmMock, createServerMock } = vi.hoisted(() => ({
+  spawnMock: vi.fn(
+    (..._args: [string, readonly string[], Readonly<SpawnCallOptions>?]): MockChildProcess =>
+      Object.assign(new EventEmitter(), { kill: vi.fn() }),
+  ),
+  mkdtempMock: vi.fn(),
+  rmMock: vi.fn(),
+  createServerMock: vi.fn(),
+}));
 
 vi.mock("node:child_process", () => ({
   spawn: spawnMock,
@@ -61,9 +65,30 @@ function mockPortSequence(ports: readonly number[]): void {
   });
 }
 
+function queueSpawnEvent(event: "exit" | "close", code: number): MockChildProcess {
+  const child = createMockChild();
+  spawnMock.mockImplementationOnce(() => {
+    queueMicrotask(() => child.emit(event, code));
+    return child;
+  });
+  return child;
+}
+
+function queueInterruptedPlaywright(signal: "SIGINT" | "SIGTERM"): MockChildProcess {
+  const child = createMockChild();
+  child.kill.mockImplementation(() => {
+    queueMicrotask(() => child.emit("close", 0));
+    return true;
+  });
+  spawnMock.mockImplementationOnce(() => {
+    queueMicrotask(() => process.emit(signal));
+    return child;
+  });
+  return child;
+}
+
 describe("runE2e", () => {
   beforeEach(() => {
-    vi.resetModules();
     spawnMock.mockReset();
     mkdtempMock.mockReset();
     rmMock.mockReset();
@@ -78,13 +103,8 @@ describe("runE2e", () => {
 
   test("allocates free ports, strips leading --, and runs Playwright without building in non-CI mode", async () => {
     mockPortSequence([41234, 41235]);
-    const child = createMockChild();
-    spawnMock.mockImplementation(() => {
-      queueMicrotask(() => child.emit("close", 0));
-      return child;
-    });
+    queueSpawnEvent("close", 0);
 
-    const { runE2e } = await import("./run.ts");
     const exitCode = await runE2e({
       argv: ["--", "auth-smoke.spec.ts"],
       env: {},
@@ -108,19 +128,9 @@ describe("runE2e", () => {
     mockPortSequence([42001, 42002]);
     mkdtempMock.mockResolvedValue("C:\\tmp\\housekeeping-web-e2e-abc");
     rmMock.mockResolvedValue(undefined);
-    const buildChild = createMockChild();
-    const playwrightChild = createMockChild();
-    spawnMock
-      .mockImplementationOnce(() => {
-        queueMicrotask(() => buildChild.emit("exit", 0));
-        return buildChild;
-      })
-      .mockImplementationOnce(() => {
-        queueMicrotask(() => playwrightChild.emit("close", 0));
-        return playwrightChild;
-      });
+    queueSpawnEvent("exit", 0);
+    queueSpawnEvent("close", 0);
 
-    const { runE2e } = await import("./run.ts");
     const exitCode = await runE2e({
       argv: ["--ci", "--", "calendar.spec.ts"],
       env: {},
@@ -152,23 +162,13 @@ describe("runE2e", () => {
     });
   });
 
-  test("treats env.CI=1 as CI mode even without --ci flag", async () => {
+  test("treats truthy env.CI as CI mode even without --ci flag", async () => {
     mockPortSequence([42003, 42004]);
     mkdtempMock.mockResolvedValue("C:\\tmp\\housekeeping-web-e2e-env");
     rmMock.mockResolvedValue(undefined);
-    const buildChild = createMockChild();
-    const playwrightChild = createMockChild();
-    spawnMock
-      .mockImplementationOnce(() => {
-        queueMicrotask(() => buildChild.emit("exit", 0));
-        return buildChild;
-      })
-      .mockImplementationOnce(() => {
-        queueMicrotask(() => playwrightChild.emit("close", 0));
-        return playwrightChild;
-      });
+    queueSpawnEvent("exit", 0);
+    queueSpawnEvent("close", 0);
 
-    const { runE2e } = await import("./run.ts");
     const exitCode = await runE2e({
       argv: [],
       env: { CI: "true" },
@@ -187,13 +187,8 @@ describe("runE2e", () => {
     mockPortSequence([42005, 42006]);
     mkdtempMock.mockResolvedValue("C:\\tmp\\housekeeping-web-e2e-fail-build");
     rmMock.mockResolvedValue(undefined);
-    const buildChild = createMockChild();
-    spawnMock.mockImplementationOnce(() => {
-      queueMicrotask(() => buildChild.emit("exit", 2));
-      return buildChild;
-    });
+    queueSpawnEvent("exit", 2);
 
-    const { runE2e } = await import("./run.ts");
     await expect(runE2e({ argv: ["--ci"], env: {} })).rejects.toThrow("client build exited with 2");
 
     expect(spawnMock).toHaveBeenCalledTimes(1);
@@ -207,19 +202,9 @@ describe("runE2e", () => {
     mockPortSequence([42007, 42008]);
     mkdtempMock.mockResolvedValue("C:\\tmp\\housekeeping-web-e2e-fail-pw");
     rmMock.mockResolvedValue(undefined);
-    const buildChild = createMockChild();
-    const playwrightChild = createMockChild();
-    spawnMock
-      .mockImplementationOnce(() => {
-        queueMicrotask(() => buildChild.emit("exit", 0));
-        return buildChild;
-      })
-      .mockImplementationOnce(() => {
-        queueMicrotask(() => playwrightChild.emit("close", 1));
-        return playwrightChild;
-      });
+    queueSpawnEvent("exit", 0);
+    queueSpawnEvent("close", 1);
 
-    const { runE2e } = await import("./run.ts");
     const exitCode = await runE2e({ argv: ["--ci"], env: {} });
 
     expect(exitCode).toBe(1);
@@ -233,23 +218,9 @@ describe("runE2e", () => {
     mockPortSequence([42009, 42010]);
     mkdtempMock.mockResolvedValue("C:\\tmp\\housekeeping-web-e2e-sigint");
     rmMock.mockResolvedValue(undefined);
-    const buildChild = createMockChild();
-    const playwrightChild = createMockChild();
-    playwrightChild.kill.mockImplementation(() => {
-      queueMicrotask(() => playwrightChild.emit("close", 0));
-      return true;
-    });
-    spawnMock
-      .mockImplementationOnce(() => {
-        queueMicrotask(() => buildChild.emit("exit", 0));
-        return buildChild;
-      })
-      .mockImplementationOnce(() => {
-        queueMicrotask(() => process.emit("SIGINT"));
-        return playwrightChild;
-      });
+    queueSpawnEvent("exit", 0);
+    const playwrightChild = queueInterruptedPlaywright("SIGINT");
 
-    const { runE2e } = await import("./run.ts");
     const exitCode = await runE2e({ argv: ["--ci"], env: {} });
 
     expect(playwrightChild.kill).toHaveBeenCalledWith("SIGINT");
@@ -262,17 +233,8 @@ describe("runE2e", () => {
 
   test("forwards SIGTERM to Playwright as SIGINT and returns 143", async () => {
     mockPortSequence([42011, 42012]);
-    const playwrightChild = createMockChild();
-    playwrightChild.kill.mockImplementation(() => {
-      queueMicrotask(() => playwrightChild.emit("close", 0));
-      return true;
-    });
-    spawnMock.mockImplementationOnce(() => {
-      queueMicrotask(() => process.emit("SIGTERM"));
-      return playwrightChild;
-    });
+    const playwrightChild = queueInterruptedPlaywright("SIGTERM");
 
-    const { runE2e } = await import("./run.ts");
     const exitCode = await runE2e({ argv: [], env: {} });
 
     expect(playwrightChild.kill).toHaveBeenCalledWith("SIGINT");
