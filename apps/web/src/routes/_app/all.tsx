@@ -222,16 +222,13 @@ function AllPage() {
       </div>
 
       {error !== null && !query.isFetchNextPageError ? (
-        <div className="mx-3 mt-3 lg:mx-6">
-          <ListLoadError
-            isFetching={query.isFetching}
-            isFetchNextPageError={query.isFetchNextPageError}
-            fetchNextPage={() => query.fetchNextPage()}
-            refetch={() => query.refetch()}
-          >
-            {error instanceof Error ? error.message : "Could not load entries."}
-          </ListLoadError>
-        </div>
+        <ListLoadError
+          error={error}
+          fallback="Could not load entries."
+          isFetching={query.isFetching}
+          onRetry={() => void query.refetch()}
+          className="mt-3"
+        />
       ) : null}
 
       {isLoading ? <ListSkeleton label="All entries" /> : null}
@@ -244,7 +241,6 @@ function AllPage() {
               ? "Clear the search or filters to see every entry."
               : "Capture your first entry with the button above."
           }
-          onClearFilters={hasFilters ? clearAllFilters : undefined}
         />
       ) : null}
 
@@ -260,16 +256,13 @@ function AllPage() {
             onLoadMore={() => void fetchNextPage()}
           />
           {error !== null && query.isFetchNextPageError ? (
-            <div className="mx-3 mb-4 lg:mx-6">
-              <ListLoadError
-                isFetching={query.isFetching}
-                isFetchNextPageError={query.isFetchNextPageError}
-                fetchNextPage={() => query.fetchNextPage()}
-                refetch={() => query.refetch()}
-              >
-                {error instanceof Error ? error.message : "Could not load entries."}
-              </ListLoadError>
-            </div>
+            <ListLoadError
+              error={error}
+              fallback="Could not load entries."
+              isFetching={query.isFetching}
+              onRetry={() => void query.fetchNextPage()}
+              className="mb-4"
+            />
           ) : null}
         </>
       ) : null}

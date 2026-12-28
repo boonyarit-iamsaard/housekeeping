@@ -105,27 +105,19 @@ export function EntryListView({
       </div>
 
       {error !== null && !query.isFetchNextPageError ? (
-        <div className="mx-3 mt-3 lg:mx-6">
-          <ListLoadError
-            isFetching={query.isFetching}
-            isFetchNextPageError={query.isFetchNextPageError}
-            fetchNextPage={() => query.fetchNextPage()}
-            refetch={() => query.refetch()}
-          >
-            {error instanceof Error ? error.message : errorFallback}
-          </ListLoadError>
-        </div>
+        <ListLoadError
+          error={error}
+          fallback={errorFallback}
+          isFetching={query.isFetching}
+          onRetry={() => void query.refetch()}
+          className="mt-3"
+        />
       ) : null}
       {isLoading ? <ListSkeleton label={listAriaLabel} /> : null}
       {!isLoading && error === null && entries.length === 0 ? (
         <ListEmpty
           heading={hasActiveFilters ? "No entries match your filters." : emptyMessage}
           hint={hasActiveFilters ? "Clear the filters to see the rest of this view." : emptyHint}
-          onClearFilters={
-            hasActiveFilters
-              ? () => updateSearch({ areaId: undefined, tagId: undefined })
-              : undefined
-          }
         />
       ) : null}
       {!isLoading && entries.length > 0 ? (
@@ -142,16 +134,13 @@ export function EntryListView({
             onLoadMore={() => void fetchNextPage()}
           />
           {error !== null && query.isFetchNextPageError ? (
-            <div className="mx-3 mb-4 lg:mx-6">
-              <ListLoadError
-                isFetching={query.isFetching}
-                isFetchNextPageError={query.isFetchNextPageError}
-                fetchNextPage={() => query.fetchNextPage()}
-                refetch={() => query.refetch()}
-              >
-                {error instanceof Error ? error.message : errorFallback}
-              </ListLoadError>
-            </div>
+            <ListLoadError
+              error={error}
+              fallback={errorFallback}
+              isFetching={query.isFetching}
+              onRetry={() => void query.fetchNextPage()}
+              className="mb-4"
+            />
           ) : null}
         </>
       ) : null}

@@ -113,11 +113,10 @@ test("list views show loading skeleton, alert retry on error, load-more error re
   await expect(page.getByRole("table", { name: "All entries" })).toBeVisible();
   await page.unroute("**/v1/entries?*");
 
-  // Filtered empty state offers Clear filters.
+  // Filtered empty state keeps a single Clear filters button.
   await page.getByLabel("Search entries").fill("no-such-entry-xyz");
   await expect(page.getByText("No entries match your filters.")).toBeVisible();
-  const emptyClear = page.getByRole("button", { name: "Clear filters" }).last();
-  await emptyClear.click();
+  await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByRole("table", { name: "All entries" })).toBeVisible();
 });
 

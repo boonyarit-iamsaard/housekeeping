@@ -7,7 +7,7 @@ export interface OverdueLabelProps {
 export function OverdueLabel({ entry }: Readonly<OverdueLabelProps>) {
   if (entry.isStale) {
     return (
-      <span className="mt-0.5 inline-block rounded-full bg-folder-overdue px-1.5 py-0.5 text-[11px] font-bold leading-none text-folder-foreground">
+      <span className="mt-0.5 inline-block rounded-full bg-folder-overdue px-1.5 py-0.5 text-xs font-bold leading-none text-folder-foreground">
         Stale ({entry.daysOverdue}d)
       </span>
     );

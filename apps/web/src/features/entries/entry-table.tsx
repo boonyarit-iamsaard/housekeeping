@@ -181,14 +181,14 @@ function EntryTableRow({
   return (
     <tr
       className={cn(
-        // Opaque, because the row actions take the same background to cover the Area.
-        "group/row relative transition-colors",
+        // Opaque on cells so rounded bottom corners stay clean and row actions inherit the fill.
+        "group/row relative *:transition-colors",
         selected || checked
-          ? "bg-selected"
-          : "bg-background hover:bg-[color-mix(in_oklab,var(--muted)_60%,var(--background))]",
+          ? "*:bg-selected"
+          : "*:bg-background hover:*:bg-[color-mix(in_oklab,var(--muted)_60%,var(--background))]",
       )}
     >
-      <td className="h-11 bg-inherit group-last/row:rounded-bl-xl">
+      <td className="h-11 group-last/row:rounded-bl-xl">
         <label className="relative z-10 flex h-10 items-center pl-4 @4xl:pl-6">
           <input
             type="checkbox"
@@ -201,13 +201,13 @@ function EntryTableRow({
         </label>
       </td>
 
-      <td className="bg-inherit pl-1">
+      <td className="pl-1">
         <div className="relative z-10 w-5">
           <EntryBullet entry={entry} isPending={isPending} onPatch={applyRowPatch} />
         </div>
       </td>
 
-      <td className="bg-inherit py-1.5 pr-3">
+      <td className="py-1.5 pr-3">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
           {/* The button's overlay makes the whole row open the Entry. */}
           <button
@@ -255,18 +255,18 @@ function EntryTableRow({
         </div>
       </td>
 
-      <td className="bg-inherit pr-3 text-xs text-muted-foreground">
+      <td className="pr-3 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           {StatusIcon === null ? null : <StatusIcon className="size-3" />}
           {statusLabel}
         </span>
       </td>
 
-      <td className="bg-inherit pr-3 text-xs text-muted-foreground @4xl:pr-42">
+      <td className="pr-3 text-xs text-muted-foreground @4xl:pr-42">
         <span className="block truncate">{entry.area.name}</span>
       </td>
 
-      <td className="bg-inherit py-1 pr-3 text-xs text-muted-foreground">
+      <td className="py-1 pr-3 text-xs text-muted-foreground">
         {entry.date !== null ? <div>{formatDisplayDate(entry.date)}</div> : null}
         {entry.time !== null ? (
           <div className="flex items-center gap-1">
@@ -277,7 +277,7 @@ function EntryTableRow({
         <OverdueLabel entry={entry} />
       </td>
 
-      <td className="bg-inherit pr-3 text-xs text-muted-foreground group-last/row:rounded-br-xl">
+      <td className="pr-3 text-xs text-muted-foreground group-last/row:rounded-br-xl">
         {entry.deadline !== null ? (
           <span
             className={cn(

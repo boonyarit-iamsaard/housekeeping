@@ -1,5 +1,4 @@
-import { RotateCcw, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { RotateCcw } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/core/ui/cn";
@@ -27,44 +26,39 @@ export function ViewStatus({ error, errorFallback, isLoading }: Readonly<ViewSta
 }
 
 export interface ListLoadErrorProps {
+  error: unknown;
+  fallback: string;
   isFetching: boolean;
-  isFetchNextPageError: boolean;
-  fetchNextPage: () => unknown;
-  refetch: () => unknown;
-  onRetry?: () => void;
-  children: ReactNode;
+  onRetry: () => void;
+  className?: string;
 }
 
 export function ListLoadError({
+  error,
+  fallback,
   isFetching,
-  isFetchNextPageError,
-  fetchNextPage,
-  refetch,
   onRetry,
-  children,
+  className,
 }: Readonly<ListLoadErrorProps>) {
   return (
-    <Alert className="flex items-center justify-between gap-3">
-      <span className="min-w-0 break-words">{children}</span>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="min-h-10 shrink-0 text-foreground md:min-h-8"
-        disabled={isFetching}
-        onClick={() => {
-          onRetry?.();
-          if (isFetchNextPageError) {
-            void fetchNextPage();
-          } else {
-            void refetch();
-          }
-        }}
-      >
-        <RotateCcw className="size-3.5" aria-hidden="true" />
-        Retry
-      </Button>
-    </Alert>
+    <div className={cn("mx-3 lg:mx-6", className)}>
+      <Alert className="flex items-center justify-between gap-3">
+        <span className="min-w-0 break-words">
+          {error instanceof Error ? error.message : fallback}
+        </span>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="min-h-10 shrink-0 text-foreground md:min-h-8"
+          disabled={isFetching}
+          onClick={onRetry}
+        >
+          <RotateCcw className="size-3.5" aria-hidden="true" />
+          Retry
+        </Button>
+      </Alert>
+    </div>
   );
 }
 
@@ -118,26 +112,13 @@ export function ListSkeleton({ label }: Readonly<ListSkeletonProps>) {
 export interface ListEmptyProps {
   heading: string;
   hint: string;
-  onClearFilters?: () => void;
 }
 
-export function ListEmpty({ heading, hint, onClearFilters }: Readonly<ListEmptyProps>) {
+export function ListEmpty({ heading, hint }: Readonly<ListEmptyProps>) {
   return (
     <div className="px-6 py-16 text-center text-sm text-muted-foreground">
       <p className="text-base font-bold text-foreground">{heading}</p>
       <p className="mt-1">{hint}</p>
-      {onClearFilters === undefined ? null : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="mt-4 min-h-10 md:min-h-8"
-          onClick={onClearFilters}
-        >
-          <X className="size-3.5" aria-hidden="true" />
-          Clear filters
-        </Button>
-      )}
     </div>
   );
 }

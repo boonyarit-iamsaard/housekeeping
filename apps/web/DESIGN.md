@@ -195,8 +195,8 @@ Chips and counts are fully round.
   opacity. An open entry has the `selected` fill and a bold title; a checked one has the
   fill alone. Stale age renders as a soft `folder-overdue` pill (`Stale (Nd)`) so it stays
   distinct from red urgent `Deadline`s. Loading reserves the `BulkActions` height on
-  desktop with a sheet-shaped skeleton (`role="status"`). Empty states show a bold heading,
-  a muted hint, and a `Clear filters` button when filtered. Errors use an inline `Alert`
+  desktop with a sheet-shaped skeleton (`role="status"`). Empty states show a bold heading
+  and a muted hint. Errors use an inline `Alert`
   (`role="alert"`) with `Retry`; pagination errors stay below the loaded sheet so rows
   remain interactive.
 - **Filters.** View filter selects (`Area`, `Tag`, `Type`) are `40px` tall on phones and
