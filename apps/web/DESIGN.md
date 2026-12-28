@@ -212,8 +212,8 @@ Chips and counts are fully round.
   distinct from red urgent `Deadline`s. Loading reserves the `BulkActions` height on
   desktop with a sheet-shaped skeleton (`role="status"`). Empty states show a bold heading
   and a muted hint. Errors use an inline `Alert`
-  (`role="alert"`) with `Retry`; pagination errors stay below the loaded sheet so rows
-  remain interactive.
+  (`role="alert"`) that names what could not load, never raw server text, with `Retry`;
+  pagination errors stay below the loaded sheet so rows remain interactive.
 - **Filters.** View filter selects (`Area`, `Tag`, `Type`) are `40px` tall on phones and
   `32px` on desktop. On All, the search box matches quick capture's rounded field with an
   expanded `Clear search` hit area, and status presets (`All`, `Active`, `Done`, `Dropped`)

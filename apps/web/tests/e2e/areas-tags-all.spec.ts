@@ -368,3 +368,10 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
   await expect(allTable.locator("tbody > tr")).toHaveCount(1);
   await expect(allTable).toContainText("Annual tax filing");
 });
+
+test("areas says plainly when it cannot load", async ({ page }) => {
+  await signUpToToday(page, { prefix: "areas", name: "Areas Owner" });
+  await page.route("**/v1/areas", (route) => route.abort());
+  await page.goto("/areas");
+  await expect(page.getByText("Could not load areas.")).toBeVisible({ timeout: 15_000 });
+});

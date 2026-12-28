@@ -94,7 +94,7 @@ test("list views show loading skeleton, alert retry on error, load-more error re
   interceptMode = "fail-more";
   await page.getByRole("button", { name: "Load more" }).click();
   const pageAlert = page.getByRole("alert");
-  await expect(pageAlert).toBeVisible({ timeout: 15_000 });
+  await expect(pageAlert).toContainText("Could not load entries.", { timeout: 15_000 });
   await expect(page.getByRole("table", { name: "All entries" }).locator("tbody > tr")).toHaveCount(
     50,
   );
@@ -107,7 +107,9 @@ test("list views show loading skeleton, alert retry on error, load-more error re
   // Initial load error shows Alert with Retry.
   interceptMode = "fail-initial";
   await page.goto("/all");
-  await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("alert")).toContainText("Could not load entries.", {
+    timeout: 15_000,
+  });
   interceptMode = "pass";
   await page.getByRole("alert").getByRole("button", { name: "Retry" }).click();
   await expect(page.getByRole("table", { name: "All entries" })).toBeVisible();

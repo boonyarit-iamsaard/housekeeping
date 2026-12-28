@@ -4,16 +4,14 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/core/ui/cn";
 
 export interface ListLoadErrorProps {
-  error: unknown;
-  fallback: string;
+  message: string;
   isFetching: boolean;
   onRetry: () => void;
   className?: string;
 }
 
 export function ListLoadError({
-  error,
-  fallback,
+  message,
   isFetching,
   onRetry,
   className,
@@ -21,9 +19,7 @@ export function ListLoadError({
   return (
     <div className={cn("mx-3 lg:mx-6", className)}>
       <Alert className="flex items-center justify-between gap-3">
-        <span className="min-w-0 break-words">
-          {error instanceof Error ? error.message : fallback}
-        </span>
+        <span className="min-w-0 break-words">{message}</span>
         <Button
           type="button"
           size="sm"

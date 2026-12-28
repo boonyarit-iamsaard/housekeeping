@@ -23,7 +23,7 @@ export interface EntryListViewProps {
   search: EntryListSearch;
   subtitle: string;
   quickCapture?: EntryListQuickCaptureConfig;
-  errorFallback: string;
+  errorMessage: string;
   emptyMessage: string;
   emptyHint?: string;
   listAriaLabel: string;
@@ -35,7 +35,7 @@ export function EntryListView({
   search,
   subtitle,
   quickCapture,
-  errorFallback,
+  errorMessage,
   emptyMessage,
   emptyHint = "Clear the filters to see the rest of this view.",
   listAriaLabel,
@@ -106,8 +106,7 @@ export function EntryListView({
 
       {error !== null && !query.isFetchNextPageError ? (
         <ListLoadError
-          error={error}
-          fallback={errorFallback}
+          message={errorMessage}
           isFetching={query.isFetching}
           onRetry={() => void query.refetch()}
           className="mt-3"
@@ -135,8 +134,7 @@ export function EntryListView({
           />
           {error !== null && query.isFetchNextPageError ? (
             <ListLoadError
-              error={error}
-              fallback={errorFallback}
+              message={errorMessage}
               isFetching={query.isFetching}
               onRetry={() => void query.fetchNextPage()}
               className="mb-4"

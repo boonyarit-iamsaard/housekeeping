@@ -262,7 +262,7 @@ test("future log shows loading, a retryable error, and hints that keep the month
   await expect(page.getByRole("status").filter({ hasText: "Loading Future Log" })).toBeVisible();
   initialGate.resolve();
   const alert = page.getByRole("alert");
-  await expect(alert).toBeVisible({ timeout: 15_000 });
+  await expect(alert).toContainText("Could not load Future Log entries.", { timeout: 15_000 });
   await expect(page.locator("section[data-month]")).toHaveCount(0);
   shouldFail = false;
   await alert.getByRole("button", { name: "Retry" }).click();

@@ -92,11 +92,7 @@ function AreasPage() {
         </div>
       ) : null}
 
-      {error ? (
-        <p className="text-sm text-destructive">
-          {error instanceof Error ? error.message : "Could not load areas."}
-        </p>
-      ) : null}
+      {error ? <p className="text-sm text-destructive">Could not load areas.</p> : null}
 
       {isLoading ? <p className="text-sm text-muted-foreground">Loading...</p> : null}
 

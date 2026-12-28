@@ -18,7 +18,7 @@ function SomedayPage() {
         defaultStatus: "someday",
         placeholder: "Add a someday idea...",
       }}
-      errorFallback="Could not load Someday entries."
+      errorMessage="Could not load Someday entries."
       emptyMessage="No someday ideas parked yet."
       emptyHint="Park ideas here so Today stays focused without losing them."
       listAriaLabel="Someday entries"
