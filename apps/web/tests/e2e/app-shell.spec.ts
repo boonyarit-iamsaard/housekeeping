@@ -106,6 +106,8 @@ test("tag suggestions and the date menu work by keyboard", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Discard changes" }).click();
   await expect(detail).toBeHidden();
+  // The row takes the focus one frame later, and must not take it from the date menu.
+  await expect(page.getByText("Second entry")).toBeFocused();
 
   const redate = page.getByRole("button", { name: "Re-date Second entry" });
   await redate.press("Enter");
