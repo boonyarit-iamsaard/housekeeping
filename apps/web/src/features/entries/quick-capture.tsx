@@ -35,6 +35,7 @@ export function QuickCapture({
 }: Readonly<QuickCaptureProps>) {
   const [title, setTitle] = useState("");
   const [activeDate, setActiveDate] = useState<string | null>(defaultDate);
+  const [seenDefaultDate, setSeenDefaultDate] = useState(defaultDate);
   const [activeStatus, setActiveStatus] = useState<QuickCaptureStatus>(defaultStatus);
   const [removedAreaId, setRemovedAreaId] = useState<string>();
   const [removedTagId, setRemovedTagId] = useState<string>();
@@ -44,6 +45,14 @@ export function QuickCapture({
   const createMutation = useCreateEntryMutation();
   const { data: areas = [] } = useAreasQuery();
   const { data: tags = [] } = useTagsQuery();
+
+  // Past midnight Today's default is a new day, and an untouched chip moves with it.
+  if (seenDefaultDate !== defaultDate) {
+    setSeenDefaultDate(defaultDate);
+    if (activeDate === seenDefaultDate) {
+      setActiveDate(defaultDate);
+    }
+  }
 
   // A removed chip stays away only until its filter changes.
   if (removedAreaId !== undefined && removedAreaId !== filter.areaId) {

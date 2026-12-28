@@ -11,6 +11,7 @@ import {
   formatEntryDate,
   formatLocalCalendarDate,
   FUTURE_LOG_HORIZON_MONTHS,
+  getTodayFolder,
   isClosedEntryStatus,
   isDeadlineUrgent,
   isValidIsoDate,
@@ -527,5 +528,61 @@ describe("applyEntryMergePatch", () => {
       ok: true,
       value: { ...base, dateValue: "2026-05-11", status: "done", closedAt: priorClosedAt },
     });
+  });
+});
+
+describe("getTodayFolder", () => {
+  const today = "2026-12-28";
+  const planned = {
+    type: "task",
+    status: "open",
+    date: today,
+    time: null,
+    deadline: null,
+    today,
+  } as const;
+
+  it("puts an Entry with one or more Days Overdue in Overdue, even when it is also Fixed", () => {
+    expect(getTodayFolder({ ...planned, date: "2026-12-27" })).toBe("overdue");
+    expect(getTodayFolder({ ...planned, date: "2026-12-27", time: "09:30" })).toBe("overdue");
+    expect(getTodayFolder({ ...planned, date: "2026-12-01", deadline: today })).toBe("overdue");
+    expect(getTodayFolder({ ...planned, type: "event", date: "2026-12-20" })).toBe("overdue");
+  });
+
+  it("counts a month Date as overdue only after the month ends", () => {
+    expect(getTodayFolder({ ...planned, date: "2026-11" })).toBe("overdue");
+    expect(
+      getTodayFolder({ ...planned, date: "2026-12", deadline: today, today: "2026-12-31" }),
+    ).toBe("fixed");
+    expect(
+      getTodayFolder({ ...planned, date: "2026-12", deadline: today, today: "2027-01-01" }),
+    ).toBe("overdue");
+  });
+
+  it("puts a Deadline up to 7 days ahead, or already past, in Fixed", () => {
+    expect(getTodayFolder({ ...planned, date: null, deadline: "2027-01-04" })).toBe("fixed");
+    expect(getTodayFolder({ ...planned, deadline: "2027-01-05" })).toBe("planned");
+    expect(getTodayFolder({ ...planned, date: null, deadline: "2026-12-01" })).toBe("fixed");
+  });
+
+  it("puts today's Events and today's Entries with a Time in Fixed", () => {
+    expect(getTodayFolder({ ...planned, type: "event" })).toBe("fixed");
+    expect(getTodayFolder({ ...planned, time: "10:30" })).toBe("fixed");
+    expect(getTodayFolder(planned)).toBe("planned");
+  });
+
+  it("never puts a Waiting Entry in Overdue", () => {
+    const waiting = { ...planned, status: "waiting" } as const;
+    expect(getTodayFolder({ ...waiting, date: "2026-12-01" })).toBe("planned");
+    expect(getTodayFolder({ ...waiting, date: "2026-12-01", time: "09:30" })).toBe("planned");
+    expect(getTodayFolder({ ...waiting, date: "2026-12-01", deadline: today })).toBe("fixed");
+    expect(getTodayFolder({ ...waiting, time: "09:30" })).toBe("fixed");
+  });
+
+  it("puts a Note in Planned unless its Time or Deadline fixes it", () => {
+    const note = { ...planned, type: "note" } as const;
+    expect(getTodayFolder(note)).toBe("planned");
+    expect(getTodayFolder({ ...note, time: "10:30" })).toBe("fixed");
+    expect(getTodayFolder({ ...note, date: "2026-12-01", deadline: today })).toBe("fixed");
   });
 });

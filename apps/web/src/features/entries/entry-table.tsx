@@ -4,14 +4,14 @@ import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { BulkActions } from "./bulk-actions";
 import { formatDisplayDate, getLocalToday } from "./dates";
-import { EntryDoneToggle, EntryRowActions } from "./entry-row-actions";
-import { EntryTypeIcon } from "./entry-type-icon";
+import { EntryBullet } from "./entry-bullet";
+import { EntryRowActions } from "./entry-row-actions";
 import { OverdueLabel } from "./overdue-label";
 import type { EntrySort, EntrySortColumn, SortDirection } from "./queries";
-import { STATUS_DISPLAY } from "./status-display";
-import { useBulkEntryChange } from "./use-bulk-entry-change";
+import { SelectAllCheckbox } from "./select-all-checkbox";
+import { describeEntryKind, STATUS_DISPLAY } from "./status-display";
+import { useBulkSelection } from "./use-bulk-selection";
 import { useEntryRowPatch } from "./use-entry-row-patch";
-import { useEntrySelection } from "./use-entry-selection";
 
 // The Area column makes room for the row actions once the table is wide enough.
 const COLUMNS: readonly { id: EntrySortColumn; label: string; className?: string }[] = [
@@ -45,29 +45,12 @@ export function EntryTable({
   sort,
   onSortChange,
 }: Readonly<EntryTableProps>) {
-  const selection = useEntrySelection(entries);
-  const bulkChange = useBulkEntryChange({
-    scope: selection.scope,
-    selected: selection.selected,
-    onChanged: selection.clear,
-  });
-  const selectedIds = new Set(selection.selected.map((entry) => entry.id));
-  const isAllSelected = selectedIds.size === entries.length;
+  const { selectedIds, isCheckDisabled, toggle, selectAll, bulkActions } =
+    useBulkSelection(entries);
 
   return (
     <div>
-      <BulkActions
-        selected={selection.selected}
-        isFull={selection.isFull}
-        isPending={bulkChange.isPending}
-        error={bulkChange.error}
-        onApply={bulkChange.apply}
-        onRetry={bulkChange.retry}
-        onClear={() => {
-          bulkChange.dismissError();
-          selection.clear();
-        }}
-      />
+      <BulkActions {...bulkActions} />
       <div className="@container">
         {/* The scroll margin keeps a focused control clear of the sticky bulk actions. */}
         <table
@@ -78,22 +61,7 @@ export function EntryTable({
             <tr>
               <th scope="col" className="w-10 @4xl:w-12">
                 <label className="flex h-9 items-center pl-4 @4xl:pl-6">
-                  <input
-                    ref={(input) => {
-                      if (input !== null) {
-                        input.indeterminate = selectedIds.size > 0 && !isAllSelected;
-                      }
-                    }}
-                    type="checkbox"
-                    aria-label="Select all loaded entries"
-                    checked={isAllSelected}
-                    disabled={bulkChange.isPending}
-                    onChange={() => {
-                      bulkChange.dismissError();
-                      selection.toggleAll();
-                    }}
-                    className="size-4"
-                  />
+                  <SelectAllCheckbox {...selectAll} />
                 </label>
               </th>
               <th scope="col" className="w-8 @4xl:w-9">
@@ -118,13 +86,8 @@ export function EntryTable({
                 entry={entry}
                 selected={entry.id === openEntryId}
                 checked={selectedIds.has(entry.id)}
-                checkDisabled={
-                  bulkChange.isPending || (selection.isFull && !selectedIds.has(entry.id))
-                }
-                onToggleChecked={() => {
-                  bulkChange.dismissError();
-                  selection.toggle(entry);
-                }}
+                checkDisabled={isCheckDisabled(entry.id)}
+                onToggleChecked={() => toggle(entry)}
                 onOpen={() => onOpenEntry(entry.id)}
               />
             ))}
@@ -235,7 +198,7 @@ function EntryTableRow({
 
       <td className="pl-1">
         <div className="relative z-10 w-5">
-          <EntryDoneToggle entry={entry} isPending={isPending} onPatch={applyRowPatch} />
+          <EntryBullet entry={entry} isPending={isPending} onPatch={applyRowPatch} />
         </div>
       </td>
 
@@ -246,10 +209,10 @@ function EntryTableRow({
             type="button"
             data-entry-trigger={entry.id}
             aria-current={selected ? "true" : undefined}
+            aria-description={describeEntryKind(entry)}
             onClick={onOpen}
-            className="flex min-w-0 max-w-full items-center gap-2 rounded-sm text-left after:absolute after:inset-0"
+            className="min-w-0 max-w-full rounded-sm text-left after:absolute after:inset-0"
           >
-            <EntryTypeIcon type={entry.type} className="size-3.5" />
             <span
               className={cn(
                 // The line height keeps the tone marks of a hidden third Thai line out of view.

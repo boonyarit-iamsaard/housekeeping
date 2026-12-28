@@ -81,7 +81,7 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
   await expect(page).toHaveURL(/\/inbox$/);
   await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
 
-  await page.getByLabel("Entry title").fill("Buy groceries");
+  await page.getByPlaceholder("Capture a fleeting thought...").fill("Buy groceries");
   await page.getByLabel("Entry title").press("Enter");
   await expect(page.getByText("Buy groceries")).toBeVisible();
 

@@ -10,7 +10,7 @@ test("row status and quick re-date changes can be undone", async ({ page }) => {
   await expect(page.getByText("Water plants")).toBeVisible();
 
   // Mark Done -> Undo restores entry to Today.
-  const todayList = page.getByRole("table", { name: "Today entries" });
+  const todayList = page.getByRole("group", { name: "Today entries" });
   await page.getByRole("button", { name: "Mark Water plants done" }).click();
   await expect(todayList.getByText("Water plants")).toBeHidden();
 
@@ -46,7 +46,7 @@ test("saved form Undo restores only status/date/time, while non-status/date edit
   await docked.getByLabel("Status", { exact: true }).selectOption("waiting");
   await docked.getByRole("button", { name: "Save" }).click();
   await expect(docked).toHaveCount(0);
-  const todayList = page.getByRole("table", { name: "Today entries" });
+  const todayList = page.getByRole("group", { name: "Today entries" });
   await expect(todayList.getByText("Final notes")).toBeVisible();
   await expect(todayList.getByText("Waiting", { exact: true })).toBeVisible();
 
@@ -109,7 +109,7 @@ test("phone bottom sheet one-tap status change can be undone", async ({ page }) 
   const sheet = page.getByRole("dialog", { name: "Entry details" });
   await sheet.getByRole("button", { name: "Dropped" }).click();
   await expect(sheet).toBeHidden();
-  const todayList = page.getByRole("list", { name: "Today entries" });
+  const todayList = page.getByRole("group", { name: "Today entries" });
   await expect(todayList.getByText("Phone errand")).toBeHidden();
 
   const statusToast = page.getByRole("status");

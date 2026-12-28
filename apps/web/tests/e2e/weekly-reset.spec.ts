@@ -85,6 +85,8 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   // Someday view: clearable Someday default chip.
   await mainNav.getByRole("link", { name: "Someday" }).click();
   await expect(page).toHaveURL(/\/someday$/);
+  // Waiting has the same chip and input, and stays on screen briefly after the URL changes.
+  await expect(page.getByPlaceholder("Add a someday idea...")).toBeVisible();
   await expect(page.getByRole("button", { name: "Clear default status" })).toBeVisible();
   await page.getByLabel("Entry title").fill("Learn woodworking");
   await page.getByLabel("Entry title").press("Enter");
@@ -146,8 +148,8 @@ test("a Waiting entry with a past date shows in Today, marked as Waiting and not
 
   await page.reload();
   const row = page
-    .getByRole("table", { name: "Today entries" })
-    .getByRole("row")
+    .getByRole("list", { name: "Planned" })
+    .getByRole("listitem")
     .filter({ hasText: "Chase landlord" });
   await expect(row).toHaveCount(1);
   await expect(row.getByText("Waiting", { exact: true })).toBeVisible();

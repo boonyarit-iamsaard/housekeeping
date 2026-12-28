@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { seedEntries, signUpToToday } from "./helpers.ts";
+import { localToday, seedEntries, signUpToToday } from "./helpers.ts";
 
 test("detail layouts adapt across 1280px docked, 768px overlay, and 390px sheet while preserving unsaved edits", async ({
   page,
@@ -43,7 +43,7 @@ test("detail layouts adapt across 1280px docked, 768px overlay, and 390px sheet 
   await expect(page.getByText("Plan autumn trip")).toBeVisible();
 });
 
-test("phone rows omit inline status/re-date actions and move them into the bottom sheet", async ({
+test("phone rows keep the bullet and move status/re-date actions into the bottom sheet", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -54,7 +54,7 @@ test("phone rows omit inline status/re-date actions and move them into the botto
   await todayInput.press("Enter");
   await expect(page.getByText("Call dentist")).toBeVisible();
 
-  await expect(page.getByRole("button", { name: "Mark Call dentist done" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Mark Call dentist done" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Re-date Call dentist" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Move Call dentist to Waiting" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Move Call dentist to Someday" })).toBeHidden();
@@ -261,4 +261,28 @@ test("saving unsaved edits keeps a status changed from the row or in bulk, unles
   await save.click();
   await expect(docked).toHaveCount(0);
   await expect(row.getByRole("cell", { name: "Someday", exact: true })).toBeVisible();
+});
+
+test("reopening details at once keeps focus in them", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUpToToday(page, { prefix: "detail-reopen", name: "Detail Reopen" });
+  await seedEntries(page, [{ title: "Water plants", date: localToday() }]);
+  await page.goto("/today");
+  const row = page.getByRole("button", { name: "Water plants", exact: true });
+  const detail = page.getByRole("complementary", { name: "Entry details" });
+  await row.click();
+  await expect(detail.getByLabel("Title")).toBeVisible();
+
+  // Closing returns focus to the row in the next frame; slow frames let the reopening come first.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = (callback) =>
+      window.setTimeout(() => callback(performance.now()), 500);
+    window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+  });
+  await detail.getByRole("button", { name: "Close entry details" }).click();
+  await expect(detail).toHaveCount(0);
+  await row.press("Enter");
+  await detail.getByLabel("Title").focus();
+  await page.waitForTimeout(700);
+  await expect(detail.getByLabel("Title")).toBeFocused();
 });

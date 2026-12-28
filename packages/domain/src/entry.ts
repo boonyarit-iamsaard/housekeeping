@@ -231,6 +231,37 @@ export function isDeadlineUrgent({
   return deadline <= addCalendarDays(today, DEADLINE_LOOKAHEAD_DAYS);
 }
 
+/** Today's folders for Entries that are not closed, in the order they are shown. */
+export const TODAY_FOLDERS = ["overdue", "fixed", "planned"] as const;
+export type TodayFolder = (typeof TODAY_FOLDERS)[number];
+
+export interface TodayFolderInput extends OverdueInput {
+  time: string | null;
+  deadline: string | null;
+}
+
+/** The one folder an Entry of the Today view belongs in. The first match wins. */
+export function getTodayFolder({
+  type,
+  status,
+  date,
+  time,
+  deadline,
+  today,
+}: Readonly<TodayFolderInput>): TodayFolder {
+  const { daysOverdue } = computeOverdueSignals({ type, status, date, today });
+  if (daysOverdue !== null && daysOverdue > 0) {
+    return "overdue";
+  }
+  if (
+    isDeadlineUrgent({ status, deadline, today }) ||
+    (date === today && (type === "event" || time !== null))
+  ) {
+    return "fixed";
+  }
+  return "planned";
+}
+
 export interface EntryMergePatchState {
   status: EntryStatus;
   dateValue: string | null;

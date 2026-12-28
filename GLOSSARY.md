@@ -79,7 +79,7 @@ An optional date-only hard external cutoff where missing an **Entry** carries a 
 _Avoid_: Due Date
 
 **Fixed**:
-How an **Entry** sits on a day it cannot leave without a cost: an **Event** on its **Date**, an **Entry** with a **Time**, or any **Entry** on its **Deadline**.
+How an **Entry** sits on a day it cannot leave without a cost: an **Event** on its **Date**, an **Entry** with a **Time**, or any **Entry** on its **Deadline**. On Today, the Fixed folder also holds entries with an urgent **Deadline**, up to 7 days ahead, unless they are overdue.
 _Avoid_: Scheduled, Hard landscape
 
 **Planned**:
@@ -96,6 +96,10 @@ The number of calendar days an **Open** **Task** or **Event** is past its **Date
 A passive signal for an **Open** **Task** or **Event** with more than 7 **Days Overdue**, flagging it to re-date or mark **Dropped**.
 
 ### Workflows
+
+**Today Folder**:
+One of the three groups that sort Today: Overdue, **Fixed**, and **Planned**. Each **Entry** sits in the first one that fits, in that order. It is computed, never stored, and is not an **Area**.
+_Avoid_: Section, Category
 
 **Future Log**:
 The forward-looking view of entries planned for upcoming months and years, using month-precision or day-precision **Date**s.

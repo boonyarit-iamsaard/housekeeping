@@ -101,21 +101,23 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
     onClose();
   });
 
-  // Return focus to the row trigger when details close.
+  // Return focus to the row trigger when details close, unless they reopen first.
   useEffect(() => {
     const prevId = prevEntryIdRef.current;
     prevEntryIdRef.current = entryId;
-    if (prevId !== undefined && entryId === undefined) {
-      requestAnimationFrame(() => {
-        if (document.querySelector("dialog[open]") !== null) {
-          return;
-        }
-        const trigger = document.querySelector<HTMLElement>(
-          `[data-entry-trigger="${CSS.escape(prevId)}"]`,
-        );
-        trigger?.focus();
-      });
+    if (prevId === undefined || entryId !== undefined) {
+      return undefined;
     }
+    const frame = requestAnimationFrame(() => {
+      if (document.querySelector("dialog[open]") !== null) {
+        return;
+      }
+      const trigger = document.querySelector<HTMLElement>(
+        `[data-entry-trigger="${CSS.escape(prevId)}"]`,
+      );
+      trigger?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
   }, [entryId]);
 
   function handleSaved() {

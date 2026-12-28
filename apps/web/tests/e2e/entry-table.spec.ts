@@ -83,23 +83,23 @@ test("every sortable view offers its columns, and All keeps its own order", asyn
   await signUpToToday(page, { prefix: "table", name: "Table Owner" });
   const today = localToday();
   await seedEntries(page, [
-    { title: "Bravo", date: today, deadline: addCalendarDays(today, 1) },
-    { title: "Alpha", date: today },
+    { title: "Bravo", date: addCalendarDays(today, -9), deadline: addCalendarDays(today, 1) },
+    { title: "Alpha", date: addCalendarDays(today, -8) },
     { title: "Old", date: addCalendarDays(today, -10) },
     { title: "Loose" },
   ]);
-  await page.goto("/today");
+  await page.goto("/stale");
 
-  const todayTitles = titlesIn(page, "Today entries");
+  const staleTitles = titlesIn(page, "Stale entries");
   for (const name of ["Title", "Status", "Area", "Date", "Deadline"]) {
     const header = page.getByRole("columnheader", { name });
     await header.getByRole("button", { name }).click();
     await expect(header).toHaveAttribute("aria-sort", "ascending");
   }
-  await expect(todayTitles.first()).toHaveText("Bravo");
+  await expect(staleTitles.first()).toHaveText("Bravo");
   await page.getByRole("button", { name: "Deadline", exact: true }).click();
   await expect(page).toHaveURL(/direction=desc/);
-  await expect(todayTitles.first()).toHaveText("Bravo");
+  await expect(staleTitles.first()).toHaveText("Bravo");
 
   const oldRow = page.getByRole("row").filter({ hasText: "Old" });
   await expect(oldRow.getByText("Stale (10d)")).toBeVisible();

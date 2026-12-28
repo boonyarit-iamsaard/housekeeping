@@ -52,8 +52,8 @@ Date you plan to look at something.
 - **Open:** whether household members will ever share entries. Nothing is shared today.
 - **Confirmed:** Calendar sits beside Future Log, with Month and Week. Desktop opens on
   Week; the phone shows the month and a day list.
-- **Confirmed:** desktop adds a sortable table, a docked detail pane, and bulk status
-  and Date changes. Keyboard triage stays out.
+- **Confirmed:** desktop adds a sortable table (folders on Today), a docked detail pane,
+  and bulk status and Date changes. Keyboard triage stays out.
 - **Confirmed:** the phone version is installable, without offline use or notifications.
 
 ## Brand Commitments

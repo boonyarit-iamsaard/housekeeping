@@ -3,10 +3,10 @@ import { AlertTriangle, Clock } from "lucide-react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { formatDisplayDate, getLocalToday } from "./dates";
-import { EntryDoneToggle, EntryRowActions } from "./entry-row-actions";
-import { EntryTypeIcon } from "./entry-type-icon";
+import { EntryBullet } from "./entry-bullet";
+import { EntryRowActions } from "./entry-row-actions";
 import { OverdueLabel } from "./overdue-label";
-import { STATUS_DISPLAY } from "./status-display";
+import { describeEntryKind, STATUS_DISPLAY } from "./status-display";
 import { useEntryRowPatch } from "./use-entry-row-patch";
 
 export interface EntryRowProps {
@@ -27,19 +27,19 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
         selected ? "bg-selected" : "hover:bg-muted/60",
       )}
     >
-      <div className="hidden md:block">
-        <EntryDoneToggle entry={entry} isPending={isPending} onPatch={applyRowPatch} />
+      <div className="mt-0.75 md:mt-0">
+        <EntryBullet entry={entry} isPending={isPending} onPatch={applyRowPatch} />
       </div>
 
       <button
         type="button"
         data-entry-trigger={entry.id}
         aria-current={selected ? "true" : undefined}
+        aria-description={describeEntryKind(entry)}
         onClick={() => onSelect(entry)}
         className="min-w-0 flex-1 rounded-sm text-left md:flex md:items-center md:gap-4"
       >
-        <div className="flex min-w-0 items-start gap-2 md:flex-1 md:items-center">
-          <EntryTypeIcon type={entry.type} className="mt-1.25 size-3.5 md:mt-0" />
+        <div className="min-w-0 md:flex-1">
           <span
             className={cn(
               // The line height keeps the tone marks of a hidden third Thai line out of view.
