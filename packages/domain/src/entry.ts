@@ -323,7 +323,8 @@ export function applyEntryMergePatch({
   if (patch.status !== undefined) {
     const wasClosed = isClosedEntryStatus(current.status);
     const willBeClosed = isClosedEntryStatus(status);
-    if (!wasClosed && willBeClosed) {
+    const isFinishingDropped = current.status === "dropped" && status === "done";
+    if ((!wasClosed && willBeClosed) || isFinishingDropped) {
       closedAt = now;
     } else if (wasClosed && !willBeClosed) {
       closedAt = null;

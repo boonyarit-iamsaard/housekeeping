@@ -478,7 +478,7 @@ describe("applyEntryMergePatch", () => {
       }
     }
 
-    // Switching between closed statuses preserves existing closedAt.
+    // Letting go of a finished Entry, or marking it Done again, preserves closedAt.
     expect(
       applyEntryMergePatch({
         current: { ...base, status: "done", closedAt: priorClosedAt },
@@ -489,7 +489,18 @@ describe("applyEntryMergePatch", () => {
       ok: true,
       value: { ...base, status: "dropped", closedAt: priorClosedAt },
     });
+    expect(
+      applyEntryMergePatch({
+        current: { ...base, status: "done", closedAt: priorClosedAt },
+        patch: { status: "done" },
+        now,
+      }),
+    ).toEqual({
+      ok: true,
+      value: { ...base, status: "done", closedAt: priorClosedAt },
+    });
 
+    // Finishing a Dropped Entry stamps closedAt again.
     expect(
       applyEntryMergePatch({
         current: { ...base, status: "dropped", closedAt: priorClosedAt },
@@ -498,7 +509,7 @@ describe("applyEntryMergePatch", () => {
       }),
     ).toEqual({
       ok: true,
-      value: { ...base, status: "done", closedAt: priorClosedAt },
+      value: { ...base, status: "done", closedAt: now },
     });
 
     // Reopening from any closed status clears closedAt.

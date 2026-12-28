@@ -711,6 +711,35 @@ describe("entries.store integration", () => {
     });
   });
 
+  it("counts a Dropped Entry as closed when it is marked Done", async () => {
+    await withRollback(async (db) => {
+      const { userId } = await setupUser(db);
+      const dropped = await createEntry(db, {
+        userId,
+        input: makeInput({ title: "Finished after all", status: "dropped" }),
+        now: new Date("2026-04-20T05:00:00.000Z"),
+      });
+      if (!dropped.ok) {
+        throw new Error("Could not create the Dropped Entry");
+      }
+      await updateEntry(db, {
+        userId,
+        entryId: dropped.value.entry.id,
+        patch: { status: "done" },
+        now: new Date("2026-04-29T05:00:00.000Z"),
+      });
+
+      await expectPagedTitles(db, {
+        userId,
+        view: "all",
+        statuses: ["done"],
+        closedFrom: new Date("2026-04-28T17:00:00.000Z"),
+        closedBefore: new Date("2026-04-29T17:00:00.000Z"),
+        expected: ["Finished after all"],
+      });
+    });
+  });
+
   it("pages through every view in sort order without gaps or repeats", async () => {
     await withRollback(async (db) => {
       const { userId } = await setupUser(db);
