@@ -1,14 +1,17 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { AlertCircle } from "lucide-react";
 import type { SubmitEvent } from "react";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { Folder } from "@/components/ui/folder";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/core/auth/client";
 import { resetSessionCache } from "@/core/auth/session";
 import { readSignUp } from "@/core/auth/sign-up";
+import { cn } from "@/core/ui/cn";
 
 export const Route = createFileRoute("/_auth/sign-up")({
   loader: async ({ context }) => {
@@ -31,17 +34,25 @@ function SignUpPage() {
 
   if (signUpStatus !== "open") {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Sign up closed</CardTitle>
-          <CardDescription>New account registration is currently disabled.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Link to="/sign-in" className="text-sm font-medium underline underline-offset-4">
+      <Folder
+        heading="h1"
+        tab="Sign up closed"
+        color="bg-folder-done"
+        tabClassName="ml-auto min-w-1/2 text-base font-extrabold md:min-w-1/2"
+        frameClassName="rounded-tr-none"
+      >
+        <div className="surface-sheet rounded-md px-5 pt-6 pb-5">
+          <p className="mb-4 text-sm text-muted-foreground">
+            New accounts are turned off right now. If you already have one, you can still sign in.
+          </p>
+          <Link
+            to="/sign-in"
+            className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full md:h-9")}
+          >
             Back to sign in
           </Link>
-        </CardContent>
-      </Card>
+        </div>
+      </Folder>
     );
   }
 
@@ -66,14 +77,22 @@ function SignUpPage() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Create account</CardTitle>
-        <CardDescription>Set up your Housekeeping account.</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <Folder
+      heading="h1"
+      tab="Create account"
+      color="bg-folder-planned"
+      tabClassName="ml-auto min-w-1/2 text-base font-extrabold md:min-w-1/2"
+      frameClassName="rounded-tr-none"
+    >
+      <div className="surface-sheet rounded-md px-5 pt-6 pb-5">
+        <p className="mb-4 text-sm text-muted-foreground">Set up your Housekeeping account.</p>
         <form onSubmit={handleSubmit} className="space-y-4">
-          {errorMessage ? <Alert>{errorMessage}</Alert> : null}
+          {errorMessage ? (
+            <Alert>
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span>{errorMessage}</span>
+            </Alert>
+          ) : null}
 
           <div className="space-y-1.5">
             <Label htmlFor="sign-up-name">Name</Label>
@@ -83,6 +102,7 @@ function SignUpPage() {
               type="text"
               autoComplete="name"
               required
+              className="h-11 md:h-9"
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
@@ -96,6 +116,7 @@ function SignUpPage() {
               type="email"
               autoComplete="email"
               required
+              className="h-11 md:h-9"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
             />
@@ -109,13 +130,19 @@ function SignUpPage() {
               type="password"
               autoComplete="new-password"
               required
+              className="h-11 md:h-9"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
           </div>
 
-          <Button type="submit" className="w-full" disabled={submitting}>
-            {submitting ? "Creating account..." : "Create account"}
+          <Button
+            type="submit"
+            className="h-11 w-full md:h-9"
+            focusableWhenDisabled
+            disabled={submitting}
+          >
+            {submitting ? "Creating account…" : "Create account"}
           </Button>
         </form>
 
@@ -125,7 +152,7 @@ function SignUpPage() {
             Sign in
           </Link>
         </p>
-      </CardContent>
-    </Card>
+      </div>
+    </Folder>
   );
 }

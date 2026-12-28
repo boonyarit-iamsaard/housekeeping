@@ -2,6 +2,7 @@ import type { TodayFolder } from "@housekeeping/domain/entry";
 import { computeOverdueSignals, isDeadlineUrgent } from "@housekeeping/domain/entry";
 import { AlertTriangle } from "lucide-react";
 import { useId } from "react";
+import { Folder } from "@/components/ui/folder";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { formatDisplayDate, formatWeekdayShort } from "./dates";
@@ -12,10 +13,10 @@ import type { useBulkSelection } from "./use-bulk-selection";
 import { useEntryRowPatch } from "./use-entry-row-patch";
 
 /** The domain sorts unfinished Entries into folders; Done today is a list of its own. */
-type Folder = TodayFolder | "done";
+type FolderName = TodayFolder | "done";
 
 // Each tab stands one step further right. The frame's corner is square where its tab ends flush.
-const FOLDERS: Record<Folder, { label: string; color: string; tab: string; frame: string }> = {
+const FOLDERS: Record<FolderName, { label: string; color: string; tab: string; frame: string }> = {
   overdue: {
     label: "Overdue",
     color: "bg-folder-overdue",
@@ -43,7 +44,7 @@ export type TodaySelection = Pick<
 >;
 
 export interface TodayFolderSectionProps {
-  folder: Folder;
+  folder: FolderName;
   entries: readonly Entry[];
   /** More Entries can be loaded, so the count is not final. */
   hasMore: boolean;
@@ -66,42 +67,40 @@ export function TodayFolderSection({
   const labelId = useId();
   const { label, color, tab, frame } = FOLDERS[folder];
   return (
-    <section>
-      <h2
-        className={cn(
-          "flex w-fit min-w-1/3 items-center justify-between gap-2 whitespace-nowrap rounded-t-lg px-3.5 pt-1 pb-0.5 text-sm font-bold text-folder-foreground md:min-w-1/4",
-          color,
-          tab,
-        )}
-      >
-        <span id={labelId}>{label}</span>
-        <span>
-          {entries.length}
-          {hasMore ? "+" : ""}
-        </span>
-      </h2>
-      <div className={cn("rounded-xl p-1.25", color, frame)}>
-        <ul aria-labelledby={labelId} className="surface-sheet divide-y rounded-md">
-          {entries.map((entry) => (
-            <TodayRow
-              key={entry.id}
-              entry={entry}
-              folder={folder}
-              today={today}
-              selection={selection}
-              isOpen={entry.id === openEntryId}
-              onOpen={() => onOpenEntry(entry.id)}
-            />
-          ))}
-        </ul>
-      </div>
-    </section>
+    <Folder
+      color={color}
+      tabClassName={tab}
+      frameClassName={frame}
+      tab={
+        <>
+          <span id={labelId}>{label}</span>
+          <span>
+            {entries.length}
+            {hasMore ? "+" : ""}
+          </span>
+        </>
+      }
+    >
+      <ul aria-labelledby={labelId} className="surface-sheet divide-y rounded-md">
+        {entries.map((entry) => (
+          <TodayRow
+            key={entry.id}
+            entry={entry}
+            folder={folder}
+            today={today}
+            selection={selection}
+            isOpen={entry.id === openEntryId}
+            onOpen={() => onOpenEntry(entry.id)}
+          />
+        ))}
+      </ul>
+    </Folder>
   );
 }
 
 interface TodayRowProps {
   entry: Entry;
-  folder: Folder;
+  folder: FolderName;
   today: string;
   selection: TodaySelection | undefined;
   /** Its details are open. */

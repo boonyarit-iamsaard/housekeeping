@@ -1,6 +1,6 @@
 # Lilac hint: the approved redesign direction
 
-Approved by the owner on 2026-12-28. These pictures of Today are the visual reference for the redesign. The app has its colors, fonts, icons, navigation, and Today's folders, bullets and strip.
+Approved by the owner on 2026-12-28. These pictures of Today are the visual reference for the redesign. Every screen of the app now follows them.
 
 [apps/web/DESIGN.md](../../../apps/web/DESIGN.md) is the authority on the look, including values that changed after these pictures. This folder is the history behind it.
 
@@ -42,7 +42,3 @@ Values used in the pictures:
 | Fixed folder              | `#f8e9c2` | `#7e714e` |
 | Planned folder            | `#ddd2f4` | `#7a67a2` |
 | Done today folder         | `#e4e1ea` | `#4c4757` |
-
-## Still open
-
-- **Every screen except Today.** The others inherit this look, but their layouts have not been drawn.

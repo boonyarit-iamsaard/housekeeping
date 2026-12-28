@@ -66,4 +66,18 @@ test("closed sign-up hides the link and the form", async ({ page }) => {
   await page.goto("/sign-up");
   await expect(page.getByText("Sign up closed")).toBeVisible();
   await expect(page.getByRole("button", { name: "Create account" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Back to sign in" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+test("a failed sign-in explains itself and keeps the form and the focus", async ({ page }) => {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(`nobody-${randomUUID()}@example.com`);
+  await page.getByLabel("Password").fill("not the password");
+  const submit = page.getByRole("button", { name: "Sign in" });
+  await submit.press("Enter");
+
+  await expect(page.getByRole("alert")).toContainText("Invalid email or password");
+  await expect(submit).toBeFocused();
+  await expect(page.getByLabel("Password")).toHaveValue("not the password");
 });

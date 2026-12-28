@@ -40,7 +40,13 @@ test("shot", async ({ context, page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/today$/);
 
-  for (const route of routes) {
+  // Signed-out pages go last, because a signed-in visitor is sent from them to Today.
+  const signedOut = routes.filter((route) => route.startsWith("sign-"));
+  const signedIn = routes.filter((route) => !signedOut.includes(route));
+  for (const route of [...signedIn, ...signedOut]) {
+    if (signedOut.includes(route)) {
+      await context.clearCookies();
+    }
     const name = route.replace(/[^\w-]+/g, "-");
     const paths: string[] = [];
     for (const scheme of ["light", "dark"] as const) {
