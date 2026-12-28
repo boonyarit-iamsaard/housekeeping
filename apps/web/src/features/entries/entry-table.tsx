@@ -51,48 +51,53 @@ export function EntryTable({
   return (
     <div>
       <BulkActions {...bulkActions} />
-      <div className="@container">
-        {/* The scroll margin keeps a focused control clear of the sticky bulk actions. */}
-        <table
-          aria-label={label}
-          className="w-full table-fixed border-b text-left text-sm [&_:is(button,input)]:scroll-mt-14"
-        >
-          <thead className="border-b text-xs text-muted-foreground">
-            <tr>
-              <th scope="col" className="w-10 @4xl:w-12">
-                <label className="flex h-9 items-center pl-4 @4xl:pl-6">
-                  <SelectAllCheckbox {...selectAll} />
-                </label>
-              </th>
-              <th scope="col" className="w-8 @4xl:w-9">
-                <span className="sr-only">Done</span>
-              </th>
-              {COLUMNS.map((column) => (
-                <EntryColumnHeader
-                  key={column.id}
-                  column={column.id}
-                  label={column.label}
-                  className={column.className}
-                  sort={sort}
-                  onSortChange={onSortChange}
+      <div className="@container mx-3 mt-3 lg:mx-6">
+        <div className="surface-sheet rounded-xl border">
+          {/* The scroll margin keeps a focused control clear of the sticky bulk actions. */}
+          <table
+            aria-label={label}
+            className="w-full table-fixed text-left text-sm [&_:is(button,input)]:scroll-mt-14"
+          >
+            <thead className="border-b text-xs text-muted-foreground">
+              <tr>
+                <th scope="col" className="w-10 rounded-tl-xl @4xl:w-12">
+                  <label className="flex h-9 items-center pl-4 @4xl:pl-6">
+                    <SelectAllCheckbox {...selectAll} />
+                  </label>
+                </th>
+                <th scope="col" className="w-8 @4xl:w-9">
+                  <span className="sr-only">Done</span>
+                </th>
+                {COLUMNS.map((column, index) => (
+                  <EntryColumnHeader
+                    key={column.id}
+                    column={column.id}
+                    label={column.label}
+                    className={cn(
+                      column.className,
+                      index === COLUMNS.length - 1 && "rounded-tr-xl",
+                    )}
+                    sort={sort}
+                    onSortChange={onSortChange}
+                  />
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {entries.map((entry) => (
+                <EntryTableRow
+                  key={entry.id}
+                  entry={entry}
+                  selected={entry.id === openEntryId}
+                  checked={selectedIds.has(entry.id)}
+                  checkDisabled={isCheckDisabled(entry.id)}
+                  onToggleChecked={() => toggle(entry)}
+                  onOpen={() => onOpenEntry(entry.id)}
                 />
               ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {entries.map((entry) => (
-              <EntryTableRow
-                key={entry.id}
-                entry={entry}
-                selected={entry.id === openEntryId}
-                checked={selectedIds.has(entry.id)}
-                checkDisabled={isCheckDisabled(entry.id)}
-                onToggleChecked={() => toggle(entry)}
-                onOpen={() => onOpenEntry(entry.id)}
-              />
-            ))}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
@@ -183,7 +188,7 @@ function EntryTableRow({
           : "bg-background hover:bg-[color-mix(in_oklab,var(--muted)_60%,var(--background))]",
       )}
     >
-      <td className="h-11">
+      <td className="h-11 bg-inherit group-last/row:rounded-bl-xl">
         <label className="relative z-10 flex h-10 items-center pl-4 @4xl:pl-6">
           <input
             type="checkbox"
@@ -196,7 +201,7 @@ function EntryTableRow({
         </label>
       </td>
 
-      <td className="pl-1">
+      <td className="bg-inherit pl-1">
         <div className="relative z-10 w-5">
           <EntryBullet entry={entry} isPending={isPending} onPatch={applyRowPatch} />
         </div>
@@ -216,7 +221,8 @@ function EntryTableRow({
             <span
               className={cn(
                 // The line height keeps the tone marks of a hidden third Thai line out of view.
-                "line-clamp-2 min-w-0 break-words font-medium leading-5.5",
+                "line-clamp-2 min-w-0 break-words leading-5.5",
+                selected ? "font-bold" : "font-medium",
                 isClosed && "text-muted-foreground line-through",
               )}
             >
@@ -236,7 +242,7 @@ function EntryTableRow({
          */}
         <div
           className={cn(
-            "relative z-10 mt-1 w-fit has-aria-expanded:z-50",
+            "relative z-10 mt-1 max-w-full w-fit has-aria-expanded:z-50",
             "@4xl:absolute @4xl:inset-y-0 @4xl:right-41 @4xl:mt-0 @4xl:flex @4xl:items-center",
             "hover-only:absolute hover-only:inset-y-px hover-only:right-41 hover-only:mt-0 hover-only:flex hover-only:items-center",
             // Four 24px buttons are as wide as the Area column, so no other column is covered.
@@ -249,18 +255,18 @@ function EntryTableRow({
         </div>
       </td>
 
-      <td className="pr-3 text-xs text-muted-foreground">
+      <td className="bg-inherit pr-3 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           {StatusIcon === null ? null : <StatusIcon className="size-3" />}
           {statusLabel}
         </span>
       </td>
 
-      <td className="pr-3 text-xs text-muted-foreground @4xl:pr-42">
+      <td className="bg-inherit pr-3 text-xs text-muted-foreground @4xl:pr-42">
         <span className="block truncate">{entry.area.name}</span>
       </td>
 
-      <td className="py-1 pr-3 text-xs text-muted-foreground">
+      <td className="bg-inherit py-1 pr-3 text-xs text-muted-foreground">
         {entry.date !== null ? <div>{formatDisplayDate(entry.date)}</div> : null}
         {entry.time !== null ? (
           <div className="flex items-center gap-1">
@@ -271,7 +277,7 @@ function EntryTableRow({
         <OverdueLabel entry={entry} />
       </td>
 
-      <td className="pr-3 text-xs text-muted-foreground">
+      <td className="bg-inherit pr-3 text-xs text-muted-foreground group-last/row:rounded-br-xl">
         {entry.deadline !== null ? (
           <span
             className={cn(

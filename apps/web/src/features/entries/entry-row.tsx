@@ -23,7 +23,7 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
   return (
     <div
       className={cn(
-        "relative flex items-start gap-3 px-4 py-3 transition-colors md:items-center md:px-6 md:py-1.5",
+        "relative flex items-start gap-3 px-4 py-3 transition-colors group-first/item:rounded-t-xl group-last/item:rounded-b-xl md:items-center md:px-6 md:py-1.5",
         selected ? "bg-selected" : "hover:bg-muted/60",
       )}
     >
@@ -43,7 +43,8 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
           <span
             className={cn(
               // The line height keeps the tone marks of a hidden third Thai line out of view.
-              "line-clamp-2 text-base/6.5 font-medium md:truncate md:text-sm",
+              "line-clamp-2 text-base/6.5 md:truncate md:text-sm",
+              selected ? "font-bold" : "font-medium",
               isClosedEntryStatus(entry.status) && "text-muted-foreground line-through",
             )}
           >

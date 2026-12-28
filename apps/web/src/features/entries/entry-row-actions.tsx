@@ -16,7 +16,7 @@ export function EntryRowActions({ entry, isPending, onPatch }: Readonly<EntryRow
   const isSomeday = entry.status === "someday";
   const isDropped = entry.status === "dropped";
   return (
-    <div className="flex shrink-0 items-center gap-0.5">
+    <div className="flex shrink-0 flex-wrap items-center gap-0.5">
       <QuickDatePopover
         entryTitle={entry.title}
         date={entry.date}

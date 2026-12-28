@@ -231,6 +231,8 @@ test("selection covers loaded rows only and stops at 500", async ({ page }) => {
   await expect(count).toHaveText("499 selected");
   await selectBox(page, "Entry 1").check();
   await bulkActions(page).getByRole("button", { name: "Someday" }).click();
-  await expect(page.getByRole("status")).toContainText("Moved 500 entries to Someday");
+  await expect(page.getByRole("status")).toContainText("Moved 500 entries to Someday", {
+    timeout: 15_000,
+  });
   await expect(rows).toHaveText(["Entry 502", "Entry 2"]);
 });

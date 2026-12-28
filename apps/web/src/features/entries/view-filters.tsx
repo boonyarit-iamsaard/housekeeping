@@ -28,7 +28,7 @@ export function ViewFilters({
         aria-label="Filter by area"
         value={areaId}
         onChange={(event) => onAreaChange(event.target.value)}
-        className="h-8 w-auto"
+        className="h-10 w-auto md:h-8"
       >
         <option value="">All areas</option>
         {areas.map((area) => (
@@ -42,7 +42,7 @@ export function ViewFilters({
         aria-label="Filter by tag"
         value={tagId}
         onChange={(event) => onTagChange(event.target.value)}
-        className="h-8 w-auto"
+        className="h-10 w-auto md:h-8"
       >
         <option value="">All tags</option>
         {tags.map((tag) => (
@@ -67,12 +67,13 @@ export function ViewFilters({
           type="button"
           variant="ghost"
           size="sm"
+          className="min-h-10 md:min-h-8"
           onClick={() => {
             onAreaChange("");
             onTagChange("");
           }}
         >
-          <X className="size-3.5" />
+          <X className="size-3.5" aria-hidden="true" />
           Clear filters
         </Button>
       ) : null}

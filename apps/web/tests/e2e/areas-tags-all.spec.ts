@@ -116,7 +116,7 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
   await expect(page.getByText("Buy groceries")).toHaveCount(0);
 
   // Clear filters and filter by Tag = #urgent.
-  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByRole("button", { name: "Clear filters" }).first().click();
   await page.getByLabel("Filter by tag").selectOption({ label: "#urgent" });
   await expect(page.getByText("Send quarterly report")).toBeVisible();
   await expect(page.getByText("Buy groceries")).toHaveCount(0);
@@ -126,7 +126,7 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
   await expect(page.getByText("No entries match your filters.")).toBeVisible();
   await expect(page.getByText("Inbox is empty.")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByRole("button", { name: "Clear filters" }).first().click();
   await expect(page.getByText("Buy groceries")).toBeVisible();
 });
 
@@ -360,7 +360,7 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
   await expect(allTable.locator("tbody > tr")).toHaveCount(1);
   await expect(allTable).toContainText("Team summit");
 
-  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByRole("button", { name: "Clear filters" }).first().click();
   await page.getByLabel("Filter by area").selectOption({ label: "Work" });
   await expect(allTable.locator("tbody > tr")).toHaveCount(2);
 

@@ -126,7 +126,7 @@ test("filters live in the address, and invalid values fall back to defaults", as
   await expect(page).toHaveURL(/sort=title&direction=asc&areaId=/);
   await page.reload();
   await expect(page.getByText("No entries match your filters.")).toBeVisible();
-  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByRole("button", { name: "Clear filters" }).first().click();
   await expect(inboxTitles).toHaveText(["Milk", "Report 2026"]);
   await expect(page).toHaveURL(/\/inbox\?sort=title&direction=asc$/);
 

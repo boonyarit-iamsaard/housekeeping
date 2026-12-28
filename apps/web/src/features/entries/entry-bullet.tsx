@@ -1,8 +1,8 @@
+import { isClosedEntryStatus } from "@housekeeping/domain/entry";
 import type { ReactNode } from "react";
 import type { EntryStatus, EntryType } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import type { EntryRowActionProps } from "./entry-row-actions";
-import { STATUS_DISPLAY } from "./status-display";
 
 const TYPE_SHAPES = {
   task: <circle cx="10" cy="10" r="4" fill="currentColor" stroke="none" />,
@@ -12,7 +12,14 @@ const TYPE_SHAPES = {
 
 const STATUS_SHAPES: Partial<Record<EntryStatus, ReactNode>> = {
   waiting: <path d="M7 4.5v11M13 4.5v11" />,
+  someday: <path d="M10 4 16 10 10 16 4 10Z" strokeLinejoin="round" />,
   done: <path d="m4.5 4.5 11 11M15.5 4.5l-11 11" />,
+  dropped: (
+    <>
+      <circle cx="10" cy="10" r="5.5" />
+      <path d="M6.2 13.8 13.8 6.2" />
+    </>
+  ),
 };
 
 export interface EntryBulletIconProps {
@@ -27,11 +34,6 @@ export function EntryBulletIcon({
   status,
   className = "size-5",
 }: Readonly<EntryBulletIconProps>) {
-  const StatusIcon =
-    status === "someday" || status === "dropped" ? STATUS_DISPLAY[status].icon : null;
-  if (StatusIcon !== null) {
-    return <StatusIcon aria-hidden="true" className={cn("size-4", className)} />;
-  }
   return (
     <svg
       viewBox="0 0 20 20"
@@ -49,13 +51,13 @@ export function EntryBulletIcon({
 
 /** Shows what an Entry is, and marks it Done or reopens it. */
 export function EntryBullet({ entry, isPending, onPatch }: Readonly<EntryRowActionProps>) {
-  const isDone = entry.status === "done";
+  const isClosed = isClosedEntryStatus(entry.status);
   return (
     <button
       type="button"
-      title={isDone ? "Reopen" : "Mark done"}
-      aria-label={isDone ? `Reopen ${entry.title}` : `Mark ${entry.title} done`}
-      onClick={() => onPatch({ status: isDone ? "open" : "done" })}
+      title={isClosed ? "Reopen" : "Mark done"}
+      aria-label={isClosed ? `Reopen ${entry.title}` : `Mark ${entry.title} done`}
+      onClick={() => onPatch({ status: isClosed ? "open" : "done" })}
       disabled={isPending}
       className={cn(
         // The overlay is a 44px touch area; with a mouse it stays inside the shorter rows.

@@ -10,7 +10,7 @@ import { useOpenEntry } from "./use-open-entry";
 import { ViewFilters } from "./view-filters";
 import type { EntryListSearch } from "./view-search";
 import { toEntrySort } from "./view-search";
-import { ViewStatus } from "./view-status";
+import { ListEmpty, ListLoadError, ListSkeleton } from "./view-status";
 
 export interface EntryListQuickCaptureConfig {
   defaultDate: string | null;
@@ -25,6 +25,7 @@ export interface EntryListViewProps {
   quickCapture?: EntryListQuickCaptureConfig;
   errorFallback: string;
   emptyMessage: string;
+  emptyHint?: string;
   listAriaLabel: string;
   today?: string;
 }
@@ -36,6 +37,7 @@ export function EntryListView({
   quickCapture,
   errorFallback,
   emptyMessage,
+  emptyHint = "Clear the filters to see the rest of this view.",
   listAriaLabel,
   today,
 }: Readonly<EntryListViewProps>) {
@@ -44,6 +46,12 @@ export function EntryListView({
   const navigate = useNavigate();
   const { openEntryId, openEntry } = useOpenEntry();
 
+  const query = useEntriesQuery(view, {
+    today,
+    areaId,
+    tagId,
+    sort,
+  });
   const {
     data: entries = [],
     isLoading,
@@ -51,12 +59,7 @@ export function EntryListView({
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
-  } = useEntriesQuery(view, {
-    today,
-    areaId,
-    tagId,
-    sort,
-  });
+  } = query;
 
   const hasActiveFilters = areaId !== undefined || tagId !== undefined;
 
@@ -91,33 +94,66 @@ export function EntryListView({
               type="button"
               variant="ghost"
               size="sm"
+              className="min-h-10 md:min-h-8"
               onClick={() => updateSearch({ sort: undefined, direction: undefined })}
             >
-              <ArrowUpDown className="size-3.5" />
+              <ArrowUpDown className="size-3.5" aria-hidden="true" />
               Default order
             </Button>
           ) : null}
         </div>
       </div>
 
-      <ViewStatus error={error} errorFallback={errorFallback} isLoading={isLoading} />
-      {!isLoading && entries.length === 0 ? (
-        <p className="px-6 py-16 text-center text-sm text-muted-foreground">
-          {hasActiveFilters ? "No entries match your filters." : emptyMessage}
-        </p>
+      {error !== null && !query.isFetchNextPageError ? (
+        <div className="mx-3 mt-3 lg:mx-6">
+          <ListLoadError
+            isFetching={query.isFetching}
+            isFetchNextPageError={query.isFetchNextPageError}
+            fetchNextPage={() => query.fetchNextPage()}
+            refetch={() => query.refetch()}
+          >
+            {error instanceof Error ? error.message : errorFallback}
+          </ListLoadError>
+        </div>
+      ) : null}
+      {isLoading ? <ListSkeleton label={listAriaLabel} /> : null}
+      {!isLoading && error === null && entries.length === 0 ? (
+        <ListEmpty
+          heading={hasActiveFilters ? "No entries match your filters." : emptyMessage}
+          hint={hasActiveFilters ? "Clear the filters to see the rest of this view." : emptyHint}
+          onClearFilters={
+            hasActiveFilters
+              ? () => updateSearch({ areaId: undefined, tagId: undefined })
+              : undefined
+          }
+        />
       ) : null}
       {!isLoading && entries.length > 0 ? (
-        <EntryResults
-          entries={entries}
-          label={listAriaLabel}
-          openEntryId={openEntryId}
-          onOpenEntry={openEntry}
-          sort={sort}
-          onSortChange={(next) => updateSearch({ sort: next.column, direction: next.direction })}
-          hasNextPage={hasNextPage}
-          isFetchingNextPage={isFetchingNextPage}
-          onLoadMore={() => void fetchNextPage()}
-        />
+        <>
+          <EntryResults
+            entries={entries}
+            label={listAriaLabel}
+            openEntryId={openEntryId}
+            onOpenEntry={openEntry}
+            sort={sort}
+            onSortChange={(next) => updateSearch({ sort: next.column, direction: next.direction })}
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            onLoadMore={() => void fetchNextPage()}
+          />
+          {error !== null && query.isFetchNextPageError ? (
+            <div className="mx-3 mb-4 lg:mx-6">
+              <ListLoadError
+                isFetching={query.isFetching}
+                isFetchNextPageError={query.isFetchNextPageError}
+                fetchNextPage={() => query.fetchNextPage()}
+                refetch={() => query.refetch()}
+              >
+                {error instanceof Error ? error.message : errorFallback}
+              </ListLoadError>
+            </div>
+          ) : null}
+        </>
       ) : null}
     </div>
   );

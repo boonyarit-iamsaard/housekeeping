@@ -23,9 +23,9 @@ export function EntryResults({
       {isDesktop ? (
         <EntryTable {...table} />
       ) : (
-        <ul className="divide-y border-b" aria-label={table.label}>
+        <ul className="surface-sheet mx-3 mt-3 divide-y rounded-xl border" aria-label={table.label}>
           {table.entries.map((entry) => (
-            <li key={entry.id}>
+            <li key={entry.id} className="group/item">
               <EntryRow
                 entry={entry}
                 selected={entry.id === table.openEntryId}
