@@ -8,7 +8,6 @@ import { ModalOverlay } from "@/core/ui/modal-overlay";
 import { CalendarAddButton } from "./calendar-add-button";
 import { CalendarEntryButton } from "./calendar-entry-button";
 import { formatFullDayHeading, formatWeekdayShort } from "./dates";
-import { EntryBulletIcon } from "./entry-bullet";
 
 const MAX_CELL_ENTRIES = 3;
 
@@ -58,41 +57,20 @@ function AnyDayEntryList({
           : "surface-sheet mt-2 divide-y rounded-xl border"
       }
     >
-      {entries.map((entry) => {
-        const closed = isClosedEntryStatus(entry.status);
-        const isSelected = entry.id === openEntryId;
-        return (
-          <li key={entry.id}>
-            <button
-              type="button"
-              data-entry-trigger={entry.id}
-              aria-current={isSelected ? "true" : undefined}
-              onClick={() => onOpenEntry(entry.id)}
-              className={cn(
-                variant === "desktop"
-                  ? cn(
-                      "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                      !isSelected &&
-                        "border border-dashed border-input bg-folder-planned/30 hover:bg-folder-planned/45 dark:bg-folder-planned/25 dark:hover:bg-folder-planned/35",
-                    )
-                  : "flex min-h-11 w-full items-center gap-2.5 px-3.5 py-2 text-left text-base/6.5 font-medium hover:bg-muted/60 first:rounded-t-xl last:rounded-b-xl",
-                isSelected &&
-                  (variant === "desktop"
-                    ? "border border-dashed border-input bg-selected font-bold ring-2 ring-primary"
-                    : "bg-selected font-bold"),
-                closed && "text-muted-foreground line-through",
-              )}
-            >
-              <EntryBulletIcon
-                type={entry.type}
-                status={entry.status}
-                className={variant === "phone" ? "size-4.5 shrink-0" : "size-3.5 shrink-0"}
-              />
-              <span className={variant === "phone" ? "truncate" : undefined}>{entry.title}</span>
-            </button>
-          </li>
-        );
-      })}
+      {entries.map((entry) => (
+        <li
+          key={entry.id}
+          className={variant === "phone" ? "first:rounded-t-xl last:rounded-b-xl" : undefined}
+        >
+          <CalendarEntryButton
+            appearance={{ entry, kind: "planned", isDeadline: false, isDate: false }}
+            today=""
+            selected={entry.id === openEntryId}
+            variant={variant === "desktop" ? "chip" : "list"}
+            onSelect={() => onOpenEntry(entry.id)}
+          />
+        </li>
+      ))}
     </ul>
   );
 }
@@ -236,7 +214,7 @@ export function CalendarMonthView({
                 key={date}
                 data-calendar-day={date}
                 className={cn(
-                  "group relative min-w-0 md:min-h-28 md:border-b md:border-r md:p-1.5 md:[&:nth-child(7n)]:border-r-0",
+                  "group relative min-w-0 md:min-h-28 md:border-b md:border-r md:p-1 lg:p-1.5 md:[&:nth-child(7n)]:border-r-0",
                   isLastRow && "md:border-b-0",
                   isLastRow && index === gridDays.length - 7 && "md:rounded-bl-xl",
                   isLastRow && index === gridDays.length - 1 && "md:rounded-br-xl",

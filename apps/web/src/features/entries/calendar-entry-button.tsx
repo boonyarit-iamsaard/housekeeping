@@ -9,8 +9,8 @@ export interface CalendarEntryButtonProps {
   appearance: Pick<CalendarDayAppearance<Entry>, "entry" | "kind" | "isDeadline" | "isDate">;
   today: string;
   selected: boolean;
-  /** `cell` fits a Month cell on one line while it is wide; `card` wraps the whole title for a Week column. */
-  variant?: "list" | "cell" | "card";
+  /** `cell` fits a Month cell on one line while it is wide; `card` wraps the whole title for a Week column; `chip` is an inline Any day chip. */
+  variant?: "list" | "cell" | "card" | "chip";
   onSelect: () => void;
 }
 
@@ -23,7 +23,7 @@ function renderEntryLeadingIcon({
   entry: Entry;
   isDeadline: boolean;
   closed: boolean;
-  variant: "list" | "cell" | "card";
+  variant: "list" | "cell" | "card" | "chip";
 }>) {
   if (isDeadline) {
     return (
@@ -74,13 +74,15 @@ export function CalendarEntryButton({
       aria-current={selected ? "true" : undefined}
       onClick={onSelect}
       className={cn(
-        "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors",
+        variant === "chip"
+          ? "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-left text-xs font-medium transition-colors"
+          : "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors",
         variant === "list" &&
           "min-h-11 rounded-md px-3 py-2 text-base/6.5 hover:bg-muted/60 md:text-sm/5.5",
         variant === "cell" &&
-          "rounded px-1.5 py-0.5 text-xs @max-[8rem]:flex-wrap @max-[8rem]:gap-y-0",
+          "rounded px-1.5 py-0.5 text-xs @max-[8rem]:flex-wrap @max-[8rem]:gap-y-0 @max-[8rem]:px-1",
         variant === "card" && "flex-wrap gap-y-0.5 rounded-md px-2 py-1.5 text-xs",
-        (variant === "card" || variant === "cell") &&
+        (variant === "card" || variant === "cell" || variant === "chip") &&
           (selected
             ? cn(
                 kind === "fixed"
@@ -106,10 +108,11 @@ export function CalendarEntryButton({
 
       <span
         className={cn(
-          variant === "card" ? "basis-full wrap-anywhere" : "truncate",
+          variant === "card" && "basis-full wrap-anywhere",
+          (variant === "list" || variant === "cell") && "truncate",
           // A narrow cell gives the title its own lines, below the icon and time.
           variant === "cell" &&
-            "@max-[8rem]:line-clamp-2 @max-[8rem]:basis-full @max-[8rem]:whitespace-normal @max-[8rem]:wrap-anywhere",
+            "@max-[8rem]:line-clamp-2 @max-[8rem]:basis-full @max-[8rem]:whitespace-normal @max-[8rem]:wrap-break-word",
           closed && "text-muted-foreground line-through",
         )}
       >
