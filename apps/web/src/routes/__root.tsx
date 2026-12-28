@@ -35,7 +35,7 @@ function RootErrorView() {
       <div className="space-y-3 text-center">
         <h1 className="text-2xl font-extrabold">Something went wrong</h1>
         <p className="text-sm text-muted-foreground">
-          Housekeeping could not load. Check your connection, then try again.
+          Housekeeping could not load. If trying again does not help, check your connection.
         </p>
         <Link to="/" className="text-sm font-medium underline underline-offset-4">
           Try again

@@ -8,20 +8,25 @@ import { cn } from "@/core/ui/cn";
 export const Route = createFileRoute("/_auth")({
   beforeLoad: async ({ context }) => {
     // Both pages need it, so it does not wait for the session.
-    void readSignUp(context.queryClient);
+    const signUp = readSignUp(context.queryClient);
     const session = await readSession(context.queryClient);
     if (session) {
       throw redirect({ to: "/today" });
     }
+    return { signUpStatus: await signUp };
   },
   pendingMs: 300,
   pendingComponent: AuthPending,
-  component: () => (
+  component: AuthPage,
+});
+
+function AuthPage() {
+  return (
     <AuthLayout>
       <Outlet />
     </AuthLayout>
-  ),
-});
+  );
+}
 
 function AuthLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (

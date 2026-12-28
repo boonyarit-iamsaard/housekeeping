@@ -10,20 +10,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/core/auth/client";
 import { resetSessionCache } from "@/core/auth/session";
-import { readSignUp } from "@/core/auth/sign-up";
 import { cn } from "@/core/ui/cn";
 
 export const Route = createFileRoute("/_auth/sign-up")({
-  loader: async ({ context }) => {
-    const signUpStatus = await readSignUp(context.queryClient);
-    return { signUpStatus };
-  },
   component: SignUpPage,
 });
 
 function SignUpPage() {
-  const { signUpStatus } = Route.useLoaderData();
-  const { queryClient } = Route.useRouteContext();
+  const { queryClient, signUpStatus } = Route.useRouteContext();
   const navigate = useNavigate();
   const router = useRouter();
   const contentRef = useRef<HTMLDivElement>(null);
@@ -54,11 +48,13 @@ function SignUpPage() {
   }
 
   async function handleCheckAgain() {
-    // Try again goes away once the form is there.
-    contentRef.current?.focus();
     setChecking(true);
-    await router.invalidate();
+    await router.invalidate({ sync: true });
     setChecking(false);
+    // The focus is nowhere once the form has taken the button's place.
+    if (document.activeElement === document.body) {
+      contentRef.current?.focus();
+    }
   }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -94,6 +90,7 @@ function SignUpPage() {
               type="button"
               variant="outline"
               className="h-11 w-full md:h-9"
+              focusableWhenDisabled
               disabled={checking}
               onClick={handleCheckAgain}
             >

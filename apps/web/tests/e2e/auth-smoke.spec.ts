@@ -84,7 +84,9 @@ test("a failed sign-in explains itself and keeps the form and the focus", async 
 
 test("a failed sign-up check says so, and can be tried again", async ({ page }) => {
   let failing = true;
+  let slow: PromiseWithResolvers<void> | undefined;
   await page.route("**/sign-up", async (route) => {
+    await slow?.promise;
     await (failing && route.request().resourceType() !== "document"
       ? route.fulfill({ status: 503, json: {} })
       : route.continue());
@@ -101,26 +103,35 @@ test("a failed sign-up check says so, and can be tried again", async ({ page }) 
   await tryAgain.press("Enter");
   await expect(tryAgain).toBeEnabled();
   await expect(alert).toBeVisible();
+  await expect(tryAgain).toBeFocused();
 
   failing = false;
+  slow = Promise.withResolvers<void>();
   await tryAgain.press("Enter");
+  // Longer than the wait before the loading outline, which must not replace the message.
+  await page.waitForTimeout(600);
+  await expect(page.getByRole("button", { name: "Checking…" })).toBeDisabled();
+  slow.resolve();
   await expect(page.getByRole("button", { name: "Create account" })).toBeVisible();
+  await expect(page.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Name")).toBeFocused();
 });
 
-test("signed-out pages say that they are loading", async ({ page }) => {
-  const gate = Promise.withResolvers<void>();
-  await page.route("**/api/auth/get-session", async (route) => {
-    await gate.promise;
-    await route.continue();
+for (const request of ["**/api/auth/get-session", "**/sign-up"]) {
+  test(`signed-out pages say that they are loading while ${request} is slow`, async ({ page }) => {
+    const gate = Promise.withResolvers<void>();
+    await page.route(request, async (route) => {
+      await gate.promise;
+      await route.continue();
+    });
+    await page.goto("/sign-in");
+    await expect(page.getByRole("status")).toHaveText("Loading");
+    gate.resolve();
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByRole("status")).toHaveCount(0);
   });
-  await page.goto("/sign-in");
-  await expect(page.getByRole("status")).toHaveText("Loading");
-  gate.resolve();
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveCount(0);
-});
+}
 
 test("an unreachable server is explained in plain words", async ({ page }) => {
   await page.route("**/api/auth/get-session", (route) => route.abort());

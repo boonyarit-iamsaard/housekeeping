@@ -9,19 +9,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/core/auth/client";
 import { resetSessionCache } from "@/core/auth/session";
-import { readSignUp } from "@/core/auth/sign-up";
 
 export const Route = createFileRoute("/_auth/sign-in")({
-  loader: async ({ context }) => {
-    const signUpStatus = await readSignUp(context.queryClient);
-    return { signUpStatus };
-  },
   component: SignInPage,
 });
 
 function SignInPage() {
-  const { signUpStatus } = Route.useLoaderData();
-  const { queryClient } = Route.useRouteContext();
+  const { queryClient, signUpStatus } = Route.useRouteContext();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
