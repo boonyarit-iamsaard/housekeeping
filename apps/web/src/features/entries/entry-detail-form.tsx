@@ -115,7 +115,7 @@ export function EntryDetailForm({
     }
   }
 
-  async function handleQuickDate(patch: { date: string | null; time?: string | null }) {
+  async function handleQuickDate(patch: Readonly<{ date: string | null; time?: string | null }>) {
     if (isDirty) {
       onChangeDraft((prev) => ({
         ...prev,
@@ -254,7 +254,7 @@ export function EntryDetailForm({
                   onChangeDraft((prev) => ({ ...prev, type: value }));
                 }
               }}
-              className="appearance-none rounded-sm bg-transparent py-1 pl-1.5 pr-5 text-xs font-semibold text-muted-foreground transition-colors [field-sizing:content] hover:bg-muted hover:text-foreground disabled:opacity-50"
+              className="appearance-none rounded-sm bg-transparent py-1 pl-1.5 pr-6 text-xs font-semibold text-muted-foreground transition-colors [field-sizing:content] hover:bg-muted hover:text-foreground disabled:opacity-50"
             >
               <option value="task">Task</option>
               <option value="event">Event</option>
@@ -262,7 +262,7 @@ export function EntryDetailForm({
             </select>
             <ChevronDown
               aria-hidden="true"
-              className="pointer-events-none absolute right-1 top-1/2 size-3 -translate-y-1/2 opacity-70"
+              className="pointer-events-none absolute right-1.5 top-1/2 size-3 -translate-y-1/2 opacity-70"
             />
           </div>
 
@@ -282,7 +282,7 @@ export function EntryDetailForm({
                   onChangeDraft((prev) => ({ ...prev, status: value }));
                 }
               }}
-              className="appearance-none rounded-sm bg-transparent py-1 pl-1.5 pr-5 text-xs font-semibold text-muted-foreground transition-colors [field-sizing:content] hover:bg-muted hover:text-foreground disabled:opacity-50"
+              className="appearance-none rounded-sm bg-transparent py-1 pl-1.5 pr-6 text-xs font-semibold text-muted-foreground transition-colors [field-sizing:content] hover:bg-muted hover:text-foreground disabled:opacity-50"
             >
               <option value="open">Open</option>
               <option value="waiting">Waiting</option>
@@ -292,7 +292,7 @@ export function EntryDetailForm({
             </select>
             <ChevronDown
               aria-hidden="true"
-              className="pointer-events-none absolute right-1 top-1/2 size-3 -translate-y-1/2 opacity-70"
+              className="pointer-events-none absolute right-1.5 top-1/2 size-3 -translate-y-1/2 opacity-70"
             />
           </div>
         </div>
@@ -314,7 +314,7 @@ export function EntryDetailForm({
                 onChangeDraft((prev) => ({ ...prev, title: event.target.value }))
               }
               required
-              className="h-auto px-3 py-2 text-lg font-extrabold leading-snug tracking-tight md:-mx-2 md:w-[calc(100%+1rem)] md:border-transparent md:bg-transparent md:px-2 md:py-1 md:text-[1.1875rem] md:hover:border-input/60 md:hover:bg-muted/40 md:focus-visible:border-input md:focus-visible:bg-background"
+              className="h-auto px-3 py-2 text-lg font-extrabold leading-[1.45] tracking-tight md:-mx-2 md:w-[calc(100%+1rem)] md:border-transparent md:bg-transparent md:px-2 md:py-1 md:text-[1.1875rem] md:hover:border-input/60 md:hover:bg-muted/40 md:focus-visible:border-input md:focus-visible:bg-background"
             />
           </div>
 
@@ -465,7 +465,7 @@ export function EntryDetailForm({
         <div role="group" aria-label="Entry actions" className="space-y-2 pt-4">
           <Button
             type="button"
-            variant={isDirty ? "outline" : "default"}
+            variant={saveIsPrimary ? "outline" : "default"}
             disabled={isBusy}
             onClick={() => handleQuickStatus("done")}
             className="h-11 w-full font-bold md:h-10"
