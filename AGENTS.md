@@ -45,6 +45,26 @@ pnpm db:stop
 
 On a fresh clone, run `pnpm install` at the repository root.
 
+## UI work
+
+Load the `impeccable` skill before the first edit to anything a user sees in
+`apps/web`: layout, styles, components, icons, or copy. This holds inside every
+other skill, including `/implement`, and in every subagent. Use `/tdd` for
+behavior and `impeccable` for how it looks.
+
+`apps/web/DESIGN.md` is the authority on the look. Until it exists, follow the
+approved direction in
+[docs/design/lilac-hint/README.md](docs/design/lilac-hint/README.md).
+[apps/web/PRODUCT.md](apps/web/PRODUCT.md) holds the product facts.
+
+Give every UI ticket these acceptance criteria, and tick each one only with its
+evidence in the pull request:
+
+- Impeccable's finish review ran on the built screens, and its material findings
+  are fixed.
+- Before and after screenshots are compared at every default width, in light and
+  dark.
+
 ## Screenshots
 
 When changing an existing screen, take screenshots before and after the edit and
