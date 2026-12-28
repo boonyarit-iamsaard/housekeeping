@@ -72,11 +72,10 @@ test("Future Log merges a month split across pages, and survives a failed Load m
   await failedRequest;
   await expect(loadMore).toBeEnabled({ timeout: 15_000 });
   await expect(splitSection.locator("ul > li")).toHaveCount(2);
-  const pageAlert = page.getByRole("alert");
-  await expect(pageAlert).toBeVisible();
+  await expect(page.getByRole("alert").getByRole("button", { name: "Retry" })).toBeEnabled();
 
   failNextPage = false;
-  await pageAlert.getByRole("button", { name: "Retry" }).click();
+  await loadMore.click();
   await expect(splitSection).toHaveCount(1);
   await expect(splitSection.locator("ul > li")).toHaveText([
     /Split one/,

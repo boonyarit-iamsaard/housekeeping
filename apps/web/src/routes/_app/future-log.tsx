@@ -1,7 +1,7 @@
 import { buildFutureLogMonths, isValidIsoMonth } from "@housekeeping/domain/entry";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
@@ -50,8 +50,6 @@ function FutureLogPage() {
   function updateSearch(patch: Readonly<ViewFilterSearch>) {
     void navigate({ search: (prev) => ({ ...prev, ...patch }) });
   }
-
-  useEscapeLayer(addingMonth !== null, () => setAddingMonth(null));
 
   const { entriesByMonth, yearGroups } = useMemo(() => {
     const entries = data ?? [];
@@ -184,7 +182,7 @@ function FutureLogPage() {
 
               return (
                 <div key={year} id={`future-log-year-${year}`} data-year={year}>
-                  <div className="flex items-baseline gap-2.5 px-1 pb-2 pt-6">
+                  <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-3 mt-4 flex items-baseline gap-2.5 bg-background px-4 py-2 md:top-[calc(3.5rem+env(safe-area-inset-top))] lg:-mx-6 lg:px-7">
                     <h2 className="text-lg font-extrabold">{year}</h2>
                     {yearCount > 0 ? (
                       <p className="text-xs text-muted-foreground">
@@ -193,7 +191,8 @@ function FutureLogPage() {
                     ) : null}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 *:min-w-0 @3xl:grid-cols-4">
+                  {/* The scroll margin keeps months and focused controls clear of the pinned year. */}
+                  <div className="grid grid-cols-2 gap-2 *:min-w-0 @3xl:grid-cols-4 max-md:[&_h3]:-scroll-mt-1 md:[&_:is(h3,button,input)]:scroll-mt-12">
                     {months.map((month) => (
                       <FutureLogMonth
                         key={month}
@@ -279,6 +278,15 @@ function FutureLogMonth({
   const heading = formatMonthHeading(month);
   const hasEntries = entries.length > 0;
   const isCard = hasEntries || isAdding;
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+
+  function closeAdding() {
+    // The focused field goes away, so the keyboard returns to the button that opened it.
+    addButtonRef.current?.focus();
+    onAddingChange(false);
+  }
+
+  useEscapeLayer(isAdding, closeAdding);
 
   return (
     <section
@@ -328,6 +336,7 @@ function FutureLogMonth({
           )}
 
           <Button
+            ref={addButtonRef}
             type="button"
             variant="ghost"
             size="sm"
@@ -363,7 +372,7 @@ function FutureLogMonth({
                   variant="ghost"
                   size="sm"
                   className="min-h-10 md:min-h-8"
-                  onClick={() => onAddingChange(false)}
+                  onClick={closeAdding}
                 >
                   Cancel
                 </Button>

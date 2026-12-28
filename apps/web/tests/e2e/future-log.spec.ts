@@ -202,6 +202,14 @@ test("stacked Escape dismisses only the topmost overlay across Future Log, detai
   await page.keyboard.press("Escape");
   await expect(targetSection.getByRole("button", { name: "Cancel" })).toBeHidden();
 
+  // Closing it, by Escape or Cancel, leaves the keyboard on the month's Add button.
+  const add = targetSection.getByRole("button", { name: /Add entry to/ });
+  await expect(add).toBeFocused();
+  await add.press("Enter");
+  await expect(targetSection.getByLabel("Entry title")).toBeFocused();
+  await targetSection.getByRole("button", { name: "Cancel" }).click();
+  await expect(add).toBeFocused();
+
   // Global capture dialog closes on Escape.
   await page.getByRole("button", { name: "New entry" }).click();
   const captureDialog = page.getByRole("dialog", { name: "Capture entry" });
@@ -243,19 +251,16 @@ test("future log shows loading, a retryable error, and hints that keep the month
   page,
 }) => {
   await signUpToToday(page, { prefix: "future-log", name: "Future Log Owner" });
-  let releaseInitial!: () => void;
-  const initialGate = new Promise<void>((resolve) => {
-    releaseInitial = resolve;
-  });
+  const initialGate = Promise.withResolvers<void>();
   let shouldFail = true;
   await page.route(/\/v1\/entries\?.*view=future-log/, async (route) => {
-    await initialGate;
+    await initialGate.promise;
     await (shouldFail ? route.fulfill({ status: 500, json: { error: "Boom" } }) : route.continue());
   });
 
   await page.goto("/future-log");
   await expect(page.getByRole("status").filter({ hasText: "Loading Future Log" })).toBeVisible();
-  releaseInitial();
+  initialGate.resolve();
   const alert = page.getByRole("alert");
   await expect(alert).toBeVisible({ timeout: 15_000 });
   await expect(page.locator("section[data-month]")).toHaveCount(0);
@@ -279,6 +284,38 @@ test("future log shows loading, a retryable error, and hints that keep the month
   await expect(page.getByText("No entries match your filters.")).toBeVisible();
   await expect(page.locator("section[data-month]")).toHaveCount(13);
 });
+
+for (const [layout, viewport] of [
+  ["desktop", { width: 1280, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
+] as const) {
+  test(`future log keeps the year in sight above a chosen month on ${layout}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.clock.setFixedTime(new Date(2026, 10, 18, 10));
+    await signUpToToday(page, { prefix: "future-log", name: "Future Log Owner" });
+    await seedEntries(
+      page,
+      ["2027-01", "2027-02", "2027-03", "2027-04"].flatMap((date) =>
+        Array.from({ length: 12 }, (_, index) => ({ title: `Plan ${index}`, date })),
+      ),
+    );
+    await page.goto("/future-log?month=2027-03");
+
+    const year = page.getByRole("heading", { name: "2027", exact: true });
+    const month = page.getByRole("heading", { name: "March 2027" });
+    await expect(month).toBeInViewport();
+    await expect(year).toBeInViewport({ ratio: 1 });
+    await expect(async () => {
+      const yearRow = await year.locator("..").boundingBox();
+      const card = await page.locator('section[data-month="2027-03"]').boundingBox();
+      if (yearRow === null || card === null) {
+        throw new Error("The year or the month is not on the page.");
+      }
+      expect(yearRow.y + yearRow.height).toBeLessThanOrEqual(card.y);
+      expect(card.y).toBeLessThan(viewport.height / 2);
+    }).toPass({ timeout: 5000 });
+  });
+}
 
 test("future log fits a small phone, also while adding to an empty month", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
