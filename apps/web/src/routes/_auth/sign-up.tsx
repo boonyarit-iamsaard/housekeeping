@@ -1,27 +1,27 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { AlertCircle } from "lucide-react";
 import type { SubmitEvent } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { AuthFolder } from "@/components/auth-folder";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/core/auth/client";
 import { resetSessionCache } from "@/core/auth/session";
-import { readSignUp } from "@/core/auth/sign-up";
+import { cn } from "@/core/ui/cn";
 
 export const Route = createFileRoute("/_auth/sign-up")({
-  loader: async ({ context }) => {
-    const signUpStatus = await readSignUp(context.queryClient);
-    return { signUpStatus };
-  },
   component: SignUpPage,
 });
 
 function SignUpPage() {
-  const { signUpStatus } = Route.useLoaderData();
-  const { queryClient } = Route.useRouteContext();
+  const { queryClient, signUpStatus } = Route.useRouteContext();
   const navigate = useNavigate();
+  const router = useRouter();
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [checking, setChecking] = useState(false);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -29,20 +29,32 @@ function SignUpPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  if (signUpStatus !== "open") {
+  if (signUpStatus === "closed") {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Sign up closed</CardTitle>
-          <CardDescription>New account registration is currently disabled.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Link to="/sign-in" className="text-sm font-medium underline underline-offset-4">
-            Back to sign in
-          </Link>
-        </CardContent>
-      </Card>
+      <AuthFolder
+        title="Sign up closed"
+        description="New accounts are turned off right now. If you already have one, you can still sign in."
+        side="right"
+        color="bg-folder-done"
+      >
+        <Link
+          to="/sign-in"
+          className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full md:h-9")}
+        >
+          Back to sign in
+        </Link>
+      </AuthFolder>
     );
+  }
+
+  async function handleCheckAgain() {
+    setChecking(true);
+    await router.invalidate({ sync: true });
+    setChecking(false);
+    // The focus is nowhere once the form has taken the button's place.
+    if (document.activeElement === document.body) {
+      contentRef.current?.focus();
+    }
   }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -66,66 +78,94 @@ function SignUpPage() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Create account</CardTitle>
-        <CardDescription>Set up your Housekeeping account.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {errorMessage ? <Alert>{errorMessage}</Alert> : null}
-
-          <div className="space-y-1.5">
-            <Label htmlFor="sign-up-name">Name</Label>
-            <Input
-              id="sign-up-name"
-              name="name"
-              type="text"
-              autoComplete="name"
-              required
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
+    <AuthFolder title="Create account" description="Set up your Housekeeping account." side="right">
+      <div ref={contentRef} tabIndex={-1} className="outline-none">
+        {signUpStatus === "unknown" ? (
+          <div className="space-y-4">
+            <Alert>
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span>Could not check whether sign-up is open.</span>
+            </Alert>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 w-full md:h-9"
+              focusableWhenDisabled
+              disabled={checking}
+              onClick={handleCheckAgain}
+            >
+              {checking ? "Checking…" : "Try again"}
+            </Button>
           </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {errorMessage ? (
+              <Alert>
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>{errorMessage}</span>
+              </Alert>
+            ) : null}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="sign-up-email">Email</Label>
-            <Input
-              id="sign-up-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sign-up-name">Name</Label>
+              <Input
+                id="sign-up-name"
+                name="name"
+                type="text"
+                autoComplete="name"
+                required
+                className="h-11 md:h-9"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="sign-up-password">Password</Label>
-            <Input
-              id="sign-up-password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sign-up-email">Email</Label>
+              <Input
+                id="sign-up-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                className="h-11 md:h-9"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </div>
 
-          <Button type="submit" className="w-full" disabled={submitting}>
-            {submitting ? "Creating account..." : "Create account"}
-          </Button>
-        </form>
+            <div className="space-y-1.5">
+              <Label htmlFor="sign-up-password">Password</Label>
+              <Input
+                id="sign-up-password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                required
+                className="h-11 md:h-9"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </div>
 
-        <p className="mt-4 text-center text-sm text-muted-foreground">
-          Already have an account?{" "}
-          <Link to="/sign-in" className="font-medium text-foreground underline underline-offset-4">
-            Sign in
-          </Link>
-        </p>
-      </CardContent>
-    </Card>
+            <Button
+              type="submit"
+              className="h-11 w-full md:h-9"
+              focusableWhenDisabled
+              disabled={submitting}
+            >
+              {submitting ? "Creating account…" : "Create account"}
+            </Button>
+          </form>
+        )}
+      </div>
+
+      <p className="mt-4 text-center text-sm text-muted-foreground">
+        Already have an account?{" "}
+        <Link to="/sign-in" className="font-medium text-foreground underline underline-offset-4">
+          Sign in
+        </Link>
+      </p>
+    </AuthFolder>
   );
 }

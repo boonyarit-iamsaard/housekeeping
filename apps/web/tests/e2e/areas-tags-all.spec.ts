@@ -69,6 +69,137 @@ test("areas management: Personal protected, create/duplicate/rename, and delete 
   await expect(stretchRow).toContainText("Personal");
 });
 
+test("areas keep the keyboard in place through add, rename, and delete", async ({ page }) => {
+  await signUpToToday(page, { prefix: "areas-keyboard", name: "Areas Keyboard" });
+  await openView(page.getByRole("navigation", { name: "Main navigation" }), "Areas");
+
+  // Nothing to add yet.
+  const newName = page.getByLabel("New area name");
+  await expect(page.getByRole("button", { name: "Add area" })).toBeDisabled();
+  await newName.fill("Garden");
+  await page.getByRole("button", { name: "Add area" }).click();
+  await expect(page.getByText("Garden", { exact: true })).toBeVisible();
+  await expect(newName).toBeFocused();
+  await expect(newName).toHaveValue("");
+
+  // Escape leaves a rename without saving it.
+  await page.getByRole("button", { name: "Rename Garden" }).press("Enter");
+  await expect(page.getByRole("textbox", { name: "Rename Garden" })).toBeFocused();
+  await page.keyboard.type("x");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Rename Garden" })).toBeFocused();
+  await expect(page.getByText("Garden", { exact: true })).toBeVisible();
+
+  // Saving a rename returns to the same row.
+  await page.keyboard.press("Enter");
+  await page.getByRole("textbox", { name: "Rename Garden" }).fill("Allotment");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Rename Allotment" })).toBeFocused();
+
+  // Deleting asks first, with the safe answer in focus.
+  await page.getByRole("button", { name: "Delete Allotment" }).press("Enter");
+  await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await expect(page.getByText("Entries will move to Personal.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Delete Allotment" })).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Confirm delete" }).press("Enter");
+  await expect(page.getByRole("status")).toBeFocused();
+  await expect(page.getByRole("status")).toContainText('Deleted "Allotment".');
+  await page.getByRole("button", { name: "Dismiss notice" }).press("Enter");
+  await expect(newName).toBeFocused();
+});
+
+test("areas: Escape closes only the row in use", async ({ page }) => {
+  await signUpToToday(page, { prefix: "areas-escape", name: "Areas Escape" });
+  await openView(page.getByRole("navigation", { name: "Main navigation" }), "Areas");
+  const newName = page.getByLabel("New area name");
+  await newName.fill("Garden");
+  await newName.press("Enter");
+
+  await page.getByRole("button", { name: "Rename Garden" }).click();
+  await page.getByRole("button", { name: "Delete Work" }).click();
+  await page.getByRole("textbox", { name: "Rename Garden" }).press("Escape");
+  await expect(page.getByRole("button", { name: "Rename Garden" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Confirm delete" })).toBeVisible();
+});
+
+test("areas: a slow save leaves the focus where the user moved it", async ({ page }) => {
+  await signUpToToday(page, { prefix: "areas-slow", name: "Areas Slow" });
+  await openView(page.getByRole("navigation", { name: "Main navigation" }), "Areas");
+  let release = () => {};
+  await page.route(`${API_ORIGIN}/v1/areas{,/*}`, async (route) => {
+    if (route.request().method() !== "GET") {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    }
+    await route.continue();
+  });
+
+  // Adding.
+  const newName = page.getByLabel("New area name");
+  await newName.fill("Garden");
+  await newName.press("Enter");
+  await expect(page.getByRole("button", { name: "Adding…" })).toBeVisible();
+  await page.getByRole("button", { name: "Rename Work" }).click();
+  const renameWork = page.getByRole("textbox", { name: "Rename Work" });
+  release();
+  await expect(page.getByText("Garden", { exact: true })).toBeVisible();
+  await expect(newName).toHaveValue("");
+  await expect(renameWork).toBeFocused();
+
+  // Renaming.
+  await renameWork.fill("Office");
+  await renameWork.press("Enter");
+  await expect(page.getByRole("button", { name: "Saving…" })).toBeVisible();
+  await newName.focus();
+  release();
+  await expect(page.getByRole("button", { name: "Rename Office" })).toBeVisible();
+  await expect(newName).toBeFocused();
+
+  // Deleting.
+  await page.getByRole("button", { name: "Delete Garden" }).click();
+  await page.getByRole("button", { name: "Confirm delete" }).click();
+  await expect(page.getByRole("button", { name: "Deleting…" })).toBeVisible();
+  await newName.focus();
+  release();
+  await expect(page.getByRole("status")).toContainText('Deleted "Garden".');
+  await expect(newName).toBeFocused();
+});
+
+test("areas: tapping the notice away does not open the phone keyboard", async ({ page }) => {
+  await signUpToToday(page, { prefix: "areas-notice", name: "Areas Notice" });
+  await openView(page.getByRole("navigation", { name: "Main navigation" }), "Areas");
+  await page.getByRole("button", { name: "Delete Work" }).click();
+  await page.getByRole("button", { name: "Confirm delete" }).click();
+  await page.getByRole("button", { name: "Dismiss notice" }).click();
+  await expect(page.getByText('Deleted "Work".')).toBeHidden();
+  await expect(page.getByLabel("New area name")).not.toBeFocused();
+});
+
+test("a failed areas load offers Retry", async ({ page }) => {
+  await signUpToToday(page, { prefix: "areas-error", name: "Areas Error" });
+  let failing = true;
+  await page.route(`${API_ORIGIN}/v1/areas`, async (route) => {
+    await (failing ? route.fulfill({ status: 500, json: {} }) : route.continue());
+  });
+  await page.goto("/areas");
+
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("Could not load areas.", { timeout: 15_000 });
+  failing = false;
+  await alert.getByRole("button", { name: "Retry" }).press("Enter");
+  await expect(page.getByRole("listitem").filter({ hasText: "Personal" })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+
+  // Focus stays where Retry was, and the keyboard goes on from there.
+  await expect(page.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Rename Work" })).toBeFocused();
+});
+
 test("inline tag creation, autocomplete, and in-view area/tag filters", async ({ page }) => {
   await signUpToToday(page, { prefix: "tags", name: "Tags Owner" });
 
@@ -302,7 +433,7 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
 
   // Reload so TanStack Query fetches the tags/areas created by raw seed fetches above.
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
 
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
   await openView(mainNav, "All");
@@ -367,11 +498,4 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
   await page.getByLabel("Filter by tag").selectOption({ label: "#finance" });
   await expect(allTable.locator("tbody > tr")).toHaveCount(1);
   await expect(allTable).toContainText("Annual tax filing");
-});
-
-test("areas says plainly when it cannot load", async ({ page }) => {
-  await signUpToToday(page, { prefix: "areas", name: "Areas Owner" });
-  await page.route("**/v1/areas", (route) => route.abort());
-  await page.goto("/areas");
-  await expect(page.getByText("Could not load areas.")).toBeVisible({ timeout: 15_000 });
 });

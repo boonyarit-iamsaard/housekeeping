@@ -47,7 +47,7 @@ Text meets 4.5:1 contrast. Control borders and focus rings meet 3:1.
 | Done today folder           | `folder-done`            | `#e4e1ea` | `#4c4757` |
 | Text on a folder tab        | `folder-foreground`      | `#29233a` | `#ffffff` |
 
-The folder tokens color Today's folders. The Stale count shares the overdue one in light;
+The folder tokens color every folder. The Stale count shares the overdue one in light;
 in dark it uses `destructive`.
 
 ### Changed from the approved pictures
@@ -76,7 +76,7 @@ file is smaller.
 | ------------------------ | --------------------- | ------- |
 | Screen heading, phone    | 28px / 1.25           | 800     |
 | Screen heading           | 20px, from 768px up   | 800     |
-| Wordmark                 | 18px                  | 800     |
+| Wordmark                 | 18px, 24px signed out | 800     |
 | Panel or dialog heading  | 16–20px               | 800     |
 | Year in Future Log       | 18px / 28px           | 800     |
 | Section heading          | 14px / 20px           | 800     |
@@ -85,6 +85,7 @@ file is smaller.
 | Entry title, desktop row | 14px / 20px, one line | 500     |
 | Entry title, Today       | 16px / 28px, one line | 500     |
 | Folder tab, row detail   | 14px / 20px           | 700     |
+| Folder tab, signed out   | 16px / 24px           | 800     |
 | Button                   | 14px, 12px when small | 700     |
 | Field label              | 14px                  | 500     |
 | Navigation, sidebar      | 14px, active 700      | 600     |
@@ -120,7 +121,7 @@ bars match the surface they sit on.
 | 11px   | `rounded-md`  | Controls, navigation, a folder's sheet     |
 | 14px   | `rounded-lg`  | Quick capture box, popovers, undo, tab top |
 | 16px   | `rounded-xl`  | Dialogs, folder frame                      |
-| 18px   | `rounded-2xl` | Phone sheets, the add button, sign-in card |
+| 18px   | `rounded-2xl` | Phone sheets, the add button               |
 
 Chips and counts are fully round.
 
@@ -132,8 +133,9 @@ Chips and counts are fully round.
   text. A select has a muted chevron, inset as far as its text. In Entry details, property
   labels sit top-left with full-width controls directly beneath them so the eye follows
   one vertical rail. Disabled fields and buttons drop to 50% opacity; pending submits read
-  `Adding…`, `Saving…`, or `Deleting…`. Errors use a soft `destructive` alert (`role="alert"`)
-  with a leading warning icon while keeping the user's input intact.
+  `Adding…`, `Saving…`, `Deleting…`, `Signing in…`, or `Creating account…`. Errors use a soft
+  `destructive` alert (`role="alert"`) with a leading warning icon while keeping the user's
+  input intact.
 - **Dialogs and sheets.** On desktop, Capture opens as a `480px` upper-third dialog
   (`surface-sheet`, `rounded-xl`, shadow); on phones it opens as a bottom sheet
   (`rounded-t-2xl`) with a centered drag handle pill. In both, the Title field takes focus
@@ -175,12 +177,14 @@ Chips and counts are fully round.
   grouped `surface-sheet` pill, as in Calendar. Insets follow the tables and lists.
   Loading shows a card and four cells in outline (`role="status"`). With nothing to show,
   a short hint stands above the months, which stay usable.
-- **Folders.** Only on Today: Overdue, Fixed, Planned, Done today, in that order. An empty folder is
-  not shown. The tab holds the name and the count, with a plus sign while more entries can
-  be loaded. Each tab stands one step further right, a third of the width on phones and a
-  quarter from 768px up; on phones Planned and Done today share the last step. Done today
-  loads apart from the others, so its loading line, its error and its "Load more done
-  entries" button stay with it, below the rest. A 5px frame in the folder's color surrounds one sheet of rows.
+- **Folders.** Today sorts entries into folders: Overdue, Fixed, Planned, Done today, in that
+  order. Areas and the signed-out pages each have one, and the phone Calendar has small ones. A
+  5px frame in the folder's color surrounds one sheet. On Today, an empty folder is not shown.
+  The tab holds the name and the count, with a plus sign while more entries can be loaded. Each
+  of Today's tabs stands one step further right, a third of the width on phones and a quarter
+  from 768px up; on phones Planned and Done today share the last step. Done today loads apart
+  from the others, so its loading line, its error and its "Load more done entries" button stay
+  with it, below the rest.
 - **Today rows.** A bullet, a one-line title and the detail that matters in that folder:
   days overdue, time, urgent Deadline, or else Waiting, Note, or the Area and Tags. Bold
   details are pressing; muted ones are context, and phones leave them out. On phones a
@@ -188,10 +192,29 @@ Chips and counts are fully round.
   with a mouse and at least 44px on touch. An open entry has the `selected` fill and a bold
   title; a checked one has the fill alone. In Done today, titles are muted and struck
   through, and the detail is a muted Done.
-- **Row controls.** With a mouse, a row's checkbox and actions appear on hover, or when the
-  keyboard reaches them, and all checkboxes stay while anything is selected. With a touch screen they
-  always show, below the title when the row is narrow. Phones have neither. In a narrow
-  list, the hover actions close up so that they cover less of the title.
+- **Areas.** The add box has quick capture's shape and its button waits for a name. Below it,
+  one `folder-planned` folder holds every Area, with the count in its tab. Rows are 44px high
+  with a mouse and 52px on touch, and names wrap. Rename (`pencil`) and Delete (`trash`) are
+  icon buttons, 36px with a mouse and 44px on touch. They always show, because managing Areas is
+  what the page is for. Both are muted; Delete turns `destructive` only on hover or focus.
+  Personal has a muted `lock` and Protected instead. Rename and `Confirm delete` open in the
+  row, with their buttons on a line of their own on phones. Delete puts the focus on `Cancel`;
+  `Escape` or `Cancel` returns it to the button that opened the row, and `Escape` closes only
+  the row in use. The notice after a delete takes the focus, because its row is gone. A slow
+  save never takes the focus from wherever the user has moved it. Loading shows the folder with
+  grey bars (`role="status"`).
+- **Signed-out pages.** Sign in, Create account and Sign up closed stand in the middle of the
+  page under the wordmark, at most 400px wide. Each is one folder whose tab is the page
+  heading and at least half the width. Sign in has the tab on the left in `folder-planned`,
+  Create account on the right, and Sign up closed on the right in `folder-done`, with an
+  outline `Back to sign in`. Fields and buttons are 44px on phones and 36px from 768px up.
+  Loading shows the same folder with a blank tab and grey bars (`role="status"`). When the
+  check for open sign-up fails, Create account says so, with an outline `Try again` in place
+  of the form; it never claims that sign-up is closed.
+- **Row controls.** Areas aside, with a mouse, a row's checkbox and actions appear on hover, or
+  when the keyboard reaches them, and all checkboxes stay while anything is selected. With a
+  touch screen they always show, below the title when the row is narrow. Phones have neither. In
+  a narrow list, the hover actions close up so that they cover less of the title.
 - **Bullets.** In every list and the Entry details header, the bullet says what an entry
   is: a dot for a Task, a ring for an Event, a dash for a Note, two bars for Waiting, a
   hollow diamond for Someday, a cross for Done, and a slashed circle for Dropped. Status
@@ -212,8 +235,10 @@ Chips and counts are fully round.
   distinct from red urgent `Deadline`s. Loading reserves the `BulkActions` height on
   desktop with a sheet-shaped skeleton (`role="status"`). Empty states show a bold heading
   and a muted hint. Errors use an inline `Alert`
-  (`role="alert"`) that names what could not load, never raw server text, with `Retry`;
-  pagination errors stay below the loaded sheet so rows remain interactive.
+  (`role="alert"`) with a leading warning icon that names what could not load, never raw
+  server text, with `Retry`. Today and Areas use the same one. After `Retry` the focus stays
+  where the error was. Pagination errors stay below the loaded sheet so rows remain
+  interactive.
 - **Filters.** View filter selects (`Area`, `Tag`, `Type`) are `40px` tall on phones and
   `32px` on desktop. On All, the search box matches quick capture's rounded field with an
   expanded `Clear search` hit area, and status presets (`All`, `Active`, `Done`, `Dropped`)

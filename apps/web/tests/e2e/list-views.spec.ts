@@ -99,10 +99,16 @@ test("list views show loading skeleton, alert retry on error, load-more error re
     50,
   );
   interceptMode = "pass";
-  await pageAlert.getByRole("button", { name: "Retry" }).click();
+  await pageAlert.getByRole("button", { name: "Retry" }).press("Enter");
   await expect(page.getByRole("table", { name: "All entries" }).locator("tbody > tr")).toHaveCount(
     52,
   );
+  // Focus stays below the rows, where Retry was.
+  await expect(page.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Shift+Tab");
+  await expect(
+    page.getByRole("table", { name: "All entries" }).locator("tbody > tr").last().locator(":focus"),
+  ).toHaveCount(1);
 
   // Initial load error shows Alert with Retry.
   interceptMode = "fail-initial";

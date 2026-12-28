@@ -1,9 +1,6 @@
 import { getTodayFolder, TODAY_FOLDERS } from "@housekeeping/domain/entry";
 import { useNavigate } from "@tanstack/react-router";
-import { RotateCcw } from "lucide-react";
-import { type ReactNode, useRef } from "react";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { useRef } from "react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
@@ -20,6 +17,7 @@ import { useLocalToday } from "./use-local-today";
 import { useOpenEntry } from "./use-open-entry";
 import { ViewFilters } from "./view-filters";
 import type { ViewFilterSearch } from "./view-search";
+import { ListLoadError } from "./view-status";
 
 export interface TodayViewProps {
   search: ViewFilterSearch;
@@ -73,13 +71,13 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
         </div>
       </div>
 
-      {todayQuery.error === null ? null : (
-        <div className="px-3 pt-3 md:px-6">
-          <TodayLoadError query={todayQuery}>
-            Could not load {entries.length > 0 ? "all of today's" : "today's"} entries.
-          </TodayLoadError>
-        </div>
-      )}
+      <ListLoadError
+        isShown={todayQuery.error !== null}
+        message={`Could not load ${entries.length > 0 ? "all of today's" : "today's"} entries.`}
+        isFetching={todayQuery.isFetching}
+        onRetry={() => retryLoad(todayQuery)}
+        className="mt-3 md:mx-6"
+      />
       {todayQuery.isLoading ? <TodaySkeleton /> : null}
       {!todayQuery.isLoading && !doneQuery.isFetching && !hasError && rows.length === 0 ? (
         <TodayEmpty hasActiveFilters={hasActiveFilters} />
@@ -127,10 +125,16 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
                 </p>
               ) : null}
               {doneQuery.error === null ? null : (
-                <TodayLoadError query={doneQuery} onRetry={() => doneRef.current?.focus()}>
-                  Could not load {doneEntries.length > 0 ? "everything" : "what"} you finished
-                  today.
-                </TodayLoadError>
+                <ListLoadError
+                  isShown
+                  message={`Could not load ${doneEntries.length > 0 ? "everything" : "what"} you finished today.`}
+                  isFetching={doneQuery.isFetching}
+                  onRetry={() => {
+                    doneRef.current?.focus();
+                    retryLoad(doneQuery);
+                  }}
+                  className="mx-0 lg:mx-0"
+                />
               )}
               {doneQuery.hasNextPage ? (
                 <LoadMoreButton
@@ -155,35 +159,13 @@ function keepLatestCopies(entries: readonly Entry[], doneEntries: readonly Entry
   return [unfinished, doneEntries.filter((entry) => !unfinishedIds.has(entry.id))] as const;
 }
 
-interface TodayLoadErrorProps {
+function retryLoad(
   query: Pick<
     ReturnType<typeof useEntriesQuery>,
-    "isFetching" | "isFetchNextPageError" | "fetchNextPage" | "refetch"
-  >;
-  onRetry?: () => void;
-  children: ReactNode;
-}
-
-function TodayLoadError({ query, onRetry, children }: Readonly<TodayLoadErrorProps>) {
-  return (
-    <Alert className="flex items-center justify-between gap-3">
-      <span className="min-w-0 break-words">{children}</span>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="text-foreground"
-        disabled={query.isFetching}
-        onClick={() => {
-          onRetry?.();
-          void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch());
-        }}
-      >
-        <RotateCcw className="size-3.5" />
-        Retry
-      </Button>
-    </Alert>
-  );
+    "isFetchNextPageError" | "fetchNextPage" | "refetch"
+  >,
+) {
+  void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch());
 }
 
 /** The outline of one folder, so that the first Entries do not move the page much. */

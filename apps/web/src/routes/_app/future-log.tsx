@@ -146,14 +146,13 @@ function FutureLogPage() {
         </label>
       </div>
 
-      {error !== null && !query.isFetchNextPageError ? (
-        <ListLoadError
-          message="Could not load Future Log entries."
-          isFetching={query.isFetching}
-          onRetry={() => void query.refetch()}
-          className="mt-3"
-        />
-      ) : null}
+      <ListLoadError
+        isShown={error !== null && !query.isFetchNextPageError}
+        message="Could not load Future Log entries."
+        isFetching={query.isFetching}
+        onRetry={() => void query.refetch()}
+        className="mt-3"
+      />
       {isLoading ? <FutureLogSkeleton /> : null}
 
       {data !== undefined ? (
@@ -226,14 +225,13 @@ function FutureLogPage() {
           ) : null}
         </div>
       ) : null}
-      {error !== null && query.isFetchNextPageError ? (
-        <ListLoadError
-          message="Could not load more Future Log entries."
-          isFetching={query.isFetching}
-          onRetry={() => void fetchNextPage()}
-          className="mb-4"
-        />
-      ) : null}
+      <ListLoadError
+        isShown={error !== null && query.isFetchNextPageError}
+        message="Could not load more Future Log entries."
+        isFetching={query.isFetching}
+        onRetry={() => void fetchNextPage()}
+        className="mb-4"
+      />
     </div>
   );
 }

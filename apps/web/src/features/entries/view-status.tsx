@@ -1,9 +1,12 @@
-import { RotateCcw } from "lucide-react";
+import { AlertCircle, RotateCcw } from "lucide-react";
+import { useRef } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/core/ui/cn";
 
 export interface ListLoadErrorProps {
+  /** Keep this mounted while the list is, so that the focus has a place to stay after Retry. */
+  isShown: boolean;
   message: string;
   isFetching: boolean;
   onRetry: () => void;
@@ -11,27 +14,40 @@ export interface ListLoadErrorProps {
 }
 
 export function ListLoadError({
+  isShown,
   message,
   isFetching,
   onRetry,
   className,
 }: Readonly<ListLoadErrorProps>) {
+  const ref = useRef<HTMLDivElement>(null);
   return (
-    <div className={cn("mx-3 lg:mx-6", className)}>
-      <Alert className="flex items-center justify-between gap-3">
-        <span className="min-w-0 break-words">{message}</span>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="min-h-10 shrink-0 text-foreground md:min-h-8"
-          disabled={isFetching}
-          onClick={onRetry}
-        >
-          <RotateCcw className="size-3.5" aria-hidden="true" />
-          Retry
-        </Button>
-      </Alert>
+    <div ref={ref} tabIndex={-1} className="outline-none">
+      {isShown ? (
+        <div className={cn("mx-3 lg:mx-6", className)}>
+          <Alert className="flex items-center justify-between gap-3">
+            <span className="flex min-w-0 items-start gap-2">
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span className="min-w-0 break-words">{message}</span>
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="min-h-10 shrink-0 text-foreground md:min-h-8"
+              disabled={isFetching}
+              onClick={() => {
+                // Retry goes away while the list loads again.
+                ref.current?.focus();
+                onRetry();
+              }}
+            >
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              Retry
+            </Button>
+          </Alert>
+        </div>
+      ) : null}
     </div>
   );
 }

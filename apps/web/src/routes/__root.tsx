@@ -1,5 +1,4 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { ErrorComponentProps } from "@tanstack/react-router";
 import { createRootRouteWithContext, Link, Outlet } from "@tanstack/react-router";
 
 export interface RouterContext {
@@ -30,13 +29,14 @@ function NotFoundView() {
   );
 }
 
-function RootErrorView({ error }: Readonly<ErrorComponentProps>) {
-  const message = error instanceof Error ? error.message : "An unexpected error occurred.";
+function RootErrorView() {
   return (
     <main className="flex min-h-screen items-center justify-center px-6 pb-safe-6 pt-safe-6">
       <div className="space-y-3 text-center">
         <h1 className="text-2xl font-extrabold">Something went wrong</h1>
-        <p className="text-sm text-muted-foreground">{message}</p>
+        <p className="text-sm text-muted-foreground">
+          Housekeeping could not load. If trying again does not help, check your connection.
+        </p>
         <Link to="/" className="text-sm font-medium underline underline-offset-4">
           Try again
         </Link>

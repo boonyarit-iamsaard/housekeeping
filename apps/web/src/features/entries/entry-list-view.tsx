@@ -104,14 +104,13 @@ export function EntryListView({
         </div>
       </div>
 
-      {error !== null && !query.isFetchNextPageError ? (
-        <ListLoadError
-          message={errorMessage}
-          isFetching={query.isFetching}
-          onRetry={() => void query.refetch()}
-          className="mt-3"
-        />
-      ) : null}
+      <ListLoadError
+        isShown={error !== null && !query.isFetchNextPageError}
+        message={errorMessage}
+        isFetching={query.isFetching}
+        onRetry={() => void query.refetch()}
+        className="mt-3"
+      />
       {isLoading ? <ListSkeleton label={listAriaLabel} /> : null}
       {!isLoading && error === null && entries.length === 0 ? (
         <ListEmpty
@@ -132,14 +131,13 @@ export function EntryListView({
             isFetchingNextPage={isFetchingNextPage}
             onLoadMore={() => void fetchNextPage()}
           />
-          {error !== null && query.isFetchNextPageError ? (
-            <ListLoadError
-              message={errorMessage}
-              isFetching={query.isFetching}
-              onRetry={() => void query.fetchNextPage()}
-              className="mb-4"
-            />
-          ) : null}
+          <ListLoadError
+            isShown={error !== null && query.isFetchNextPageError}
+            message={errorMessage}
+            isFetching={query.isFetching}
+            onRetry={() => void query.fetchNextPage()}
+            className="mb-4"
+          />
         </>
       ) : null}
     </div>
