@@ -38,7 +38,7 @@ import type {
   UpdateEntryRequest,
 } from "@/core/api/generated/types.gen";
 import { ApiProblemError, createIdempotencyKey, unwrapApiResponse } from "@/core/api/http";
-import { getLocalToday } from "./dates";
+import { getLocalDayBounds, getLocalToday } from "./dates";
 
 export type EntryView = "today" | "inbox" | "waiting" | "someday" | "stale";
 
@@ -123,6 +123,13 @@ export const entryKeys = {
       filters.today ?? null,
       filters.limit ?? 50,
     ] as const,
+  doneInDay: ({
+    start,
+    end,
+    areaId,
+    tagId,
+  }: Readonly<{ start: string; end: string } & EntryFilterOptions>) =>
+    ["entries", "view", "done-in-day", start, end, areaId ?? null, tagId ?? null] as const,
   counts: (today: string) => ["entries", "counts", today] as const,
   detail: (id: string, today: string) => ["entries", "detail", id, today] as const,
   areas: ["areas"] as const,
@@ -161,6 +168,46 @@ export function useEntriesQuery(view: EntryView, options: Readonly<ViewQueryOpti
           ...(options.sort ? { sort: options.sort.column, direction: options.sort.direction } : {}),
           ...(options.areaId ? { areaId: options.areaId } : {}),
           ...(options.tagId ? { tagId: options.tagId } : {}),
+          ...(pageParam === undefined ? {} : { cursor: pageParam }),
+        },
+      });
+      return unwrapApiResponse(response);
+    },
+  });
+}
+
+/** Entries marked Done during the local day `today`, latest first. */
+export function useDoneTodayQuery({
+  today,
+  areaId,
+  tagId,
+}: Readonly<EntryFilterOptions & { today: string }>) {
+  const { start, end } = getLocalDayBounds(today);
+  return useInfiniteQuery<
+    EntryListResponse,
+    ApiProblemError,
+    Entry[],
+    ReturnType<typeof entryKeys.doneInDay>,
+    string | undefined
+  >({
+    queryKey: entryKeys.doneInDay({ start, end, areaId, tagId }),
+    initialPageParam: undefined,
+    getNextPageParam: getNextCursor,
+    select: flattenPages,
+    // A new filter keeps the old rows until its own arrive, but a new day starts empty.
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[3] === start ? previousData : undefined,
+    queryFn: async ({ pageParam }) => {
+      const response = await listEntries({
+        client: getApiClient(),
+        query: {
+          view: "all",
+          today,
+          status: "done",
+          closedFrom: start,
+          closedBefore: end,
+          ...(areaId ? { areaId } : {}),
+          ...(tagId ? { tagId } : {}),
           ...(pageParam === undefined ? {} : { cursor: pageParam }),
         },
       });

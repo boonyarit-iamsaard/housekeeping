@@ -172,6 +172,8 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
             areaId,
             tagId,
             q,
+            closedFrom,
+            closedBefore,
             sort,
             direction,
             cursor,
@@ -189,6 +191,8 @@ export function createEntriesRoutes(db?: Database): Hono<AuthenticatedEnv> {
             areaId,
             tagId,
             q,
+            closedFrom,
+            closedBefore,
             sort:
               sort === undefined || direction === undefined
                 ? undefined

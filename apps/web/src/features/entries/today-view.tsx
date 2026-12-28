@@ -1,14 +1,16 @@
 import { getTodayFolder, TODAY_FOLDERS } from "@housekeeping/domain/entry";
 import { useNavigate } from "@tanstack/react-router";
 import { RotateCcw } from "lucide-react";
+import { type ReactNode, useRef } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
 import { BulkActions } from "./bulk-actions";
 import { formatFullDayHeading } from "./dates";
 import { LoadMoreButton } from "./load-more-button";
-import { useEntriesQuery } from "./queries";
+import { useDoneTodayQuery, useEntriesQuery } from "./queries";
 import { QuickCapture } from "./quick-capture";
 import { SelectAllCheckbox } from "./select-all-checkbox";
 import { TodayFolderSection } from "./today-folder";
@@ -29,20 +31,22 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const navigate = useNavigate();
   const { openEntryId, openEntry } = useOpenEntry();
-  const {
-    data: entries = [],
-    isLoading,
-    error,
-    isFetching,
-    hasNextPage,
-    isFetchNextPageError,
-    isFetchingNextPage,
-    fetchNextPage,
-    refetch,
-  } = useEntriesQuery("today", { today, areaId, tagId });
+  const todayQuery = useEntriesQuery("today", { today, areaId, tagId });
+  const doneQuery = useDoneTodayQuery({ today, areaId, tagId });
+  const [entries, doneEntries] = keepLatestCopies(todayQuery.data ?? [], doneQuery.data ?? []);
+  const rows = [...entries, ...doneEntries];
 
-  const { selectAll, bulkActions, ...rowSelection } = useBulkSelection(entries);
+  const { selectAll, bulkActions, ...rowSelection } = useBulkSelection(rows);
   const hasActiveFilters = areaId !== undefined || tagId !== undefined;
+  const hasError = todayQuery.error !== null || doneQuery.error !== null;
+  const doneRef = useRef<HTMLDivElement>(null);
+
+  const folderProps = {
+    today,
+    selection: isDesktop ? rowSelection : undefined,
+    openEntryId,
+    onOpenEntry: openEntry,
+  };
 
   function updateSearch(patch: Readonly<ViewFilterSearch>) {
     void navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }) });
@@ -67,33 +71,21 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
         </div>
       </div>
 
-      {error !== null ? (
+      {todayQuery.error === null ? null : (
         <div className="px-3 pt-3 md:px-6">
-          <Alert className="flex items-center justify-between gap-3">
-            <span className="min-w-0 break-words">
-              Could not load {entries.length > 0 ? "all of today's" : "today's"} entries.
-            </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="text-foreground"
-              disabled={isFetching}
-              onClick={() => void (isFetchNextPageError ? fetchNextPage() : refetch())}
-            >
-              <RotateCcw className="size-3.5" />
-              Retry
-            </Button>
-          </Alert>
+          <TodayLoadError query={todayQuery}>
+            Could not load {entries.length > 0 ? "all of today's" : "today's"} entries.
+          </TodayLoadError>
         </div>
-      ) : null}
-      {isLoading ? <TodaySkeleton /> : null}
-      {!isLoading && error === null && entries.length === 0 ? (
+      )}
+      {todayQuery.isLoading ? <TodaySkeleton /> : null}
+      {!todayQuery.isLoading && !doneQuery.isLoading && !hasError && rows.length === 0 ? (
         <TodayEmpty hasActiveFilters={hasActiveFilters} />
       ) : null}
-      {entries.length > 0 ? (
+      {!todayQuery.isLoading &&
+      (rows.length > 0 || doneQuery.isLoading || doneQuery.error !== null) ? (
         <div role="group" aria-label="Today entries">
-          {isDesktop ? (
+          {isDesktop && rows.length > 0 ? (
             <BulkActions {...bulkActions} selectAll={<SelectAllCheckbox {...selectAll} />} />
           ) : null}
           <div className="@container space-y-3 px-3 py-3 md:px-6 [&_:is(button,input)]:scroll-mt-14">
@@ -106,24 +98,89 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
                   key={folder}
                   folder={folder}
                   entries={folderEntries}
-                  hasMore={hasNextPage}
-                  today={today}
-                  selection={isDesktop ? rowSelection : undefined}
-                  openEntryId={openEntryId}
-                  onOpenEntry={openEntry}
+                  hasMore={todayQuery.hasNextPage}
+                  {...folderProps}
                 />
               );
             })}
-            {hasNextPage ? (
+            {todayQuery.hasNextPage ? (
               <LoadMoreButton
-                isLoading={isFetchingNextPage}
-                onLoadMore={() => void fetchNextPage()}
+                isLoading={todayQuery.isFetchingNextPage}
+                onLoadMore={() => void todayQuery.fetchNextPage()}
               />
             ) : null}
+            {/* Takes the focus from Retry, which goes away while the list loads again. */}
+            <div ref={doneRef} tabIndex={-1} className="space-y-3 outline-none empty:hidden">
+              {doneEntries.length === 0 ? null : (
+                <TodayFolderSection
+                  folder="done"
+                  entries={doneEntries}
+                  hasMore={doneQuery.hasNextPage}
+                  {...folderProps}
+                />
+              )}
+              {doneQuery.isLoading ? (
+                <p role="status" className="py-2 text-sm text-muted-foreground">
+                  Loading what you finished today...
+                </p>
+              ) : null}
+              {doneQuery.error === null ? null : (
+                <TodayLoadError query={doneQuery} onRetry={() => doneRef.current?.focus()}>
+                  Could not load {doneEntries.length > 0 ? "everything" : "what"} you finished
+                  today.
+                </TodayLoadError>
+              )}
+              {doneQuery.hasNextPage ? (
+                <LoadMoreButton
+                  label="Load more done entries"
+                  isLoading={doneQuery.isFetchingNextPage}
+                  onLoadMore={() => void doneQuery.fetchNextPage()}
+                />
+              ) : null}
+            </div>
           </div>
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** While both lists refresh, an Entry can be in each. Its newer copy says where it belongs. */
+function keepLatestCopies(entries: readonly Entry[], doneEntries: readonly Entry[]) {
+  const updatedAt = new Map(doneEntries.map((entry) => [entry.id, entry.updatedAt]));
+  const open = entries.filter((entry) => entry.updatedAt > (updatedAt.get(entry.id) ?? ""));
+  const openIds = new Set(open.map((entry) => entry.id));
+  return [open, doneEntries.filter((entry) => !openIds.has(entry.id))] as const;
+}
+
+interface TodayLoadErrorProps {
+  query: Pick<
+    ReturnType<typeof useEntriesQuery>,
+    "isFetching" | "isFetchNextPageError" | "fetchNextPage" | "refetch"
+  >;
+  onRetry?: () => void;
+  children: ReactNode;
+}
+
+function TodayLoadError({ query, onRetry, children }: Readonly<TodayLoadErrorProps>) {
+  return (
+    <Alert className="flex items-center justify-between gap-3">
+      <span className="min-w-0 break-words">{children}</span>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="text-foreground"
+        disabled={query.isFetching}
+        onClick={() => {
+          onRetry?.();
+          void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch());
+        }}
+      >
+        <RotateCcw className="size-3.5" />
+        Retry
+      </Button>
+    </Alert>
   );
 }
 

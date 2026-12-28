@@ -398,6 +398,14 @@ export type ListEntriesData = {
         areaId?: string;
         tagId?: string;
         q?: string;
+        /**
+         * Only Entries closed at or after this instant, latest closed first
+         */
+        closedFrom?: string;
+        /**
+         * Only Entries closed before this instant, latest closed first
+         */
+        closedBefore?: string;
         sort?: 'title' | 'status' | 'area' | 'date' | 'deadline';
         direction?: 'asc' | 'desc';
         cursor?: string;

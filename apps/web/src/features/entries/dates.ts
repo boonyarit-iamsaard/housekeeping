@@ -26,6 +26,17 @@ export function getLocalNextMonth(today = getLocalToday()): string {
   return addCalendarMonths(today, 1);
 }
 
+/** The first instant of a local day and of the next one: 23 or 25 hours apart when clocks change. */
+export function getLocalDayBounds(isoDate: string): { start: string; end: string } {
+  const year = Number(isoDate.slice(0, 4));
+  const month = Number(isoDate.slice(5, 7));
+  const day = Number(isoDate.slice(8, 10));
+  return {
+    start: new Date(year, month - 1, day).toISOString(),
+    end: new Date(year, month - 1, day + 1).toISOString(),
+  };
+}
+
 function formatIsoMonth(isoMonth: string, monthStyle: "short" | "long"): string {
   const year = Number(isoMonth.slice(0, 4));
   const month = Number(isoMonth.slice(5, 7));

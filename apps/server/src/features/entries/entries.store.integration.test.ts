@@ -631,6 +631,86 @@ describe("entries.store integration", () => {
     });
   });
 
+  it("filters view=all by when Entries were closed, latest closed first", async () => {
+    await withRollback(async (db) => {
+      const { userId, work } = await setupUser(db);
+      const other = await setupUser(db);
+      const closedFrom = new Date("2026-04-28T17:00:00.000Z");
+      const closedBefore = new Date("2026-04-29T17:00:00.000Z");
+      const range = { view: "all", statuses: ["done"], closedFrom, closedBefore } as const;
+
+      async function close({ now, ...input }: Parameters<typeof makeInput>[0] & { now: string }) {
+        const created = await createEntry(db, {
+          userId,
+          input: makeInput({ status: "done", ...input }),
+          now: new Date(now),
+        });
+        if (!created.ok) {
+          throw new Error(`Could not create ${input.title}`);
+        }
+        return created.value.entry;
+      }
+
+      await close({ title: "Just too early", now: "2026-04-28T16:59:59.999Z" });
+      const first = await close({
+        title: "At the start",
+        now: "2026-04-28T17:00:00.000Z",
+        areaId: work.id,
+        tags: ["home"],
+      });
+      await close({ title: "Midday", now: "2026-04-29T05:00:00.000Z", areaId: work.id });
+      await close({ title: "At the last moment", now: "2026-04-29T16:59:59.999Z" });
+      await close({ title: "Just too late", now: "2026-04-29T17:00:00.000Z" });
+      await close({ title: "Let go", now: "2026-04-29T06:00:00.000Z", status: "dropped" });
+      await createEntry(db, { userId, input: makeInput({ title: "Still open" }) });
+      await createEntry(db, {
+        userId: other.userId,
+        input: makeInput({ title: "Not mine", status: "done" }),
+        now: new Date("2026-04-29T05:00:00.000Z"),
+      });
+
+      // A later edit must not move an Entry up: the order is when it was closed.
+      await updateEntry(db, {
+        userId,
+        entryId: first.id,
+        patch: { body: "Edited later" },
+        now: new Date("2026-05-02T00:00:00.000Z"),
+      });
+
+      await expectPagedTitles(db, {
+        userId,
+        ...range,
+        expected: ["At the last moment", "Midday", "At the start"],
+      });
+      await expectPagedTitles(db, {
+        userId,
+        ...range,
+        areaId: work.id,
+        expected: ["Midday", "At the start"],
+      });
+      await expectPagedTitles(db, {
+        userId,
+        ...range,
+        tagId: first.tags[0]?.id,
+        expected: ["At the start"],
+      });
+
+      // Each bound also works alone, and without a Status it covers Dropped Entries.
+      await expectPagedTitles(db, {
+        userId,
+        view: "all",
+        closedFrom: new Date("2026-04-29T06:00:00.000Z"),
+        expected: ["Just too late", "At the last moment", "Let go"],
+      });
+      await expectPagedTitles(db, {
+        userId,
+        view: "all",
+        closedBefore: closedFrom,
+        expected: ["Just too early"],
+      });
+    });
+  });
+
   it("pages through every view in sort order without gaps or repeats", async () => {
     await withRollback(async (db) => {
       const { userId } = await setupUser(db);

@@ -266,6 +266,11 @@ const cursorQuerySchema = z
     return parsed;
   });
 
+const instantQuerySchema = z.iso
+  .datetime()
+  .refine((value) => !value.startsWith("0000"), { error: "Invalid ISO datetime" })
+  .transform((value) => new Date(value));
+
 export const listEntriesQuerySchema = z
   .object({
     view: listEntriesViewSchema.default("all"),
@@ -278,6 +283,12 @@ export const listEntriesQuerySchema = z
     areaId: z.uuid().optional(),
     tagId: z.uuid().optional(),
     q: z.string().max(200).optional(),
+    closedFrom: instantQuerySchema
+      .describe("Only Entries closed at or after this instant, latest closed first")
+      .optional(),
+    closedBefore: instantQuerySchema
+      .describe("Only Entries closed before this instant, latest closed first")
+      .optional(),
     sort: entrySortColumnSchema.optional(),
     direction: sortDirectionSchema.optional(),
     cursor: cursorQuerySchema.optional(),
@@ -372,6 +383,28 @@ export const listEntriesQuerySchema = z
           params: { code: "unsupported-for-view" },
         });
       }
+      for (const field of ["closedFrom", "closedBefore"] as const) {
+        if (query[field] !== undefined) {
+          ctx.addIssue({
+            code: "custom",
+            path: [field],
+            message: `${field} query parameter is only supported on the all view`,
+            params: { code: "unsupported-for-view" },
+          });
+        }
+      }
+    }
+    if (
+      query.closedFrom !== undefined &&
+      query.closedBefore !== undefined &&
+      query.closedBefore <= query.closedFrom
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["closedBefore"],
+        message: "closedBefore must be after closedFrom",
+        params: { code: "invalid-date-range" },
+      });
     }
     if (query.sort !== undefined && !sortableViews.has(query.view)) {
       ctx.addIssue({

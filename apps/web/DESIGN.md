@@ -48,8 +48,7 @@ Text meets 4.5:1 contrast. Control borders and focus rings meet 3:1.
 | Text on a folder tab        | `folder-foreground`      | `#29233a` | `#ffffff` |
 
 The folder tokens color Today's folders. The Stale count shares the overdue one in light;
-in dark it uses `destructive`. `folder-done` is for the Done today folder, which is not
-built yet.
+in dark it uses `destructive`.
 
 ### Changed from the approved pictures
 
@@ -133,16 +132,19 @@ Chips and counts are fully round.
 - **Chips.** The `tint` utility: `secondary` in light. In dark, `selected` with normal text, so a chip does not
   outshine the primary button. A notice and the selected day on the phone calendar do the
   same, because dark `secondary` equals `primary` and the focus ring.
-- **Folders.** Only on Today: Overdue, Fixed, Planned, in that order. An empty folder is
+- **Folders.** Only on Today: Overdue, Fixed, Planned, Done today, in that order. An empty folder is
   not shown. The tab holds the name and the count, with a plus sign while more entries can
   be loaded. Each tab stands one step further right, a third of the width on phones and a
-  quarter from 768px up. A 5px frame in the folder's color surrounds one sheet of rows.
+  quarter from 768px up; on phones Planned and Done today share the last step. Done today
+  loads apart from the others, so its loading line, its error and its "Load more done
+  entries" button stay with it, below the rest. A 5px frame in the folder's color surrounds one sheet of rows.
 - **Today rows.** A bullet, a one-line title and the detail that matters in that folder:
   days overdue, time, urgent Deadline, or else Waiting, Note, or the Area and Tags. Bold
   details are pressing; muted ones are context, and phones leave them out. On phones a
   warning icon marks a Deadline that shares the row with another detail. Rows are 38px high
   with a mouse and at least 44px on touch. An open entry has the `selected` fill and a bold
-  title; a checked one has the fill alone.
+  title; a checked one has the fill alone. In Done today, titles are muted and struck
+  through, and the detail is a muted Done.
 - **Row controls.** With a mouse, a row's checkbox and actions appear on hover, or when the
   keyboard reaches them, and all checkboxes stay while anything is selected. With a touch screen they
   always show, below the title when the row is narrow. Phones have neither. In a narrow

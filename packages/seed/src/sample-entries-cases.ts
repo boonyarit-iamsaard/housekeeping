@@ -233,6 +233,24 @@ export const entryCases: readonly EntryCase[] = [
     date: { precision: "month", monthsFromToday: 13 },
   },
 
+  // Done today
+  {
+    title: "Send the signed lease to the landlord",
+    type: "task",
+    status: "done",
+    area: "home",
+    date: { precision: "day", daysFromToday: 0 },
+    closedDaysFromToday: 0,
+  },
+  {
+    title: "จ่ายค่าน้ำค่าไฟและค่าอินเทอร์เน็ตของเดือนนี้ให้เรียบร้อย",
+    type: "task",
+    status: "done",
+    area: "personal",
+    tags: ["errands"],
+    closedDaysFromToday: 0,
+  },
+
   // Closed (All view)
   {
     title: "Publish team onboarding guide updates",

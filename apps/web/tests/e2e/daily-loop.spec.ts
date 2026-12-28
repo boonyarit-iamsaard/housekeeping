@@ -48,9 +48,11 @@ test("desktop daily loop: capture, Inbox badge, quick re-date, detail edit, Done
   await expect(page.getByText("Read BuJo notes")).toBeVisible();
   await expect(page.getByRole("group", { name: "Today entries" }).getByText("Work")).toBeVisible();
 
-  // 1-tap Done removes the entry from Today.
+  // 1-tap Done moves the entry to Done today.
   await page.getByRole("button", { name: "Mark Water plants done" }).click();
-  await expect(page.getByText("Water plants", { exact: true })).toBeHidden();
+  await expect(
+    page.getByRole("list", { name: "Done today" }).getByText("Water plants", { exact: true }),
+  ).toBeVisible();
 
   // Hard-delete from the detail drawer removes the remaining entry.
   await page.getByText("Read BuJo notes").click();

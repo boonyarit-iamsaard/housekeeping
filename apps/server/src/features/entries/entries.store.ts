@@ -17,7 +17,7 @@ import {
 import { err, ok } from "@housekeeping/domain/result";
 import type { Result } from "@housekeeping/domain/result";
 import type { SQL } from "drizzle-orm";
-import { and, asc, eq, exists, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { isPgUniqueViolation } from "../../core/http/pg-errors.ts";
 import type {
   BatchUpdateEntriesResponse,
@@ -322,6 +322,7 @@ interface EntriesSort {
 
 const createdAtKey: SortKeyPart = { expression: sql`${entries.createdAt}`, type: "timestamptz" };
 const updatedAtKey: SortKeyPart = { expression: sql`${entries.updatedAt}`, type: "timestamptz" };
+const closedAtKey: SortKeyPart = { expression: sql`${entries.closedAt}`, type: "timestamptz" };
 const idKey: SortKeyPart = { expression: sql`${entries.id}`, type: "uuid" };
 const dateValueKey: SortKeyPart = { expression: sql`${entries.dateValue}`, type: "date" };
 // Untimed entries sort last: 24:00 is later than any wall time an Entry accepts.
@@ -409,6 +410,8 @@ export interface ListEntriesOptions {
   areaId?: string;
   tagId?: string;
   q?: string;
+  closedFrom?: Date;
+  closedBefore?: Date;
   /** Replaces the view's default order. */
   sort?: EntryColumnSort;
   cursor?: EntriesCursor;
@@ -434,13 +437,23 @@ function buildAllCondition({
   statuses,
   type,
   q,
-}: Readonly<Pick<ListEntriesOptions, "statuses" | "type" | "q">>): SQL | undefined {
+  closedFrom,
+  closedBefore,
+}: Readonly<Pick<ListEntriesOptions, "statuses" | "type" | "q" | "closedFrom" | "closedBefore">>):
+  | SQL
+  | undefined {
   const predicates: (SQL | undefined)[] = [];
   if (statuses !== undefined && statuses.length > 0) {
     predicates.push(inArray(entries.status, [...statuses]));
   }
   if (type !== undefined) {
     predicates.push(eq(entries.type, type));
+  }
+  if (closedFrom !== undefined) {
+    predicates.push(gte(entries.closedAt, closedFrom));
+  }
+  if (closedBefore !== undefined) {
+    predicates.push(lt(entries.closedAt, closedBefore));
   }
   const trimmedQuery = q?.trim() ?? "";
   if (trimmedQuery.length > 0) {
@@ -547,12 +560,15 @@ function buildViewQuery({
   ...allFilters
 }: Readonly<ViewQueryOptions>): ViewQuery {
   switch (view) {
-    case "all":
+    case "all": {
+      const isClosedRange =
+        allFilters.closedFrom !== undefined || allFilters.closedBefore !== undefined;
       return {
         condition: buildAllCondition(allFilters),
-        sort: { key: [updatedAtKey, idKey], direction: "desc" },
+        sort: { key: [isClosedRange ? closedAtKey : updatedAtKey, idKey], direction: "desc" },
         defaultLimit: 50,
       };
+    }
     case "inbox":
       return {
         condition: and(eq(entries.status, "open"), isNull(entries.dateValue)),
