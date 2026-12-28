@@ -2,9 +2,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { AlertCircle } from "lucide-react";
 import type { SubmitEvent } from "react";
 import { useState } from "react";
+import { AuthFolder } from "@/components/auth-folder";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Folder } from "@/components/ui/folder";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/core/auth/client";
@@ -50,73 +50,61 @@ function SignInPage() {
   }
 
   return (
-    <Folder
-      heading="h1"
-      tab="Sign in"
-      color="bg-folder-planned"
-      tabClassName="min-w-1/2 text-base font-extrabold md:min-w-1/2"
-      frameClassName="rounded-tl-none"
-    >
-      <div className="surface-sheet rounded-md px-5 pt-6 pb-5">
-        <p className="mb-4 text-sm text-muted-foreground">Access your Housekeeping workspace.</p>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {errorMessage ? (
-            <Alert>
-              <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              <span>{errorMessage}</span>
-            </Alert>
-          ) : null}
-
-          <div className="space-y-1.5">
-            <Label htmlFor="sign-in-email">Email</Label>
-            <Input
-              id="sign-in-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              className="h-11 md:h-9"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="sign-in-password">Password</Label>
-            <Input
-              id="sign-in-password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              className="h-11 md:h-9"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </div>
-
-          <Button
-            type="submit"
-            className="h-11 w-full md:h-9"
-            focusableWhenDisabled
-            disabled={submitting}
-          >
-            {submitting ? "Signing in…" : "Sign in"}
-          </Button>
-        </form>
-
-        {signUpStatus === "open" ? (
-          <p className="mt-4 text-center text-sm text-muted-foreground">
-            Need an account?{" "}
-            <Link
-              to="/sign-up"
-              className="font-medium text-foreground underline underline-offset-4"
-            >
-              Create one
-            </Link>
-          </p>
+    <AuthFolder title="Sign in" description="Access your Housekeeping workspace." side="left">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {errorMessage ? (
+          <Alert>
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </Alert>
         ) : null}
-      </div>
-    </Folder>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="sign-in-email">Email</Label>
+          <Input
+            id="sign-in-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            className="h-11 md:h-9"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="sign-in-password">Password</Label>
+          <Input
+            id="sign-in-password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            className="h-11 md:h-9"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </div>
+
+        <Button
+          type="submit"
+          className="h-11 w-full md:h-9"
+          focusableWhenDisabled
+          disabled={submitting}
+        >
+          {submitting ? "Signing in…" : "Sign in"}
+        </Button>
+      </form>
+
+      {signUpStatus === "open" ? (
+        <p className="mt-4 text-center text-sm text-muted-foreground">
+          Need an account?{" "}
+          <Link to="/sign-up" className="font-medium text-foreground underline underline-offset-4">
+            Create one
+          </Link>
+        </p>
+      ) : null}
+    </AuthFolder>
   );
 }

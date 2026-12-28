@@ -169,6 +169,16 @@ test("areas: a slow save leaves the focus where the user moved it", async ({ pag
   await expect(newName).toBeFocused();
 });
 
+test("areas: tapping the notice away does not open the phone keyboard", async ({ page }) => {
+  await signUpToToday(page, { prefix: "areas-notice", name: "Areas Notice" });
+  await openView(page.getByRole("navigation", { name: "Main navigation" }), "Areas");
+  await page.getByRole("button", { name: "Delete Work" }).click();
+  await page.getByRole("button", { name: "Confirm delete" }).click();
+  await page.getByRole("button", { name: "Dismiss notice" }).click();
+  await expect(page.getByText('Deleted "Work".')).toBeHidden();
+  await expect(page.getByLabel("New area name")).not.toBeFocused();
+});
+
 test("a failed areas load offers Retry", async ({ page }) => {
   await signUpToToday(page, { prefix: "areas-error", name: "Areas Error" });
   let failing = true;

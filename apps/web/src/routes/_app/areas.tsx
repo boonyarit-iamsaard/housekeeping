@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AlertCircle, Lock, Pencil, Plus, Trash2, X } from "lucide-react";
-import type { KeyboardEvent, ReactNode, SubmitEvent } from "react";
+import type { KeyboardEvent, MouseEvent, ReactNode, SubmitEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -105,9 +105,12 @@ function AreasPage() {
       {notice ? (
         <DeletedNotice
           takesFocus={notice.takesFocus}
-          onDismiss={() => {
+          onDismiss={(event) => {
             setNotice(null);
-            newNameRef.current?.focus();
+            // Only for the keyboard (detail 0): on a phone, focus would open the on-screen one.
+            if (event.detail === 0) {
+              newNameRef.current?.focus();
+            }
           }}
         >
           {notice.text}
@@ -141,8 +144,11 @@ function AreasPage() {
               <AreaRow
                 key={area.id}
                 area={area}
-                onDeleted={(count, takesFocus) =>
-                  setNotice({ text: formatReassignedNotice(area.name, count), takesFocus })
+                onDeleted={({ reassignedCount, takesFocus }) =>
+                  setNotice({
+                    text: formatReassignedNotice(area.name, reassignedCount),
+                    takesFocus,
+                  })
                 }
               />
             ))}
@@ -172,7 +178,7 @@ interface DeletedNoticeProps {
   children: string;
   /** The row that had the focus is gone. */
   takesFocus: boolean;
-  onDismiss: () => void;
+  onDismiss: (event: MouseEvent<HTMLButtonElement>) => void;
 }
 
 function DeletedNotice({ children, takesFocus, onDismiss }: Readonly<DeletedNoticeProps>) {
@@ -206,8 +212,7 @@ function AreasSkeleton() {
   return (
     <div role="status">
       <span className="sr-only">Loading areas</span>
-      <div className="h-6.5 w-1/3 rounded-t-lg bg-folder-planned md:w-1/4" />
-      <div className="rounded-xl rounded-tl-none bg-folder-planned p-1.25">
+      <Folder color="bg-folder-planned" frameClassName="rounded-tl-none" tab="Areas">
         <div className="surface-sheet divide-y rounded-md">
           {["w-1/4", "w-2/5", "w-1/5", "w-1/3"].map((width) => (
             <div key={width} className={ROW}>
@@ -215,14 +220,14 @@ function AreasSkeleton() {
             </div>
           ))}
         </div>
-      </div>
+      </Folder>
     </div>
   );
 }
 
 interface AreaRowProps {
   area: Area;
-  onDeleted: (reassignedCount: number, takesFocus: boolean) => void;
+  onDeleted: (result: { reassignedCount: number; takesFocus: boolean }) => void;
 }
 
 type RowAction = "rename" | "delete";
@@ -285,7 +290,7 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
     setRowError(null);
     try {
       const result = await deleteMutation.mutateAsync(area.id);
-      onDeleted(result.reassignedCount, isFocusFree(row));
+      onDeleted({ reassignedCount: result.reassignedCount, takesFocus: isFocusFree(row) });
     } catch (err: unknown) {
       setRowError(err instanceof Error ? err.message : "Could not delete area.");
     }

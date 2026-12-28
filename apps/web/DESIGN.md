@@ -178,12 +178,13 @@ Chips and counts are fully round.
   Loading shows a card and four cells in outline (`role="status"`). With nothing to show,
   a short hint stands above the months, which stay usable.
 - **Folders.** Today sorts entries into folders: Overdue, Fixed, Planned, Done today, in that
-  order. Areas and the signed-out pages each have one. On Today, an empty folder is not shown.
+  order. Areas and the signed-out pages each have one, and the phone Calendar has small ones. A
+  5px frame in the folder's color surrounds one sheet. On Today, an empty folder is not shown.
   The tab holds the name and the count, with a plus sign while more entries can be loaded. Each
-  tab stands one step further right, a third of the width on phones and a quarter from 768px up;
-  on phones Planned and Done today share the last step. Done today loads apart from the others,
-  so its loading line, its error and its "Load more done entries" button stay with it, below the
-  rest. A 5px frame in the folder's color surrounds one sheet of rows.
+  of Today's tabs stands one step further right, a third of the width on phones and a quarter
+  from 768px up; on phones Planned and Done today share the last step. Done today loads apart
+  from the others, so its loading line, its error and its "Load more done entries" button stay
+  with it, below the rest.
 - **Today rows.** A bullet, a one-line title and the detail that matters in that folder:
   days overdue, time, urgent Deadline, or else Waiting, Note, or the Area and Tags. Bold
   details are pressing; muted ones are context, and phones leave them out. On phones a
