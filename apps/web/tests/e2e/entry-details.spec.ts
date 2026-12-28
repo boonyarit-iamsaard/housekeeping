@@ -28,11 +28,11 @@ test("detail layouts adapt across 1280px docked, 768px overlay, and 390px sheet 
   await expect(overlay.getByLabel("Title")).toHaveValue("Plan autumn trip");
   await expect(overlay.getByLabel("Body")).toHaveValue("Check train times");
 
-  // Resize to 390px bottom sheet: edits survive and phone quick actions appear.
+  // Resize to 390px bottom sheet: edits survive and full-size phone actions appear.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(overlay).toBeVisible();
   await expect(overlay.getByLabel("Title")).toHaveValue("Plan autumn trip");
-  await expect(overlay.getByRole("group", { name: "Quick status" })).toBeVisible();
+  await expect(overlay.getByRole("group", { name: "Entry actions" })).toBeVisible();
 
   // Resize back to 1280px docked and save.
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -43,7 +43,7 @@ test("detail layouts adapt across 1280px docked, 768px overlay, and 390px sheet 
   await expect(page.getByText("Plan autumn trip")).toBeVisible();
 });
 
-test("phone rows keep the bullet and move status/re-date actions into the bottom sheet", async ({
+test("phone rows keep the bullet and open full-size details with actions beneath the fields", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -64,16 +64,150 @@ test("phone rows keep the bullet and move status/re-date actions into the bottom
   const sheet = page.getByRole("dialog", { name: "Entry details" });
   await expect(sheet).toBeVisible();
 
-  const quickStatus = sheet.getByRole("group", { name: "Quick status" });
-  await expect(quickStatus.getByRole("button", { name: "Done" })).toBeVisible();
-  await expect(quickStatus.getByRole("button", { name: "Waiting" })).toBeVisible();
-  await expect(quickStatus.getByRole("button", { name: "Someday" })).toBeVisible();
-  await expect(quickStatus.getByRole("button", { name: "Dropped" })).toBeVisible();
-  await expect(sheet.getByRole("group", { name: "Quick date" })).toBeVisible();
+  const dialogBox = await sheet.boundingBox();
+  expect(dialogBox?.height).toBeGreaterThanOrEqual(840);
 
-  await quickStatus.getByRole("button", { name: "Done" }).click();
+  const actions = sheet.getByRole("group", { name: "Entry actions" });
+  await expect(actions.getByRole("button", { name: "Mark done" })).toBeVisible();
+  await expect(actions.getByRole("button", { name: /^Re-date/ })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "Waiting" })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "Someday" })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "Drop" })).toBeVisible();
+
+  await actions.getByRole("button", { name: "Mark done" }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByRole("button", { name: "Reopen Call dentist" })).toBeVisible();
+});
+
+for (const { label, width, height, role } of [
+  { label: "desktop docked", width: 1280, height: 900, role: "complementary" },
+  { label: "phone full-size", width: 390, height: 844, role: "dialog" },
+] as const) {
+  test(`entry details show fields and actions in order on ${label}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await signUpToToday(page, { prefix: "detail-order", name: "Order Owner" });
+    await seedEntries(page, [{ title: "Review quarterly budget", date: localToday() }]);
+    await page.goto("/today");
+
+    await page.getByText("Review quarterly budget", { exact: true }).click();
+    const detail = page.getByRole(role, { name: "Entry details" });
+    await expect(detail).toBeVisible();
+
+    const orderedLocators = [
+      detail.getByLabel("Title"),
+      detail.getByLabel("Body"),
+      detail.getByText("Date", { exact: true }),
+      detail.getByText("Deadline", { exact: true }),
+      detail.getByText("Area", { exact: true }),
+      detail.getByText("Tags", { exact: true }),
+      detail.getByRole("button", { name: "Mark done" }),
+      detail.getByRole("button", { name: /^Re-date/ }),
+      detail.getByRole("button", { name: "Waiting", exact: true }),
+      detail.getByRole("button", { name: "Someday", exact: true }),
+      detail.getByRole("button", { name: "Drop", exact: true }),
+      detail.getByRole("button", { name: "Delete" }).first(),
+    ];
+
+    const tops: number[] = [];
+    for (const locator of orderedLocators) {
+      const y = await locator.evaluate((el) => {
+        let top = el.getBoundingClientRect().top;
+        let parent = el.parentElement;
+        while (parent !== null) {
+          top += parent.scrollTop;
+          parent = parent.parentElement;
+        }
+        return top;
+      });
+      tops.push(y);
+    }
+
+    // Strict top-to-bottom progression: Title < Body < Date < Deadline < Area < Tags < Mark done < Re-date/Waiting <= Someday/Drop < Delete
+    expect(tops[0]).toBeLessThan(tops[1]);
+    expect(tops[1]).toBeLessThan(tops[2]);
+    expect(tops[2]).toBeLessThan(tops[3]);
+    expect(tops[3]).toBeLessThan(tops[4]);
+    expect(tops[4]).toBeLessThan(tops[5]);
+    expect(tops[5]).toBeLessThan(tops[6]);
+    expect(tops[6]).toBeLessThan(tops[7]);
+    expect(Math.abs(tops[7] - tops[8])).toBeLessThan(4);
+    expect(tops[8]).toBeLessThan(tops[9]);
+    expect(Math.abs(tops[9] - tops[10])).toBeLessThan(4);
+    expect(tops[10]).toBeLessThan(tops[11]);
+  });
+}
+
+for (const { label, width, height, role } of [
+  { label: "desktop docked", width: 1280, height: 900, role: "complementary" },
+  { label: "phone full-size", width: 390, height: 844, role: "dialog" },
+] as const) {
+  test(`entry details Re-date stays inside viewport and applies presets on ${label}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await signUpToToday(page, { prefix: "detail-redate", name: "Redate Owner" });
+    await seedEntries(page, [{ title: "Pay electricity bill", date: localToday() }]);
+    await page.goto("/today");
+
+    await page.getByText("Pay electricity bill", { exact: true }).click();
+    const detail = page.getByRole(role, { name: "Entry details" });
+    const reDate = detail.getByRole("button", { name: /^Re-date/ });
+    await reDate.scrollIntoViewIfNeeded();
+    await reDate.click();
+
+    const options = page.getByRole("group", { name: "Date options" });
+    await expect(options).toBeVisible();
+    const box = await options.boundingBox();
+    expect(box).not.toBeNull();
+    if (box === null) {
+      throw new Error("Expected Date options popover bounding box");
+    }
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+
+    await options.getByRole("menuitem", { name: "Tomorrow" }).click();
+    await expect(detail).toHaveCount(0);
+    await expect(page.getByRole("status")).toContainText('Updated date for "Pay electricity bill"');
+  });
+}
+
+test("entry details shows an error alert on failed save while keeping unsaved edits", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUpToToday(page, { prefix: "detail-error", name: "Error Owner" });
+  await seedEntries(page, [{ title: "Submit forms", date: localToday() }]);
+  await page.goto("/today");
+
+  let failOnce = true;
+  await page.route("**/v1/entries/*", async (route) => {
+    if (route.request().method() === "PATCH" && failOnce) {
+      failOnce = false;
+      await route.fulfill({
+        status: 500,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          status: 500,
+          code: "internal-error",
+          title: "Server temporarily unavailable",
+        }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.getByText("Submit forms", { exact: true }).click();
+  const detail = page.getByRole("complementary", { name: "Entry details" });
+  await detail.getByLabel("Title").fill("Submit tax forms");
+  await detail.getByRole("button", { name: "Save" }).click();
+
+  await expect(detail.getByRole("alert")).toBeVisible();
+  await expect(detail.getByLabel("Title")).toHaveValue("Submit tax forms");
+
+  await detail.getByRole("button", { name: "Save" }).click();
+  await expect(detail).toHaveCount(0);
+  await expect(page.getByText("Submit tax forms", { exact: true })).toBeVisible();
 });
 
 test("open entry lives in the page address, survives refresh, loads off-list entries, and handles unknown ids", async ({

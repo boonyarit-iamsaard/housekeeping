@@ -28,6 +28,7 @@ export interface DatePickerProps {
   /** Empty for no choice. */
   value: string;
   today: string;
+  disabled?: boolean;
   onSelect: (value: string) => void;
 }
 
@@ -38,6 +39,7 @@ export function DatePicker({
   precision,
   value,
   today,
+  disabled = false,
   onSelect,
 }: Readonly<DatePickerProps>) {
   const [open, setOpen] = useState(false);
@@ -53,6 +55,7 @@ export function DatePicker({
             id={id}
             type="button"
             variant="outline"
+            disabled={disabled}
             aria-label={`${label}: ${text}`}
             className={cn(
               "w-full min-w-0 justify-start px-3 text-base font-normal md:text-sm",

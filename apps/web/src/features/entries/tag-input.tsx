@@ -9,9 +9,16 @@ export interface TagInputProps {
   value: readonly string[];
   onChange: (next: string[]) => void;
   availableTags: readonly Tag[];
+  disabled?: boolean;
 }
 
-export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInputProps>) {
+export function TagInput({
+  id,
+  value,
+  onChange,
+  availableTags,
+  disabled = false,
+}: Readonly<TagInputProps>) {
   const [draft, setDraft] = useState("");
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -98,8 +105,9 @@ export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInp
               <button
                 type="button"
                 aria-label={`Remove tag ${tag}`}
+                disabled={disabled}
                 onClick={() => removeTag(tag)}
-                className="rounded-full p-1.5 hover:bg-current/10"
+                className="rounded-full p-1.5 hover:bg-current/10 disabled:opacity-50"
               >
                 <X className="size-3" />
               </button>
@@ -121,6 +129,7 @@ export function TagInput({ id, value, onChange, availableTags }: Readonly<TagInp
           ref={inputRef}
           id={id}
           aria-label="Add tag"
+          disabled={disabled}
           value={draft}
           onChange={(event) => {
             setDraft(event.target.value);

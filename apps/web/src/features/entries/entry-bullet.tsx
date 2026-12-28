@@ -15,13 +15,41 @@ const STATUS_SHAPES: Partial<Record<EntryStatus, ReactNode>> = {
   done: <path d="m4.5 4.5 11 11M15.5 4.5l-11 11" />,
 };
 
+export interface EntryBulletIconProps {
+  type: EntryType;
+  status: EntryStatus;
+  className?: string;
+}
+
+/** Draws the bullet glyph for a given Entry type and status without a button wrapper. */
+export function EntryBulletIcon({
+  type,
+  status,
+  className = "size-5",
+}: Readonly<EntryBulletIconProps>) {
+  const StatusIcon =
+    status === "someday" || status === "dropped" ? STATUS_DISPLAY[status].icon : null;
+  if (StatusIcon !== null) {
+    return <StatusIcon aria-hidden="true" className={cn("size-4", className)} />;
+  }
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.25"
+      strokeLinecap="round"
+      className={className}
+    >
+      {STATUS_SHAPES[status] ?? TYPE_SHAPES[type]}
+    </svg>
+  );
+}
+
 /** Shows what an Entry is, and marks it Done or reopens it. */
 export function EntryBullet({ entry, isPending, onPatch }: Readonly<EntryRowActionProps>) {
   const isDone = entry.status === "done";
-  const StatusIcon =
-    entry.status === "someday" || entry.status === "dropped"
-      ? STATUS_DISPLAY[entry.status].icon
-      : null;
   return (
     <button
       type="button"
@@ -35,21 +63,7 @@ export function EntryBullet({ entry, isPending, onPatch }: Readonly<EntryRowActi
         "hover:bg-secondary hover:text-secondary-foreground disabled:opacity-50",
       )}
     >
-      {StatusIcon === null ? (
-        <svg
-          viewBox="0 0 20 20"
-          aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.25"
-          strokeLinecap="round"
-          className="size-5"
-        >
-          {STATUS_SHAPES[entry.status] ?? TYPE_SHAPES[entry.type]}
-        </svg>
-      ) : (
-        <StatusIcon className="size-4" />
-      )}
+      <EntryBulletIcon type={entry.type} status={entry.status} />
     </button>
   );
 }
