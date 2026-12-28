@@ -45,6 +45,7 @@ Text meets 4.5:1 contrast. Control borders and focus rings meet 3:1.
 | Fixed folder                | `folder-fixed`           | `#f8e9c2` | `#7e714e` |
 | Planned folder              | `folder-planned`         | `#ddd2f4` | `#7a67a2` |
 | Done today folder           | `folder-done`            | `#e4e1ea` | `#4c4757` |
+| Text on a folder tab        | `folder-foreground`      | `#29233a` | `#ffffff` |
 
 The folder tokens color Today's folders. The Stale count shares the overdue one in light;
 in dark it uses `destructive`. `folder-done` is for the Done today folder, which is not
@@ -142,8 +143,8 @@ Chips and counts are fully round.
   warning icon marks a Deadline that shares the row with another detail. Rows are 38px high
   with a mouse and at least 44px on touch. An open entry has the `selected` fill and a bold
   title; a checked one has the fill alone.
-- **Row controls.** With a mouse, a row's checkbox and actions appear on hover or keyboard
-  focus, and all checkboxes stay while anything is selected. With a touch screen they
+- **Row controls.** With a mouse, a row's checkbox and actions appear on hover, or when the
+  keyboard reaches them, and all checkboxes stay while anything is selected. With a touch screen they
   always show, below the title when the row is narrow. Phones have neither. In a narrow
   list, the hover actions close up so that they cover less of the title.
 - **Bullets.** In every list, the bullet says what an entry is: a dot for a Task, a ring for

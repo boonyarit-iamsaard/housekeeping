@@ -11,7 +11,7 @@ import { LoadMoreButton } from "./load-more-button";
 import { useEntriesQuery } from "./queries";
 import { QuickCapture } from "./quick-capture";
 import { SelectAllCheckbox } from "./select-all-checkbox";
-import { TodayFolder } from "./today-folder";
+import { TodayFolderSection } from "./today-folder";
 import { useBulkSelection } from "./use-bulk-selection";
 import { useLocalToday } from "./use-local-today";
 import { useOpenEntry } from "./use-open-entry";
@@ -102,7 +102,7 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
                 (entry) => getTodayFolder({ ...entry, today }) === folder,
               );
               return folderEntries.length === 0 ? null : (
-                <TodayFolder
+                <TodayFolderSection
                   key={folder}
                   folder={folder}
                   entries={folderEntries}

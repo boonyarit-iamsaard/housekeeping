@@ -68,6 +68,21 @@ test("Today sorts Entries into folders with counts, details and bullets", async 
   }
 });
 
+test("the open Entry is highlighted in its folder", async ({ page }) => {
+  await openToday(page, MIXED_ENTRIES);
+  const memo = page.getByRole("button", { name: "Draft memo", exact: true });
+  const closedFill = await row(page, "Pantry idea").evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+  await expect(memo).not.toHaveAttribute("aria-current");
+
+  await memo.click();
+  await page.mouse.move(0, 0);
+  await expect(memo).toHaveAttribute("aria-current", "true");
+  await expect(row(page, "Draft memo")).not.toHaveCSS("background-color", closedFill);
+  await expect(row(page, "Pantry idea")).toHaveCSS("background-color", closedFill);
+});
+
 test("a bullet marks an Entry Done by touch and by keyboard, and Undo brings it back", async ({
   page,
 }) => {

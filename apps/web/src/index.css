@@ -25,6 +25,7 @@
   --color-folder-fixed: var(--folder-fixed);
   --color-folder-planned: var(--folder-planned);
   --color-folder-done: var(--folder-done);
+  --color-folder-foreground: var(--folder-foreground);
   /* Nunito has no Thai letters, so Thai falls through to Anuphan. */
   --font-sans: "Nunito Variable", "Anuphan Variable", ui-sans-serif, system-ui, sans-serif;
   /* The default 16px line cuts the tops of stacked Thai marks where text is truncated. */
@@ -62,6 +63,7 @@
   --folder-fixed: #f8e9c2;
   --folder-planned: #ddd2f4;
   --folder-done: #e4e1ea;
+  --folder-foreground: #29233a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -87,6 +89,7 @@
     --folder-fixed: #7e714e;
     --folder-planned: #7a67a2;
     --folder-done: #4c4757;
+    --folder-foreground: #ffffff;
   }
 }
 

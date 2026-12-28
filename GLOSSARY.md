@@ -97,6 +97,10 @@ A passive signal for an **Open** **Task** or **Event** with more than 7 **Days O
 
 ### Workflows
 
+**Today Folder**:
+One of the three groups that sort Today: Overdue, **Fixed**, and **Planned**. Each **Entry** sits in the first one that fits, in that order. It is computed, never stored, and is not an **Area**.
+_Avoid_: Section, Category
+
 **Future Log**:
 The forward-looking view of entries planned for upcoming months and years, using month-precision or day-precision **Date**s.
 

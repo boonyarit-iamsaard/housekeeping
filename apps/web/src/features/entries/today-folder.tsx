@@ -1,4 +1,4 @@
-import type { TodayFolder as TodayFolderName } from "@housekeeping/domain/entry";
+import type { TodayFolder } from "@housekeeping/domain/entry";
 import { computeOverdueSignals, isDeadlineUrgent } from "@housekeeping/domain/entry";
 import { AlertTriangle } from "lucide-react";
 import { useId } from "react";
@@ -12,10 +12,7 @@ import type { useBulkSelection } from "./use-bulk-selection";
 import { useEntryRowPatch } from "./use-entry-row-patch";
 
 // Each tab stands one step further right. The frame's corner is square where its tab ends flush.
-const FOLDERS: Record<
-  TodayFolderName,
-  { label: string; color: string; tab: string; frame: string }
-> = {
+const FOLDERS: Record<TodayFolder, { label: string; color: string; tab: string; frame: string }> = {
   overdue: {
     label: "Overdue",
     color: "bg-folder-overdue",
@@ -36,8 +33,8 @@ export type TodaySelection = Pick<
   "selectedIds" | "isCheckDisabled" | "toggle"
 >;
 
-export interface TodayFolderProps {
-  folder: TodayFolderName;
+export interface TodayFolderSectionProps {
+  folder: TodayFolder;
   entries: readonly Entry[];
   /** More Entries can be loaded, so the count is not final. */
   hasMore: boolean;
@@ -48,7 +45,7 @@ export interface TodayFolderProps {
   onOpenEntry: (id: string) => void;
 }
 
-export function TodayFolder({
+export function TodayFolderSection({
   folder,
   entries,
   hasMore,
@@ -56,14 +53,14 @@ export function TodayFolder({
   selection,
   openEntryId,
   onOpenEntry,
-}: Readonly<TodayFolderProps>) {
+}: Readonly<TodayFolderSectionProps>) {
   const labelId = useId();
   const { label, color, tab, frame } = FOLDERS[folder];
   return (
     <section>
       <h2
         className={cn(
-          "flex w-fit min-w-1/3 items-center justify-between gap-2 whitespace-nowrap rounded-t-lg px-3.5 pt-1 pb-0.5 text-sm font-bold md:min-w-1/4 dark:text-white",
+          "flex w-fit min-w-1/3 items-center justify-between gap-2 whitespace-nowrap rounded-t-lg px-3.5 pt-1 pb-0.5 text-sm font-bold text-folder-foreground md:min-w-1/4",
           color,
           tab,
         )}
@@ -95,7 +92,7 @@ export function TodayFolder({
 
 interface TodayRowProps {
   entry: Entry;
-  folder: TodayFolderName;
+  folder: TodayFolder;
   today: string;
   selection: TodaySelection | undefined;
   /** Its details are open. */
