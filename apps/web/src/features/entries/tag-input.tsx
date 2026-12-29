@@ -116,6 +116,7 @@ export function TagInput({
         </ul>
       ) : null}
 
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- catches Escape and blur from the controls inside */}
       <div
         className="relative"
         onKeyDown={handleEscape}
@@ -143,6 +144,7 @@ export function TagInput({
 
         {open && (matchingTags.length > 0 || canCreateNew) ? (
           <div
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a native list cannot offer "Create tag"
             role="listbox"
             aria-label="Tag suggestions"
             className="absolute inset-x-0 z-20 mt-1 max-h-48 overflow-y-auto rounded-lg border surface-sheet p-1 shadow-lg"
@@ -151,6 +153,7 @@ export function TagInput({
               <button
                 key={tag.id}
                 type="button"
+                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- belongs to the custom listbox
                 role="option"
                 aria-selected="false"
                 onMouseDown={(event) => event.preventDefault()}
@@ -164,6 +167,7 @@ export function TagInput({
             {canCreateNew ? (
               <button
                 type="button"
+                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- belongs to the custom listbox
                 role="option"
                 aria-selected="false"
                 onMouseDown={(event) => event.preventDefault()}

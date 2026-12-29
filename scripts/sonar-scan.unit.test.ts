@@ -34,7 +34,9 @@ test("keeps the interrupt's exit code when the clean-up fails", async () => {
     throw new Error("exited");
   });
   vi.mocked(exportReport).mockReturnValue(new Promise(() => {}));
-  await import("./sonar-scan.ts");
+  // Not awaited: the module finishes loading only when its scan does.
+  void import("./sonar-scan.ts");
+  await vi.waitFor(() => expect(exportReport).toHaveBeenCalled());
 
   expect(() => process.emit("SIGINT")).toThrow("exited");
   expect(exit).toHaveBeenCalledWith(130);

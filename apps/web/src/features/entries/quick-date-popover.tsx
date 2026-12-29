@@ -47,6 +47,61 @@ export interface QuickDatePopoverProps {
   onApply: (patch: { date: string | null; time?: string | null }) => Promise<void>;
 }
 
+const PRECISION_OPTIONS = [
+  { precision: "day", label: "Day" },
+  { precision: "month", label: "Month" },
+] as const satisfies readonly { precision: DatePrecision; label: string }[];
+
+const PRESET_CLASS =
+  "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted";
+
+interface DatePresetMenuProps {
+  today: string;
+  variant: QuickDatePopoverProps["variant"];
+  onSelect: (date: string | null) => Promise<void>;
+}
+
+function DatePresetMenu({ today, variant, onSelect }: Readonly<DatePresetMenuProps>) {
+  const isDetail = variant === "detail";
+  const presets = [
+    { label: "Today", date: today },
+    { label: "Tomorrow", date: getLocalTomorrow(today) },
+    { label: "Next week", date: getLocalNextWeek(today) },
+    { label: "Next month", date: getLocalNextMonth(today) },
+  ];
+
+  return (
+    <div role="menu" className={isDetail ? "grid grid-cols-2 gap-1" : "sm:w-36"}>
+      {presets.map(({ label, date }) => (
+        <button
+          key={label}
+          type="button"
+          role="menuitem"
+          onClick={() => onSelect(date)}
+          className={PRESET_CLASS}
+        >
+          {label}
+        </button>
+      ))}
+      {variant === "bulk" ? null : (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => onSelect(null)}
+          className={cn(
+            PRESET_CLASS,
+            "text-muted-foreground hover:text-foreground",
+            isDetail && "col-span-2",
+          )}
+        >
+          <Inbox className="size-3.5" />
+          Clear (Inbox)
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function QuickDatePopover({
   entryTitle,
   date,
@@ -120,54 +175,7 @@ export function QuickDatePopover({
 
   const menuBody = (
     <>
-      <div role="menu" className={isDetail ? "grid grid-cols-2 gap-1" : "sm:w-36"}>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => handlePreset(today)}
-          className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
-        >
-          Today
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => handlePreset(getLocalTomorrow(today))}
-          className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
-        >
-          Tomorrow
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => handlePreset(getLocalNextWeek(today))}
-          className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
-        >
-          Next week
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => handlePreset(getLocalNextMonth(today))}
-          className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"
-        >
-          Next month
-        </button>
-        {isBulk ? null : (
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handlePreset(null)}
-            className={cn(
-              "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground",
-              isDetail ? "col-span-2" : undefined,
-            )}
-          >
-            <Inbox className="size-3.5" />
-            Clear (Inbox)
-          </button>
-        )}
-      </div>
+      <DatePresetMenu today={today} variant={variant} onSelect={handlePreset} />
 
       <div
         className={cn(
@@ -176,28 +184,21 @@ export function QuickDatePopover({
       />
 
       <div className="space-y-2 p-1">
-        <div className="flex gap-1" role="group" aria-label="Date precision">
-          <Button
-            type="button"
-            size="sm"
-            variant={draft.precision === "day" ? "default" : "outline"}
-            aria-pressed={draft.precision === "day"}
-            onClick={() => handlePrecisionChange("day")}
-            className="h-7 flex-1 text-xs"
-          >
-            Day
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={draft.precision === "month" ? "default" : "outline"}
-            aria-pressed={draft.precision === "month"}
-            onClick={() => handlePrecisionChange("month")}
-            className="h-7 flex-1 text-xs"
-          >
-            Month
-          </Button>
-        </div>
+        <fieldset className="flex min-w-0 gap-1" aria-label="Date precision">
+          {PRECISION_OPTIONS.map(({ precision, label }) => (
+            <Button
+              key={precision}
+              type="button"
+              size="sm"
+              variant={draft.precision === precision ? "default" : "outline"}
+              aria-pressed={draft.precision === precision}
+              onClick={() => handlePrecisionChange(precision)}
+              className="h-7 flex-1 text-xs"
+            >
+              {label}
+            </Button>
+          ))}
+        </fieldset>
 
         {draft.precision === "day" ? (
           <div className="space-y-1.5">
@@ -259,6 +260,7 @@ export function QuickDatePopover({
           }
         />
         <PopoverContent
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the popover renders its own element
           role="group"
           aria-label="Date options"
           className="flex max-w-[calc(100vw-2rem)] flex-col gap-1.5 p-1.5"
@@ -291,14 +293,13 @@ export function QuickDatePopover({
       </button>
 
       {open ? (
-        <div
+        <fieldset
           // Opens on the side of its button with more room, and scrolls when even that is short.
-          className="fixed z-50 my-1 max-h-[calc(100%-0.5rem)] w-max overflow-y-auto rounded-lg border surface-sheet p-1.5 shadow-lg sm:flex [position-anchor:--date-menu] [position-area:bottom_span-left] [position-try:most-height_flip-block]"
-          role="group"
+          className="fixed z-50 my-1 min-w-0 max-h-[calc(100%-0.5rem)] w-max overflow-y-auto rounded-lg border surface-sheet p-1.5 shadow-lg sm:flex [position-anchor:--date-menu] [position-area:bottom_span-left] [position-try:most-height_flip-block]"
           aria-label="Date options"
         >
           {menuBody}
-        </div>
+        </fieldset>
       ) : null}
     </div>
   );

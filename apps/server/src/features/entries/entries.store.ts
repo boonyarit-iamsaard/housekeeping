@@ -71,7 +71,10 @@ function normalizeWallTime(value: string | null): string | null {
 }
 
 function escapeLikePattern(raw: string): string {
-  return raw.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_");
+  return raw
+    .replaceAll("\\", String.raw`\\`)
+    .replaceAll("%", String.raw`\%`)
+    .replaceAll("_", String.raw`\_`);
 }
 
 function hashCreatePayload(payload: Readonly<Record<string, unknown>>): string {
@@ -722,6 +725,22 @@ export interface CreatedEntryResult {
   location: string;
 }
 
+/** The answer to a create whose key was already used, or `undefined` for a new one. */
+async function findReplay(
+  db: Database,
+  {
+    userId,
+    idempotencyKey,
+    requestHash,
+  }: Readonly<{ userId: string; idempotencyKey: string | null; requestHash: string }>,
+): Promise<Result<CreatedEntryResult, EntryError> | undefined> {
+  if (idempotencyKey === null) {
+    return undefined;
+  }
+  const receipt = await findCreationReceipt(db, { userId, idempotencyKey });
+  return receipt === undefined ? undefined : replayOrConflict(receipt, requestHash);
+}
+
 export async function createEntry(
   db: Database,
   { userId, input, idempotencyKey = null, now }: Readonly<CreateEntryOptions>,
@@ -745,11 +764,9 @@ export async function createEntry(
           deadline: input.deadline,
         });
 
-  if (idempotencyKey !== null) {
-    const existingReceipt = await findCreationReceipt(db, { userId, idempotencyKey });
-    if (existingReceipt !== undefined) {
-      return replayOrConflict(existingReceipt, requestHash);
-    }
+  const replay = await findReplay(db, { userId, idempotencyKey, requestHash });
+  if (replay !== undefined) {
+    return replay;
   }
 
   const area = await findUserArea(db, { userId, areaId: input.areaId });
@@ -814,11 +831,11 @@ export async function createEntry(
       return { entry, location };
     });
   } catch (error: unknown) {
-    if (idempotencyKey !== null && isPgUniqueViolation(error)) {
-      const concurrentReceipt = await findCreationReceipt(db, { userId, idempotencyKey });
-      if (concurrentReceipt !== undefined) {
-        return replayOrConflict(concurrentReceipt, requestHash);
-      }
+    const concurrentReplay = isPgUniqueViolation(error)
+      ? await findReplay(db, { userId, idempotencyKey, requestHash })
+      : undefined;
+    if (concurrentReplay !== undefined) {
+      return concurrentReplay;
     }
     throw error;
   }

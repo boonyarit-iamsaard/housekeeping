@@ -462,7 +462,7 @@ export function EntryDetailForm({
         </div>
 
         {/* Actions block: Mark done + 2x2 grid */}
-        <div role="group" aria-label="Entry actions" className="space-y-2 pt-4">
+        <fieldset aria-label="Entry actions" className="min-w-0 space-y-2 pt-4">
           <Button
             type="button"
             variant={saveIsPrimary ? "outline" : "default"}
@@ -504,7 +504,7 @@ export function EntryDetailForm({
               );
             })}
           </div>
-        </div>
+        </fieldset>
 
         {/* Phone-only quiet Delete row */}
         <div className="pt-3 md:hidden">{renderDeleteControl("phone")}</div>

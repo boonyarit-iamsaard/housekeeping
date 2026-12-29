@@ -46,7 +46,7 @@ export function Calendar({
   const chosenYear = selected?.getFullYear() ?? thisYear;
 
   return (
-    <div role="group" aria-label={label}>
+    <fieldset aria-label={label} className="min-w-0">
       <DayPicker
         mode="single"
         required
@@ -83,6 +83,6 @@ export function Calendar({
         }}
         components={{ Chevron: CalendarChevron }}
       />
-    </div>
+    </fieldset>
   );
 }

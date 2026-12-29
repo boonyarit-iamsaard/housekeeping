@@ -61,6 +61,7 @@ export function EntryTable({
             <thead className="border-b text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="w-10 rounded-tl-xl @4xl:w-12">
+                  {/* oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the checkbox is inside SelectAllCheckbox */}
                   <label className="flex h-9 items-center pl-4 @4xl:pl-6">
                     <SelectAllCheckbox {...selectAll} />
                   </label>
@@ -125,7 +126,7 @@ function EntryColumnHeader({
       </th>
     );
   }
-  const direction = sort !== undefined && sort.column === column ? sort.direction : undefined;
+  const direction = sort?.column === column ? sort.direction : undefined;
   const SortIcon = direction === "desc" ? ArrowDown : ArrowUp;
   return (
     <th

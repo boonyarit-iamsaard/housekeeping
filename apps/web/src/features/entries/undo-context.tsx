@@ -1,6 +1,6 @@
 import { RotateCcw, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useBatchUpdateEntriesMutation } from "./queries";
 import type { EntryUndoPair, UndoAction } from "./undo-model";
@@ -57,6 +57,11 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
     });
   }, []);
 
+  const undo = useMemo(
+    () => ({ showUndo, showEntryUndo, clearUndoForEntry }),
+    [showUndo, showEntryUndo, clearUndoForEntry],
+  );
+
   useEffect(() => {
     if (action === null || hovered || focused || batchMutation.isPending || errorMessage !== null) {
       return;
@@ -90,13 +95,15 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
   }
 
   return (
-    <UndoContext.Provider value={{ showUndo, showEntryUndo, clearUndoForEntry }}>
+    <UndoContext.Provider value={undo}>
       {children}
 
       <div className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 right-20 z-50 md:bottom-6 md:left-1/2 md:right-auto md:w-full md:max-w-md md:-translate-x-1/2">
         {action !== null ? (
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- hover and focus only pause the timer
           <div
             key={action.id}
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- it holds buttons, which <output> does not allow for
             role="status"
             aria-live="polite"
             aria-atomic="true"

@@ -143,4 +143,4 @@ Run `pnpm install` first, then check the log for:
 - **The scan itself.** The local type-check used the same compiler version, but not SonarJS's file handling or rules. Only the first scan proves the whole path.
 - **TypeScript 7.1 support.** Sonar documents "TypeScript 7" and says nothing about 7.1.
 - **Rule accuracy.** No source says whether any rule reports differently because it sees 6.0.3 types instead of 7.1 types.
-- **Timing of the switch.** No published date for SonarJS moving to a TypeScript 7 compiler. `sonarqube:community` is a moving tag, so a later pull can change the analyzer; repeat step 2 of the checklist after one.
+- **Timing of the switch.** No published date for SonarJS moving to a TypeScript 7 compiler. The scan pins its SonarQube image, so the analyzer changes only when that pin does; repeat step 2 of the checklist after an upgrade.

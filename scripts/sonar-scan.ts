@@ -86,7 +86,9 @@ async function scan() {
   }
 }
 
-scan().catch((error: unknown) => {
+try {
+  await scan();
+} catch (error) {
   console.error(`Scan failed: ${formatError(error)}`);
   process.exitCode = 1;
-});
+}

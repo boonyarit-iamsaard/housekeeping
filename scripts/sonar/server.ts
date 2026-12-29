@@ -4,6 +4,9 @@ import { setInterval } from "node:timers/promises";
 import { z } from "zod";
 
 export const LOCAL_PROJECT_KEY = "housekeeping";
+// Named, because a fresh server defaults to the much smaller "Sonar way core".
+const QUALITY_PROFILE = "Sonar way comprehensive";
+const ANALYZED_LANGUAGES = ["js", "ts", "css", "docker", "web"];
 const DEFAULT_LOGIN = "admin";
 const DEFAULT_PASSWORD = "admin";
 
@@ -90,8 +93,8 @@ export interface ProvisionedServer {
 
 /**
  * Waits for a fresh server, replaces its default admin password, and creates
- * the project with an analysis token. Nothing is saved, because the server
- * is removed after the scan.
+ * the project with its quality profile and an analysis token. Nothing is
+ * saved, because the server is removed after the scan.
  */
 export async function provisionServer(url: string): Promise<ProvisionedServer> {
   await waitForServer(url);
@@ -114,6 +117,18 @@ export async function provisionServer(url: string): Promise<ProvisionedServer> {
       visibility: "private",
     }),
   });
+  await Promise.all(
+    ANALYZED_LANGUAGES.map((language) =>
+      server.request("qualityprofiles/add_project", {
+        method: "POST",
+        body: new URLSearchParams({
+          project: LOCAL_PROJECT_KEY,
+          language,
+          qualityProfile: QUALITY_PROFILE,
+        }),
+      }),
+    ),
+  );
   const { token } = tokenSchema.parse(
     await server.request("user_tokens/generate", {
       method: "POST",

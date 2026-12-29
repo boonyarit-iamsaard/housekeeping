@@ -70,6 +70,13 @@ evidence in the pull request:
 - Before and after screenshots are compared at every default width, in light and
   dark.
 
+## Review findings
+
+Load the `second-pass` skill as soon as `code-review` or Impeccable's finish
+review returns findings, before fixing or reporting any of them. This holds
+inside every other skill, including `/implement`. The final report uses its
+three groups: already fixed, left as is, and yours to decide.
+
 ## Screenshots
 
 When changing an existing screen, take screenshots before and after the edit and

@@ -1,8 +1,9 @@
 # Local Sonar scan
 
-`pnpm sonar:scan` runs SonarQube Community Build on demand, with the
-server's default **Sonar way** profile, and exports every issue and security
-hotspot. In version 26.12 that default is the one named "Sonar way core". The
+`pnpm sonar:scan` runs SonarQube Community Build on demand, with its **Sonar way
+comprehensive** profile, and exports every issue and security hotspot. The version is
+pinned in [`docker-compose.sonar.yaml`](../../docker-compose.sonar.yaml) and the
+profile in `scripts/sonar/server.ts`, so every machine finds the same issues. The
 scan is advisory: it is not part of the hooks or CI, and its quality gate blocks
 nothing.
 
@@ -67,7 +68,7 @@ syntax that only TypeScript 7.1 knows, such as a `target` of `es2026`, passes
 `pnpm types:check` but can weaken the scan without failing it: Sonar skips the
 config, and rules that need types find less.
 
-After changing `tsconfig.base.json` or pulling a new `sonarqube:community`
+After changing `tsconfig.base.json` or upgrading the pinned SonarQube
 image, compare the scan's log with the
 [first scan checklist](../research/sonar-typescript-7-support.md#first-scan-checklist).
 The same note describes a separate `tsconfig.sonar.json` as the workaround.

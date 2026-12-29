@@ -47,19 +47,20 @@ export function MonthGrid({
     addCalendarMonths(`${year}-01`, index),
   );
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     const step = ARROW_STEPS[event.key];
     if (step === undefined) {
       return;
     }
     event.preventDefault();
     const nextMonth = addCalendarMonths(activeMonth, step);
+    const grid = event.currentTarget.parentElement;
     flushSync(() => setActiveMonth(nextMonth));
-    event.currentTarget.querySelector<HTMLButtonElement>(`[data-month="${nextMonth}"]`)?.focus();
+    grid?.querySelector<HTMLButtonElement>(`[data-month="${nextMonth}"]`)?.focus();
   }
 
   return (
-    <div role="group" aria-label={label} className={className}>
+    <fieldset aria-label={label} className={cn("min-w-0", className)}>
       <div className="flex h-11 items-center justify-between md:h-10">
         <Button
           type="button"
@@ -83,12 +84,7 @@ export function MonthGrid({
           <ChevronRight className="size-4" />
         </Button>
       </div>
-      <div
-        role="group"
-        aria-label={`Months of ${year}`}
-        className="mt-1 grid grid-cols-3 gap-1"
-        onKeyDown={handleKeyDown}
-      >
+      <fieldset aria-label={`Months of ${year}`} className="mt-1 grid min-w-0 grid-cols-3 gap-1">
         {months.map((month) => (
           <Button
             key={month}
@@ -107,12 +103,13 @@ export function MonthGrid({
               month === value && "font-semibold",
             )}
             onFocus={() => setActiveMonth(month)}
+            onKeyDown={handleKeyDown}
             onClick={() => onSelect(month)}
           >
             {formatMonth(month, { month: "short" })}
           </Button>
         ))}
-      </div>
-    </div>
+      </fieldset>
+    </fieldset>
   );
 }
