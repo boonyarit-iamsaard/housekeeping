@@ -590,7 +590,7 @@ test("a failed move returns the entry with an error, and details offer the same 
   await detail.getByRole("button", { name: "Month", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate("2026-05"));
-  await detail.getByLabel("Title").focus();
+  await detail.getByRole("button", { name: "Save" }).focus();
   await page.keyboard.press("Enter");
   await expect(
     page.getByRole("region", { name: "Any day in May 2026" }).getByText("Water the plants"),

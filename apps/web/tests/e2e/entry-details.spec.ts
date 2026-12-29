@@ -432,7 +432,7 @@ test("entry details actions save unsaved edits in one request, keep edits on inv
   await expect(row.getByRole("cell", { name: "Done", exact: true })).toBeVisible();
 
   // Reopen with unsaved edits.
-  await page.getByText("Done with edits").click();
+  await page.getByRole("button", { name: "Done with edits", exact: true }).click();
   await docked.getByLabel("Title").fill("Reopened with edits");
   await docked.getByRole("button", { name: "Reopen" }).click();
   await expect(docked).toHaveCount(0);
@@ -452,7 +452,7 @@ test("entry details actions save unsaved edits in one request, keep edits on inv
   }
 
   // Re-date with unsaved edits.
-  await page.getByText("Dropped title").click();
+  await page.getByRole("button", { name: "Dropped title", exact: true }).click();
   await docked.getByLabel("Title").fill("Redated title");
   await docked.getByRole("button", { name: /^Re-date/ }).click();
   await page
@@ -474,7 +474,7 @@ test("entry details actions save unsaved edits in one request, keep edits on inv
     }
     await route.continue();
   });
-  await page.getByText("Redated title").click();
+  await page.getByRole("button", { name: "Redated title", exact: true }).click();
   await docked.getByLabel("Title").fill("Unsaved after failure");
   await docked.getByRole("button", { name: "Waiting", exact: true }).click();
   await expect(docked.getByRole("alert")).toBeVisible();
@@ -579,7 +579,7 @@ test("opening and closing details keeps the place in a long list", async ({ page
   for (const width of [1280, 768, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/inbox");
-    const row = page.getByText("Errand 20", { exact: true });
+    const row = page.getByRole("main").getByText("Errand 20", { exact: true });
     await row.scrollIntoViewIfNeeded();
     const start = await scrollY();
     expect(start).toBeGreaterThan(300);
