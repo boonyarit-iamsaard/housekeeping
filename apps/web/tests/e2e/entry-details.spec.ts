@@ -589,7 +589,14 @@ test("opening and closing details keeps the place in a long list", async ({ page
     await row.click();
     const close = page.getByRole("button", { name: "Close entry details" });
     await expect(close).toBeVisible();
-    expect(await scrollY()).toBe(start);
+    if (width === 1280) {
+      // Docked details narrows the table container below @4xl to stacked rows,
+      // so scroll-anchoring adjusts scrollY to keep Errand 20 in view.
+      await expect(row).toBeInViewport();
+      expect(await scrollY()).toBeGreaterThan(300);
+    } else {
+      expect(await scrollY()).toBe(start);
+    }
 
     await close.click();
     await expect(close).toHaveCount(0);
