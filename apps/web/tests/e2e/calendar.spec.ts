@@ -583,7 +583,7 @@ test("a failed move returns the entry with an error, and details offer the same 
   // The same change from details, by keyboard only.
   await plannedList(page, "2026-05-01").getByRole("button").focus();
   await page.keyboard.press("Enter");
-  await detail.getByRole("button", { name: "month", exact: true }).focus();
+  await detail.getByRole("button", { name: "Month", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate("2026-05"));
   await detail.getByLabel("Title").focus();
@@ -624,4 +624,44 @@ test("a Week left open past midnight moves today on and refuses a drop on yester
   await expect(calendarDay(page, "2026-04-29")).toHaveAttribute("data-drop", "refused");
   await expect(calendarDay(page, "2026-04-30")).toHaveAttribute("data-drop", "allowed");
   await page.mouse.up();
+});
+
+test.describe("touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("calendar arrows and range controls have 44px non-overlapping hit areas", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 900 });
+    await signUpToToday(page, { prefix: "cal-touch", name: "Calendar Touch" });
+    await page.goto("/calendar");
+
+    const range = page.getByRole("group", { name: "Calendar range" });
+    await expect(range.getByRole("button", { name: "Week", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(range.getByRole("button", { name: "Month", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    const prev = page.getByRole("button", { name: "Previous week" });
+    const todayBtn = page.getByRole("button", { name: "Today", exact: true });
+    const next = page.getByRole("button", { name: "Next week" });
+    const [prevBox, todayBox, nextBox] = await Promise.all([
+      prev.boundingBox(),
+      todayBtn.boundingBox(),
+      next.boundingBox(),
+    ]);
+    if (prevBox === null || todayBox === null || nextBox === null) {
+      throw new Error("Expected calendar stepper button bounding boxes");
+    }
+    for (const box of [prevBox, todayBox, nextBox]) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(prevBox.x + prevBox.width).toBeLessThanOrEqual(todayBox.x + 0.5);
+    expect(todayBox.x + todayBox.width).toBeLessThanOrEqual(nextBox.x + 0.5);
+  });
 });

@@ -467,7 +467,19 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
 
   // Status presets: Done, Dropped, Active.
   const statusGroup = page.getByRole("group", { name: "Status filter" });
+  await expect(statusGroup.getByRole("button", { name: "All", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await statusGroup.getByRole("button", { name: "Done" }).click();
+  await expect(statusGroup.getByRole("button", { name: "Done" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(statusGroup.getByRole("button", { name: "All", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await expect(allTable.locator("tbody > tr")).toHaveCount(1);
   await expect(allTable).toContainText("Team summit");
 
@@ -498,4 +510,40 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
   await page.getByLabel("Filter by tag").selectOption({ label: "#finance" });
   await expect(allTable.locator("tbody > tr")).toHaveCount(1);
   await expect(allTable).toContainText("Annual tax filing");
+});
+
+test.describe("touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("capture chip remove buttons have 44px non-overlapping hit areas", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signUpToToday(page, { prefix: "chip-touch", name: "Chip Touch" });
+    await seedEntries(page, [{ title: "Tagged item", tags: ["errands"] }]);
+    await page.goto("/inbox");
+
+    await page.getByLabel("Filter by area").selectOption({ label: "Work" });
+    await page.getByLabel("Filter by tag").selectOption({ label: "#errands" });
+
+    const clearArea = page.getByRole("button", { name: "Clear default area" });
+    const clearTag = page.getByRole("button", { name: "Clear default tag" });
+    await expect(clearArea).toBeVisible();
+    await expect(clearTag).toBeVisible();
+
+    const areaBox = await clearArea.boundingBox();
+    const tagBox = await clearTag.boundingBox();
+    if (areaBox === null || tagBox === null) {
+      throw new Error("Expected chip remove button bounding boxes");
+    }
+    expect(areaBox.width).toBeGreaterThanOrEqual(44);
+    expect(areaBox.height).toBeGreaterThanOrEqual(44);
+    expect(tagBox.width).toBeGreaterThanOrEqual(44);
+    expect(tagBox.height).toBeGreaterThanOrEqual(44);
+
+    const overlaps =
+      areaBox.x < tagBox.x + tagBox.width &&
+      tagBox.x < areaBox.x + areaBox.width &&
+      areaBox.y < tagBox.y + tagBox.height &&
+      tagBox.y < areaBox.y + areaBox.height;
+    expect(overlaps).toBe(false);
+  });
 });
