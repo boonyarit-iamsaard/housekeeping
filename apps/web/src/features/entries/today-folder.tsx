@@ -10,6 +10,7 @@ import { EntryBullet } from "./entry-bullet";
 import { OverdueLabel } from "./overdue-label";
 import { describeEntryKind } from "./status-display";
 import { EntryRowActions } from "./entry-row-actions";
+import { EntryRowActionsSheet } from "./entry-row-actions-sheet";
 import type { useBulkSelection } from "./use-bulk-selection";
 import { useEntryRowPatch } from "./use-entry-row-patch";
 
@@ -50,7 +51,7 @@ export interface TodayFolderSectionProps {
   /** More Entries can be loaded, so the count is not final. */
   hasMore: boolean;
   today: string;
-  /** Missing on phones, which have no bulk changes and no row actions. */
+  /** Missing on phones, which have no bulk changes and use the row action sheet. */
   selection: TodaySelection | undefined;
   openEntryId: string | undefined;
   onOpenEntry: (id: string) => void;
@@ -116,7 +117,7 @@ function TodayRow({ entry, folder, today, selection, isOpen, onOpen }: Readonly<
     <li
       className={cn(
         // Opaque, because the row actions take the same background to cover the title's end.
-        "group/row relative flex min-h-11 items-center pr-3 transition-colors first:rounded-t-md last:rounded-b-md hover-only:md:min-h-9.5",
+        "group/row relative flex min-h-11 items-center pr-1 transition-colors first:rounded-t-md last:rounded-b-md md:pr-3 hover-only:md:min-h-9.5",
         // With a touch screen the actions always show, on their own line when the row is narrow.
         "md:flex-wrap hover-only:flex-nowrap",
         isOpen || isChecked
@@ -178,6 +179,11 @@ function TodayRow({ entry, folder, today, selection, isOpen, onOpen }: Readonly<
           </div>
         )}
         <TodayDetail entry={entry} folder={folder} today={today} />
+        {selection === undefined ? (
+          <div className="relative z-10 -ml-1 shrink-0 md:hidden">
+            <EntryRowActionsSheet entry={entry} isPending={isPending} onPatch={applyRowPatch} />
+          </div>
+        ) : null}
       </div>
     </li>
   );
