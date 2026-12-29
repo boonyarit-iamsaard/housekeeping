@@ -210,7 +210,7 @@ function AllPage() {
           hint={
             hasFilters
               ? "Clear the search or filters to see every entry."
-              : "Capture your first entry with the button above."
+              : "Add your first entry with New entry."
           }
         />
       ) : null}

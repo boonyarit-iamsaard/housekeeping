@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertCircle, Lock, Pencil, Plus, Trash2, X } from "lucide-react";
+import { AlertCircle, Lock, Pencil, Trash2, X } from "lucide-react";
 import type { KeyboardEvent, MouseEvent, ReactNode, SubmitEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
+import { AddBox } from "@/components/ui/add-box";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Folder } from "@/components/ui/folder";
@@ -69,36 +70,20 @@ function AreasPage() {
       </p>
 
       <form onSubmit={handleCreate} className="space-y-2.5">
-        <div className="flex items-center gap-2 rounded-lg surface-sheet border border-input p-1.5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring">
-          <Input
-            ref={newNameRef}
-            aria-label="New area name"
-            value={newName}
-            readOnly={isCreating}
-            onChange={(event) => {
-              setNewName(event.target.value);
-              setCreateError(null);
-            }}
-            placeholder="Add an area..."
-            maxLength={100}
-            className="border-0 bg-transparent px-2.5 outline-none"
-          />
-          <Button
-            type="submit"
-            size="sm"
-            disabled={newName.trim().length === 0 || isCreating}
-            className="h-10 shrink-0 px-4 text-sm md:h-8 md:px-3 md:text-xs"
-          >
-            {isCreating ? (
-              "Adding…"
-            ) : (
-              <>
-                <Plus className="size-4" />
-                Add area
-              </>
-            )}
-          </Button>
-        </div>
+        <AddBox
+          ref={newNameRef}
+          ariaLabel="New area name"
+          value={newName}
+          readOnly={isCreating}
+          onChange={(value) => {
+            setNewName(value);
+            setCreateError(null);
+          }}
+          placeholder="Add an area..."
+          maxLength={100}
+          isPending={isCreating}
+          submitLabel="Add area"
+        />
         {createError ? <ErrorAlert>{createError}</ErrorAlert> : null}
       </form>
 
