@@ -1,9 +1,10 @@
-import { isClosedEntryStatus, isDeadlineUrgent } from "@housekeeping/domain/entry";
-import { AlertTriangle, ArrowDown, ArrowUp, Clock } from "lucide-react";
+import { isClosedEntryStatus } from "@housekeeping/domain/entry";
+import { ArrowDown, ArrowUp, Clock } from "lucide-react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { BulkActions } from "./bulk-actions";
 import { formatDisplayDate, getLocalToday } from "./dates";
+import { DeadlineLabel } from "./deadline-label";
 import { EntryBullet } from "./entry-bullet";
 import { EntryRowActions } from "./entry-row-actions";
 import { OverdueLabel } from "./overdue-label";
@@ -278,18 +279,7 @@ function EntryTableRow({
       </td>
 
       <td className="pr-3 text-xs text-muted-foreground group-last/row:rounded-br-xl">
-        {entry.deadline !== null ? (
-          <span
-            className={cn(
-              "inline-flex items-center gap-1",
-              isDeadlineUrgent({ status: entry.status, deadline: entry.deadline, today }) &&
-                "font-medium text-destructive",
-            )}
-          >
-            <AlertTriangle className="size-3" />
-            {formatDisplayDate(entry.deadline)}
-          </span>
-        ) : null}
+        <DeadlineLabel entry={entry} today={today} />
       </td>
     </tr>
   );

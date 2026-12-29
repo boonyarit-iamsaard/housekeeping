@@ -1,12 +1,13 @@
 import type { TodayFolder } from "@housekeeping/domain/entry";
 import { computeOverdueSignals, isDeadlineUrgent } from "@housekeeping/domain/entry";
-import { AlertTriangle } from "lucide-react";
 import { useId } from "react";
 import { Folder } from "@/components/ui/folder";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { formatDisplayDate, formatWeekdayShort } from "./dates";
+import { DeadlineLabel } from "./deadline-label";
 import { EntryBullet } from "./entry-bullet";
+import { OverdueLabel } from "./overdue-label";
 import { describeEntryKind } from "./status-display";
 import { EntryRowActions } from "./entry-row-actions";
 import type { useBulkSelection } from "./use-bulk-selection";
@@ -193,10 +194,11 @@ type TodayDetailProps = Pick<TodayRowProps, "entry" | "folder" | "today">;
 /** What matters about an Entry in its folder. Phones leave out what the bullet already says. */
 function TodayDetail({ entry, folder, today }: Readonly<TodayDetailProps>) {
   const { status, deadline } = entry;
-  const daysOverdue = computeOverdueSignals({ ...entry, today }).daysOverdue ?? 0;
+  const overdue = computeOverdueSignals({ ...entry, today });
+  const hasLateness = overdue.isStale || (overdue.daysOverdue ?? 0) > 0;
   const time = folder === "fixed" && entry.date === today ? entry.time : null;
   const urgentDeadline = isDeadlineUrgent({ status, deadline, today }) ? deadline : null;
-  const isAlone = daysOverdue === 0 && time === null;
+  const isAlone = !hasLateness && time === null;
 
   if (isAlone && urgentDeadline === null) {
     return <TodayContext entry={entry} />;
@@ -206,22 +208,17 @@ function TodayDetail({ entry, folder, today }: Readonly<TodayDetailProps>) {
       {status === "waiting" ? (
         <span className="font-medium text-muted-foreground max-md:hidden">Waiting</span>
       ) : null}
-      {daysOverdue > 0 ? (
-        <span>
-          {daysOverdue} {daysOverdue === 1 ? "day" : "days"}
-          <span className="max-md:sr-only"> overdue</span>
-        </span>
+      {hasLateness ? (
+        <OverdueLabel entry={{ isStale: overdue.isStale, daysOverdue: overdue.daysOverdue }} />
       ) : null}
       {time === null ? null : <span>{time}</span>}
       {urgentDeadline === null ? null : (
-        <span className={cn("flex items-center", urgentDeadline < today && "text-destructive")}>
-          {/* Beside another detail, a bare day would not say that it is the Deadline. */}
-          {isAlone ? null : (
-            <AlertTriangle aria-hidden="true" className="mr-1 size-3.5 md:hidden" />
-          )}
-          <span className="whitespace-pre max-md:sr-only">Deadline </span>
-          {formatNearDeadline(urgentDeadline, today)}
-        </span>
+        <DeadlineLabel
+          entry={entry}
+          today={today}
+          prefix="Deadline "
+          formatDate={formatNearDeadline}
+        />
       )}
     </div>
   );

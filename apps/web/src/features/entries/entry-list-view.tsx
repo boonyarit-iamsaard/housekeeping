@@ -125,6 +125,7 @@ export function EntryListView({
             label={listAriaLabel}
             openEntryId={openEntryId}
             onOpenEntry={openEntry}
+            omitStatus
             sort={sort}
             onSortChange={(next) => updateSearch({ sort: next.column, direction: next.direction })}
             hasNextPage={hasNextPage}
