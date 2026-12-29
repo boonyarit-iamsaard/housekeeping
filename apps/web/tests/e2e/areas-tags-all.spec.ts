@@ -528,8 +528,8 @@ test.describe("touch screen", () => {
     await page.getByLabel("Filter by area").selectOption({ label: "Work" });
     await page.getByLabel("Filter by tag").selectOption({ label: "#errands" });
 
-    const clearArea = page.getByRole("button", { name: "Clear default area" });
-    const clearTag = page.getByRole("button", { name: "Clear default tag" });
+    const clearArea = page.getByRole("button", { name: "Don't add to Work" });
+    const clearTag = page.getByRole("button", { name: "Don't add to #errands" });
     await expect(clearArea).toBeVisible();
     await expect(clearTag).toBeVisible();
 
