@@ -350,23 +350,22 @@ test("overlay focus moves in, returns to row on close, and Escape closes only th
   await expect(rowTrigger).toBeFocused();
 });
 
-test("saving unsaved edits keeps a status changed from the row or in bulk, unless the form changed it", async ({
-  page,
-}) => {
+test("saving unsaved edits keeps a status changed from the row or in bulk", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await signUpToToday(page, { prefix: "detail-status", name: "Status Owner" });
   await seedEntries(page, [{ title: "Call bank" }]);
   await page.goto("/all");
   const row = page.getByRole("row").filter({ hasText: "Call bank" });
   const docked = page.getByRole("complementary", { name: "Entry details" });
-  const status = docked.getByLabel("Status", { exact: true });
   const save = docked.getByRole("button", { name: "Save" });
 
   // From the row.
   await page.getByText("Call bank").click();
+  await expect(docked.getByLabel("Status", { exact: true })).toHaveCount(0);
+  await expect(docked.getByLabel("Type", { exact: true })).toHaveValue("task");
   await docked.getByLabel("Title").fill("Call bank today");
   await row.getByRole("button", { name: "Mark Call bank done" }).click();
-  await expect(status).toHaveValue("done");
+  await expect(docked.getByText("Done", { exact: true })).toBeVisible();
   await expect(docked.getByLabel("Title")).toHaveValue("Call bank today");
   await save.click();
   await expect(docked).toHaveCount(0);
@@ -381,20 +380,167 @@ test("saving unsaved edits keeps a status changed from the row or in bulk, unles
     .getByRole("group", { name: "Bulk actions" })
     .getByRole("button", { name: "Waiting" })
     .click();
-  await expect(status).toHaveValue("waiting");
+  await expect(docked.getByRole("button", { name: "Waiting", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await save.click();
   await expect(docked).toHaveCount(0);
   await expect(row.getByRole("cell", { name: "Waiting", exact: true })).toBeVisible();
+});
 
-  // A status picked in the form is the owner's own edit.
-  await page.getByText("Call bank tomorrow").click();
-  await status.selectOption("someday");
-  await row.getByRole("button", { name: "Mark Call bank tomorrow done" }).click();
-  await expect(row.getByRole("cell", { name: "Done", exact: true })).toBeVisible();
-  await expect(status).toHaveValue("someday");
-  await save.click();
+test("entry details actions save unsaved edits in one request, keep edits on invalid or failed save", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUpToToday(page, { prefix: "detail-actions", name: "Actions Owner" });
+  await seedEntries(page, [{ title: "Initial entry", date: localToday() }]);
+  await page.goto("/all");
+
+  const docked = page.getByRole("complementary", { name: "Entry details" });
+  const row = page.getByRole("row");
+
+  // Track PATCH requests so we confirm each action sends exactly one request with all edits.
+  const patches: { body: unknown }[] = [];
+  await page.route("**/v1/entries/*", async (route) => {
+    if (route.request().method() === "PATCH") {
+      patches.push({ body: route.request().postDataJSON() });
+    }
+    await route.continue();
+  });
+
+  // Invalid draft (empty Title) saves nothing, shows error, and keeps other edits.
+  await page.getByText("Initial entry").click();
+  await docked.getByLabel("Body").fill("Keep this note");
+  await docked.getByLabel("Title").fill("   ");
+  await docked.getByRole("button", { name: "Mark done" }).click();
+  await expect(docked.getByRole("alert")).toContainText("Title is required.");
+  await expect(docked.getByLabel("Body")).toHaveValue("Keep this note");
+  expect(patches).toHaveLength(0);
+
+  // Mark done with unsaved edits sends one PATCH with title, body, and status.
+  await docked.getByLabel("Title").fill("Done with edits");
+  await docked.getByRole("button", { name: "Mark done" }).click();
   await expect(docked).toHaveCount(0);
-  await expect(row.getByRole("cell", { name: "Someday", exact: true })).toBeVisible();
+  expect(patches).toHaveLength(1);
+  expect(patches[0]?.body).toMatchObject({
+    title: "Done with edits",
+    body: "Keep this note",
+    status: "done",
+  });
+  await expect(row.getByRole("cell", { name: "Done", exact: true })).toBeVisible();
+
+  // Reopen with unsaved edits.
+  await page.getByText("Done with edits").click();
+  await docked.getByLabel("Title").fill("Reopened with edits");
+  await docked.getByRole("button", { name: "Reopen" }).click();
+  await expect(docked).toHaveCount(0);
+  expect(patches[1]?.body).toMatchObject({ title: "Reopened with edits", status: "open" });
+
+  // Waiting, Someday, Drop, and Re-date each save together with unsaved edits.
+  for (const [buttonName, expectedStatus, nextTitle] of [
+    ["Waiting", "waiting", "Waiting title"],
+    ["Someday", "someday", "Someday title"],
+    ["Drop", "dropped", "Dropped title"],
+  ] as const) {
+    await row.filter({ hasText: /with edits|title/ }).click();
+    await docked.getByLabel("Title").fill(nextTitle);
+    await docked.getByRole("button", { name: buttonName, exact: true }).click();
+    await expect(docked).toHaveCount(0);
+    expect(patches.at(-1)?.body).toMatchObject({ title: nextTitle, status: expectedStatus });
+  }
+
+  // Re-date with unsaved edits.
+  await page.getByText("Dropped title").click();
+  await docked.getByLabel("Title").fill("Redated title");
+  await docked.getByRole("button", { name: /^Re-date/ }).click();
+  await page
+    .getByRole("group", { name: "Date options" })
+    .getByRole("menuitem", { name: "Tomorrow" })
+    .click();
+  await expect(docked).toHaveCount(0);
+  expect(patches.at(-1)?.body).toMatchObject({ title: "Redated title" });
+
+  // Failed save on action keeps unsaved edits.
+  await page.route("**/v1/entries/*", async (route) => {
+    if (route.request().method() === "PATCH") {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/problem+json",
+        body: JSON.stringify({ status: 500, code: "internal-error", title: "Server error" }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+  await page.getByText("Redated title").click();
+  await docked.getByLabel("Title").fill("Unsaved after failure");
+  await docked.getByRole("button", { name: "Waiting", exact: true }).click();
+  await expect(docked.getByRole("alert")).toBeVisible();
+  await expect(docked.getByLabel("Title")).toHaveValue("Unsaved after failure");
+});
+
+test("entry details title wraps for English and Thai and Enter does not insert a newline", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUpToToday(page, { prefix: "detail-title-wrap", name: "Title Wrap Owner" });
+  const thaiTitle = "เรื่องปั๊มน้ำรั่วที่ห้องน้ำชั้นสองต้องเรียกช่างมาตรวจเช็กท่อน้ำและเปลี่ยนวาล์วให้เรียบร้อย";
+  await seedEntries(page, [{ title: thaiTitle, date: localToday() }]);
+  await page.goto("/today");
+
+  await page.getByText(thaiTitle).click();
+  const docked = page.getByRole("complementary", { name: "Entry details" });
+  const titleField = docked.getByLabel("Title");
+  await expect(titleField).toBeVisible();
+
+  const thaiBox = await titleField.boundingBox();
+  expect(thaiBox?.height ?? 0).toBeGreaterThan(44);
+
+  // Pressing Enter in Title must not insert a newline.
+  await titleField.press("End");
+  await titleField.press("Enter");
+  await expect(titleField).toHaveValue(thaiTitle);
+
+  const englishTitle =
+    "Coordinate with the building manager about replacing the hallway lighting fixtures before Friday";
+  await titleField.fill(englishTitle);
+  const englishBox = await titleField.boundingBox();
+  expect(englishBox?.height ?? 0).toBeGreaterThan(44);
+  await titleField.press("Enter");
+  await expect(titleField).toHaveValue(englishTitle);
+});
+
+test("entry details actions stay reachable above the footer and active action shows its tint", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await signUpToToday(page, { prefix: "detail-scroll-actions", name: "Scroll Actions Owner" });
+  await seedEntries(page, [{ title: "Long panel entry", status: "waiting" }]);
+  await page.goto("/all");
+
+  await page.getByText("Long panel entry").click();
+  const docked = page.getByRole("complementary", { name: "Entry details" });
+  const waitingButton = docked.getByRole("button", { name: "Waiting", exact: true });
+  const somedayButton = docked.getByRole("button", { name: "Someday", exact: true });
+  const saveButton = docked.getByRole("button", { name: "Save" });
+
+  // Active Waiting button uses tint, distinct from inactive Someday button.
+  await expect(waitingButton).toHaveAttribute("aria-pressed", "true");
+  const waitingBg = await waitingButton.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const somedayBg = await somedayButton.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(waitingBg).not.toBe(somedayBg);
+
+  // Scroll Drop clear of the sticky footer.
+  const dropButton = docked.getByRole("button", { name: "Drop", exact: true });
+  await dropButton.scrollIntoViewIfNeeded();
+  const dropBox = await dropButton.boundingBox();
+  const saveBox = await saveButton.boundingBox();
+  expect(dropBox).not.toBeNull();
+  expect(saveBox).not.toBeNull();
+  if (dropBox !== null && saveBox !== null) {
+    expect(dropBox.y + dropBox.height).toBeLessThanOrEqual(saveBox.y);
+  }
 });
 
 test("reopening details at once keeps focus in them", async ({ page }) => {

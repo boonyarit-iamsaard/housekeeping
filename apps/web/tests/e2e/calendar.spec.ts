@@ -517,7 +517,11 @@ test("dragging in Week replans Planned entries, refuses the rest, and can be und
   await expect(page.getByRole("button", { name: /Deadline: Chase quote/ })).toBeVisible();
   await entryCard(page, "Chase quote").click();
   const detail = page.getByRole("complementary", { name: "Entry details" });
-  await expect(detail.getByLabel("Status", { exact: true })).toHaveValue("waiting");
+  await expect(detail.getByLabel("Status", { exact: true })).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: "Waiting", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(detail.getByRole("button", { name: /^Deadline:/ })).toHaveText(
     shownDate("2026-05-02"),
   );

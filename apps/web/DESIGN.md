@@ -153,15 +153,20 @@ Chips and counts are fully round.
   capture box using `tint` (or `muted` for Inbox).
 - **Details panel.** Entry details sit on `surface-detail`: docked (`384px`, `border-l`)
   from `1280px` up, a right slide-over from `768px` to `1279px`, and full-size (`h-dvh`)
-  on phones. The sticky header pairs the BuJo bullet with quiet inline `Type` and `Status`
-  selects (no box until hover or focus) and a close button. Below it, the scrollable body
-  reads `Title` (heading-style on desktop, bordered editable box on phones) and `Body`,
-  then divided rows for `Date`, `Deadline`, `Area`, and `Tags`, followed by `Mark done`
-  (or `Reopen`) and a 2×2 grid of `Re-date`, `Waiting`, `Someday`, and `Drop`. `Re-date`
+  on phones. The sticky header pairs the BuJo bullet with a quiet inline `Type` select (no
+  box until hover or focus), a `·` separator, read-only `Status` text, and a close button.
+  Below it, the scrollable body reads a wrapping `Title` field (heading-style on desktop,
+  bordered editable box on phones; Enter never inserts a line break) and `Body`, then
+  divided rows with `14px` weight `500` labels for `Date`, `Deadline`, `Area`, and `Tags`,
+  followed by `Mark done` (or `Reopen`) and a 2×2 grid of `Re-date`, `Waiting`, `Someday`,
+  and `Drop`. All actions scroll clear of the footer and save in one request together with
+  any unsaved edits; an active status action uses `tint` with a `primary` border. `Re-date`
   opens a portaled popover stacked cleanly for narrow screens. The sticky footer holds a
   quiet `Delete` action (inline `Confirm delete` on click; placed beneath the action grid
-  on phones), a ghost `Cancel`, and `Save`. `Mark done` is primary while clean; `Save`
-  becomes the sole primary button whenever there are unsaved edits or an error.
+  on phones), a ghost `Cancel`, and `Save`. Desktop fields, action buttons, and footer
+  buttons share a `36px` height; phone actions and footer buttons use `44px`. `Mark done`
+  is primary while clean; `Save` becomes the sole primary button whenever there are unsaved
+  edits or an error.
 - **Chips.** The `tint` utility: `secondary` in light. In dark, `selected` with normal text, so a chip does not
   outshine the primary button. A notice and the selected day on the phone calendar do the
   same, because dark `secondary` equals `primary` and the focus ring.
