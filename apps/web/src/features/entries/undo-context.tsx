@@ -2,6 +2,7 @@ import { RotateCcw, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { getApiErrorMessage } from "@/core/api/http";
 import { useBatchUpdateEntriesMutation } from "./queries";
 import type { EntryUndoPair, UndoAction } from "./undo-model";
 import { createEntryUndoAction } from "./undo-model";
@@ -90,7 +91,7 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
       });
       dismissUndo();
     } catch (error: unknown) {
-      setErrorMessage(error instanceof Error ? error.message : "Could not undo change.");
+      setErrorMessage(getApiErrorMessage(error, "Could not undo this change. Please try again."));
     }
   }
 
@@ -117,9 +118,7 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
             }}
             className="pointer-events-auto flex items-center justify-between gap-3 rounded-lg border surface-sheet px-4 py-2.5 text-sm shadow-lg md:w-full md:max-w-md"
           >
-            <p className="min-w-0 flex-1 truncate">
-              {errorMessage !== null ? `Could not undo: ${errorMessage}` : action.message}
-            </p>
+            <p className="min-w-0 flex-1 truncate">{errorMessage ?? action.message}</p>
 
             <div className="flex shrink-0 items-center gap-1">
               {errorMessage !== null ? (

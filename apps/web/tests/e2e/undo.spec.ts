@@ -156,7 +156,8 @@ test("failed Undo shows an error with Retry and works by keyboard", async ({ pag
   await expect(undoButton).toBeFocused();
   await page.keyboard.press("Enter");
 
-  await expect(statusToast).toContainText("Could not undo:");
+  await expect(statusToast).toContainText("Could not undo this change. Please try again.");
+  await expect(statusToast).not.toContainText("Server unavailable");
   const retryButton = statusToast.getByRole("button", { name: "Retry" });
   await expect(retryButton).toBeVisible();
   await retryButton.click();

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { AddBox } from "@/components/ui/add-box";
 import { Alert } from "@/components/ui/alert";
 import type { CreateEntryRequest } from "@/core/api/generated/types.gen";
-import { createIdempotencyKey } from "@/core/api/http";
+import { createIdempotencyKey, getApiErrorMessage } from "@/core/api/http";
 import { formatDisplayDate } from "./dates";
 import { useAreasQuery, useCreateEntryMutation, useTagsQuery } from "./queries";
 import { STATUS_DISPLAY } from "./status-display";
@@ -131,7 +131,7 @@ export function QuickCapture({
       setRemovedTagId(undefined);
       onCreated?.();
     } catch (error: unknown) {
-      setErrorMessage(error instanceof Error ? error.message : "Could not save entry.");
+      setErrorMessage(getApiErrorMessage(error, "Could not save this entry. Please try again."));
     }
   }
 

@@ -166,7 +166,8 @@ test("a failed bulk change changes nothing, keeps the selection, and can be retr
   const bar = bulkActions(page);
   await bar.getByRole("button", { name: "Dropped" }).click();
   const alert = bar.getByRole("alert");
-  await expect(alert).toContainText("Could not change the selected entries:");
+  await expect(alert).toContainText("Could not change the selected entries. Please try again.");
+  await expect(alert).not.toContainText("Server unavailable");
   await expect(bar).toContainText("2 selected");
   await expect(selectBox(page, "First")).toBeChecked();
   await expect(selectBox(page, "Second")).toBeChecked();

@@ -198,6 +198,28 @@ test("a failed areas load offers Retry", async ({ page }) => {
   await expect(page.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Rename Work" })).toBeFocused();
+
+  // A 500 on create shows a plain message without server text and keeps the name.
+  await page.route(`${API_ORIGIN}/v1/areas`, async (route) => {
+    if (route.request().method() === "POST") {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          status: 500,
+          code: "internal-error",
+          title: "Request failed with status 500",
+        }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+  await page.getByLabel("New area name").fill("Hobbies");
+  await page.getByRole("button", { name: "Add area" }).click();
+  await expect(alert).toContainText("Could not add this area. Please try again.");
+  await expect(alert).not.toContainText("Request failed with status 500");
+  await expect(page.getByLabel("New area name")).toHaveValue("Hobbies");
 });
 
 test("inline tag creation, autocomplete, and in-view area/tag filters", async ({ page }) => {

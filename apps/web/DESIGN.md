@@ -152,7 +152,10 @@ Chips and counts are fully round.
   one vertical rail. Disabled fields and buttons drop to 50% opacity; pending submits read
   `Adding…`, `Saving…`, `Deleting…`, `Signing in…`, or `Creating account…`. Errors use a soft
   `destructive` alert (`role="alert"`) with a leading warning icon while keeping the user's
-  input intact.
+  input intact. Failed actions (Capture, Entry details, Areas, bulk changes, Calendar moves,
+  undo, sign-in, and sign-up) each show their own plain message and never surface raw server
+  or HTTP text such as `Request failed with status 500`. Helpful field and account errors
+  are kept, such as a duplicate Area name or wrong sign-in details.
 - **Dialogs and sheets.** On desktop, Capture opens as a `480px` upper-third dialog
   (`surface-sheet`, `rounded-xl`, shadow); on phones it opens as a bottom sheet
   (`rounded-t-2xl`) with a centered drag handle pill. Its heading names where the Entry

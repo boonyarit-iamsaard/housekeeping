@@ -567,7 +567,8 @@ test("a failed move returns the entry with an error, and details offer the same 
   await expect(plannedList(page, "2026-05-01").getByText("Water plants")).toBeVisible();
   failMove();
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText('Could not move "Water plants"');
+  await expect(alert).toContainText('Could not move "Water plants". Please try again.');
+  await expect(alert).not.toContainText("Failed to fetch");
   await expect(plannedList(page, "2026-04-29").getByText("Water plants")).toBeVisible();
   await expect(plannedList(page, "2026-05-01")).toHaveCount(0);
   await expect(page.getByRole("status")).toHaveCount(0);

@@ -202,7 +202,9 @@ test("entry details shows an error alert on failed save while keeping unsaved ed
   await detail.getByLabel("Title").fill("Submit tax forms");
   await detail.getByRole("button", { name: "Save" }).click();
 
-  await expect(detail.getByRole("alert")).toBeVisible();
+  const alert = detail.getByRole("alert");
+  await expect(alert).toContainText("Could not save your changes. Please try again.");
+  await expect(alert).not.toContainText("Server temporarily unavailable");
   await expect(detail.getByLabel("Title")).toHaveValue("Submit tax forms");
 
   await detail.getByRole("button", { name: "Save" }).click();
