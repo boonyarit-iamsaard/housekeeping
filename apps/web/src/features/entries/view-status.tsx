@@ -24,7 +24,7 @@ export function ListLoadError({
   return (
     <div ref={ref} tabIndex={-1} className="outline-none">
       {isShown ? (
-        <div className={cn("mx-3 lg:mx-6", className)}>
+        <div className={cn("mx-3 md:mx-6", className)}>
           <Alert className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 items-start gap-2">
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
@@ -63,7 +63,7 @@ export function ListSkeleton({ label }: Readonly<ListSkeletonProps>) {
       <output className="sr-only">Loading {label.toLowerCase()}</output>
       {/* Matches BulkActions height so loaded rows do not jump down. */}
       <div className="h-12.25 border-b max-md:hidden" />
-      <div className="mx-3 mt-3 lg:mx-6">
+      <div className="mx-3 mt-3 md:mx-6">
         <div className="surface-sheet rounded-xl border max-md:hidden">
           <div className="flex h-9 items-center gap-6 rounded-t-xl border-b px-4">
             <div className="h-2.5 w-16 rounded-full bg-muted" />

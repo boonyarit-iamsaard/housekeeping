@@ -136,11 +136,14 @@ export function EntryListView({
           <EntryResults
             entries={entries}
             label={listAriaLabel}
+            view={view === "today" ? "inbox" : view}
             openEntryId={openEntryId}
             onOpenEntry={openEntry}
             omitStatus
             sort={sort}
-            onSortChange={(next) => updateSearch({ sort: next.column, direction: next.direction })}
+            onSortChange={(next) =>
+              updateSearch({ sort: next?.column, direction: next?.direction })
+            }
             hasNextPage={hasNextPage}
             isFetchingNextPage={isFetchingNextPage}
             onLoadMore={() => void fetchNextPage()}
