@@ -525,6 +525,7 @@ test.describe("touch screen", () => {
     await seedEntries(page, [{ title: "Tagged item", tags: ["errands"] }]);
     await page.goto("/inbox");
 
+    await page.getByRole("button", { name: /^Filters/ }).click();
     await page.getByLabel("Filter by area").selectOption({ label: "Work" });
     await page.getByLabel("Filter by tag").selectOption({ label: "#errands" });
 

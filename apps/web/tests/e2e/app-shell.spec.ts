@@ -152,8 +152,8 @@ test("rows stay readable at 768px and reachable behind the phone capture button"
   await page.goto("/today");
   await page.getByRole("button", { name: `Mark ${names[0]} done` }).focus();
   for (const name of names) {
-    // Each row has two stops: its bullet, then its title.
-    for (const buttonName of [`Mark ${name} done`, name]) {
+    // Each phone row has three stops: its bullet, its title, and its more actions button.
+    for (const buttonName of [`Mark ${name} done`, name, `More actions for ${name}`]) {
       const rowButton = page.getByRole("button", { name: buttonName, exact: true });
       await expect(rowButton).toBeFocused();
       const covered = await rowButton.evaluate((node) => {

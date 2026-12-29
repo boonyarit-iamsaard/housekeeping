@@ -137,7 +137,7 @@ function AllPage() {
   return (
     <div>
       <div className="space-y-2.5 border-b px-3 pb-2.5 md:px-6 md:py-3">
-        <PageIntro>Search and browse every entry.</PageIntro>
+        <PageIntro>Search and browse every entry. Recently updated first.</PageIntro>
 
         <div className="relative">
           <Search

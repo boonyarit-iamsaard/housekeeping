@@ -41,7 +41,7 @@ test("desktop Week adds to a day and to each Any day list by keyboard", async ({
   const detail = page.getByRole("complementary", { name: "Entry details" });
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate("2026-05-02"));
   await expect(detail.getByRole("combobox", { name: "Type" })).toHaveValue("task");
-  await expect(detail.getByRole("combobox", { name: "Status" })).toHaveValue("open");
+  await expect(detail.getByText("Open", { exact: true })).toBeVisible();
   await expect(detail.getByRole("combobox", { name: "Area" }).locator("option:checked")).toHaveText(
     "Personal",
   );

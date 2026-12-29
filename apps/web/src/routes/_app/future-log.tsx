@@ -115,7 +115,7 @@ function FutureLogPage() {
 
   return (
     <div>
-      <div className="border-b px-3 pb-2.5 pt-2 md:py-3 lg:px-6">
+      <div className="border-b px-3 pb-2.5 pt-2 md:px-6 md:py-3">
         <ViewToolbar
           containerRef={toolbarRef}
           left={

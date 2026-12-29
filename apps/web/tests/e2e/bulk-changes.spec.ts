@@ -58,10 +58,16 @@ test("a mixed-status bulk change works by keyboard, and one Undo restores each e
   await expect(page.getByRole("checkbox", { name: "Select all loaded entries" })).toBeFocused();
 
   await toast.getByRole("button", { name: "Undo" }).click();
-  await expect(row(page, "Call bank").getByText("Open", { exact: true })).toBeVisible();
-  await expect(row(page, "Call bank").getByText("09:30")).toBeVisible();
-  await expect(row(page, "Await parcel").getByText("Waiting", { exact: true })).toBeVisible();
-  await expect(row(page, "Loose idea").getByText("Open", { exact: true })).toBeVisible();
+  await expect(
+    row(page, "Call bank").getByRole("cell", { name: "Open", exact: true }),
+  ).toBeVisible();
+  await expect(row(page, "Call bank").getByRole("cell", { name: /09:30/ })).toBeVisible();
+  await expect(
+    row(page, "Await parcel").getByRole("cell", { name: "Waiting", exact: true }),
+  ).toBeVisible();
+  await expect(
+    row(page, "Loose idea").getByRole("cell", { name: "Open", exact: true }),
+  ).toBeVisible();
   await expect(toast).toHaveCount(0);
 });
 
@@ -192,7 +198,7 @@ test("a new filter, sort or view clears the selection, and phones and Future Log
   await expect(page).toHaveURL(/entry=/);
   await expect(first).toBeChecked();
 
-  await page.getByRole("button", { name: "Title", exact: true }).click();
+  await page.getByLabel("Sort entries").selectOption("title:asc");
   await expect(first).not.toBeChecked();
   await first.check();
   await page.getByLabel("Filter by area").selectOption({ label: "Personal" });
