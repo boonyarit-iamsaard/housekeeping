@@ -286,7 +286,7 @@ export function QuickDatePopover({
             : "p-2 text-muted-foreground",
         )}
       >
-        <CalendarIcon className={isBulk ? "size-3.5 @max-lg:hidden" : "size-4"} />
+        <CalendarIcon className={isBulk ? "size-3.5 @max-[37.5rem]:hidden" : "size-4"} />
         {isBulk ? "Set date" : null}
       </button>
 

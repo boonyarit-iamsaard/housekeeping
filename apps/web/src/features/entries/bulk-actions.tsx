@@ -74,6 +74,7 @@ export function BulkActions({
             {STATUS_ACTIONS.map((status) => {
               const { label, icon: StatusIcon } = STATUS_DISPLAY[status];
               return (
+                // Icons need a 600px bar: with a three-digit count they wrap a narrower one.
                 <Button
                   key={status}
                   type="button"
@@ -83,7 +84,9 @@ export function BulkActions({
                   disabled={isPending}
                   onClick={() => apply({ status })}
                 >
-                  {StatusIcon === null ? null : <StatusIcon className="size-3.5 @max-lg:hidden" />}
+                  {StatusIcon === null ? null : (
+                    <StatusIcon className="size-3.5 @max-[37.5rem]:hidden" />
+                  )}
                   {label}
                 </Button>
               );

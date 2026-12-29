@@ -65,6 +65,24 @@ test("a mixed-status bulk change works by keyboard, and one Undo restores each e
   await expect(toast).toHaveCount(0);
 });
 
+test("the first selection does not move the rows on a narrow desktop", async ({ page }) => {
+  await signUpToToday(page, { prefix: "bulk", name: "Bulk Owner" });
+  await seedEntries(page, [{ title: "Call bank", date: localToday() }]);
+  for (const path of ["/today", "/all"]) {
+    await page.goto(path);
+    for (const width of [768, 820]) {
+      await page.setViewportSize({ width, height: 900 });
+      const box = selectBox(page, "Call bank");
+      await expect(box).toBeVisible();
+      const before = await box.boundingBox();
+      await box.check();
+      await expect(bulkActions(page)).toContainText("1 selected");
+      expect(await box.boundingBox(), `${path} at ${width}px`).toEqual(before);
+      await box.uncheck();
+    }
+  }
+});
+
 test("a bulk Date change takes a day or a month, and Undo brings back Date and Time", async ({
   page,
 }) => {

@@ -249,16 +249,16 @@ Chips and counts are fully round.
   so focus rings and 44px bullet hit areas are not clipped; first and last rows carry the
   rounded corners instead. Desktop keeps the sticky `BulkActions` bar (`border-b`) with a
   divider before `Set date` and exact `Done`, `Waiting`, `Someday`, `Dropped`, and
-  `Set date` labels. Closed entries use `muted-foreground` and strikethrough rather than
-  opacity. An open entry has the `selected` fill and a bold title; a checked one has the
-  fill alone. Stale age renders as a soft `folder-overdue` pill (`Stale (Nd)`) so it stays
-  distinct from red urgent `Deadline`s. Loading reserves the `BulkActions` height on
-  desktop with a sheet-shaped skeleton (`role="status"`). Empty states show a bold heading
-  and a muted hint. Errors use an inline `Alert`
-  (`role="alert"`) with a leading warning icon that names what could not load, never raw
-  server text, with `Retry`. Today and Areas use the same one. After `Retry` the focus stays
-  where the error was. Pagination errors stay below the loaded sheet so rows remain
-  interactive.
+  `Set date` labels, on one line; their icons show from a 600px bar. Closed entries use
+  `muted-foreground` and strikethrough rather than opacity. An open entry has the
+  `selected` fill and a bold title; a checked one has the fill alone. Stale age renders
+  as a soft `folder-overdue` pill (`Stale (Nd)`) so it stays distinct from red urgent
+  `Deadline`s. Loading reserves the `BulkActions` height on desktop with a sheet-shaped
+  skeleton (`role="status"`). Empty states show a bold heading and a muted hint. Errors
+  use an inline `Alert` (`role="alert"`) with a leading warning icon that names what
+  could not load, never raw server text, with `Retry`. Today, Areas, and Calendar use
+  the same one. After `Retry` the focus stays where the error was. Pagination errors
+  stay below the loaded sheet so rows remain interactive.
 - **Filters.** View filter selects (`Area`, `Tag`, `Type`) are `40px` tall on phones and
   `32px` on desktop. They are all equally wide: `160px` on desktop, and sharing the line on
   phones, so a long name cannot stretch one. On Today they stand at the right end of the
@@ -268,7 +268,7 @@ Chips and counts are fully round.
   so it leads clearly in light and dark without outshining `+ New entry`. On phones, Today
   and All collapse the selects behind a `Filters` toggle that counts the active ones, so the
   entries start higher; All keeps Search and status pills visible.
-- **Calendar.** Week, Month, and the phone day list reuse `surface-sheet` cards (`rounded-xl`, `border`) with Today's `folder-fixed` and `folder-planned` colors and SVG BuJo bullets (`EntryBulletIcon`). Fixed and Planned stay distinct without color through explicit `Fixed` and `Planned` headers/tabs and full borders (solid `folder-fixed` for Fixed, dashed `input` for Planned); in Month cells a dashed divider also separates them. Week uses CSS subgrid across all seven columns so the `Fixed` and `Planned` bands align horizontally regardless of day density, with the `Any day` rail on `card` beside the board (or above it when narrow). On the desktop header, the `Week | Month` toggle and `< Today >` stepper sit in grouped `surface-sheet` pills; the active range uses `tint` with a `primary/40` ring. Today is a filled `primary` circle (`aria-current="date"`), another selected day uses a `tint` circle, and days outside the month recede (`muted/50` in light, `card` in dark). Month caps cells at three entries and opens crowded days in a `surface-sheet` modal. The phone shows a compact Month card with indicator dots (`destructive` for active Deadlines, `primary` for entries) above mini `Fixed` and `Planned` folder sections (`folder-fixed` / `folder-planned` tab with count and frame) and `Any day`. Loading shows layout-matched `role="status"` skeletons, and load or drag-move errors use soft `destructive` `Alert` banners (`role="alert"`) with `Retry` or `Dismiss`.
+- **Calendar.** Week, Month, and the phone day list reuse `surface-sheet` cards (`rounded-xl`, `border`) with Today's `folder-fixed` and `folder-planned` colors and SVG BuJo bullets (`EntryBulletIcon`). Fixed and Planned stay distinct without color through explicit `Fixed` and `Planned` headers/tabs and full borders (solid `folder-fixed` for Fixed, dashed `input` for Planned); in Month cells a dashed divider also separates them. Week uses CSS subgrid across all seven columns so the `Fixed` and `Planned` bands align horizontally regardless of day density, with the `Any day` rail on `card` beside the board (or above it when narrow). Entry titles wrap in full; on the narrow board, words of ten letters or more hyphenate. On the desktop header, the `Week | Month` toggle and `< Today >` stepper sit in grouped `surface-sheet` pills; the active range uses `tint` with a `primary/40` ring. Today is a filled `primary` circle (`aria-current="date"`), another selected day uses a `tint` circle, and days outside the month recede (`muted/50` in light, `card` in dark). Month caps cells at three entries and opens crowded days in a `surface-sheet` modal. The phone shows a compact Month card with indicator dots (`destructive` for active Deadlines, `primary` for entries) above mini `Fixed` and `Planned` folder sections (`folder-fixed` / `folder-planned` tab with count and frame) and `Any day`. Loading shows layout-matched `role="status"` skeletons, and load or drag-move errors use soft `destructive` `Alert` banners (`role="alert"`) with `Retry` or `Dismiss`.
 - **Focus.** A 2px ring, 2px away from the control.
 - **Icons.** Lucide lines. In navigation, a filled copy sits under the lines, so the fill
   never covers inner details. All and More have no fill. Today is `sun`, Inbox `inbox`,

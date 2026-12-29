@@ -15,7 +15,7 @@ function StalePage() {
       view="stale"
       search={Route.useSearch()}
       today={today}
-      subtitle="Open tasks and events more than 7 days overdue. Re-date or drop them."
+      subtitle="Open tasks and events more than 7 days overdue. Re‑date or drop them."
       errorMessage="Could not load Stale entries."
       emptyMessage="No stale entries."
       emptyHint="Everything overdue is within 7 days."
