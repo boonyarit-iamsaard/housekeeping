@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Entry } from "@/core/api/generated/types.gen";
+import { getApiErrorMessage } from "@/core/api/http";
 import { useUpdateEntryMutation } from "./queries";
 import { useUndo } from "./use-undo";
 
@@ -22,8 +23,7 @@ export function useMoveCalendarEntry(data: readonly Entry[] | undefined) {
       const updated = await updateMutation.mutateAsync({ id: entry.id, body: { date } });
       showEntryUndo({ entry, next: updated });
     } catch (error: unknown) {
-      const reason = error instanceof Error ? error.message : "Try again.";
-      setMoveError(`Could not move "${entry.title}": ${reason}`);
+      setMoveError(getApiErrorMessage(error, `Could not move "${entry.title}". Please try again.`));
     } finally {
       setPendingMoves((current) => {
         const next = new Map(current);

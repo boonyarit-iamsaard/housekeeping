@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Folder } from "@/components/ui/folder";
 import { Input } from "@/components/ui/input";
 import type { Area } from "@/core/api/generated/types.gen";
+import { getApiErrorMessage } from "@/core/api/http";
 import { cn } from "@/core/ui/cn";
 import {
   useAreasQuery,
@@ -55,7 +56,7 @@ function AreasPage() {
       await createMutation.mutateAsync({ name: newName.trim() });
       setNewName("");
     } catch (err: unknown) {
-      setCreateError(err instanceof Error ? err.message : "Could not create area.");
+      setCreateError(getApiErrorMessage(err, "Could not add this area. Please try again."));
     }
     if (isFocusFree(form)) {
       newNameRef.current?.focus();
@@ -281,7 +282,7 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
       setLastAction(isFocusFree(row) ? "rename" : null);
       setAction(null);
     } catch (err: unknown) {
-      setRowError(err instanceof Error ? err.message : "Could not rename area.");
+      setRowError(getApiErrorMessage(err, "Could not rename this area. Please try again."));
     }
   }
 
@@ -292,7 +293,7 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
       const result = await deleteMutation.mutateAsync(area.id);
       onDeleted({ reassignedCount: result.reassignedCount, takesFocus: isFocusFree(row) });
     } catch (err: unknown) {
-      setRowError(err instanceof Error ? err.message : "Could not delete area.");
+      setRowError(getApiErrorMessage(err, "Could not delete this area. Please try again."));
     }
   }
 

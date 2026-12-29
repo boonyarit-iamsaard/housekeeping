@@ -94,7 +94,9 @@ test("a failed save keeps the Title, and retrying adds the Entry once", async ({
   const dialog = page.getByRole("dialog", { name: /^Add to / });
   await dialog.getByLabel("Entry title").fill("Call the bank");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog.locator(".text-destructive")).toBeVisible();
+  const alert = dialog.getByRole("alert");
+  await expect(alert).toContainText("Could not save this entry. Please try again.");
+  await expect(alert).not.toContainText("Failed to fetch");
   await expect(dialog.getByLabel("Entry title")).toHaveValue("Call the bank");
 
   await dialog.getByRole("button", { name: "Add", exact: true }).click();

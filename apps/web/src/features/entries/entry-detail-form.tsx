@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import type { Entry, EntryStatus, EntryType } from "@/core/api/generated/types.gen";
+import { getApiErrorMessage } from "@/core/api/http";
 import { cn } from "@/core/ui/cn";
 import type { DateDraftPrecision } from "./date-draft";
 import {
@@ -118,7 +119,9 @@ export function EntryDetailForm({
       showEntryUndo({ entry, next: updated });
       onSaved();
     } catch (error: unknown) {
-      onChangeErrorMessage(error instanceof Error ? error.message : "Could not update entry.");
+      onChangeErrorMessage(
+        getApiErrorMessage(error, "Could not save your changes. Please try again."),
+      );
     }
   }
 
@@ -142,7 +145,9 @@ export function EntryDetailForm({
       showEntryUndo({ entry, next: updated });
       onSaved();
     } catch (error: unknown) {
-      onChangeErrorMessage(error instanceof Error ? error.message : "Could not update entry.");
+      onChangeErrorMessage(
+        getApiErrorMessage(error, "Could not save your changes. Please try again."),
+      );
     }
   }
 
@@ -163,7 +168,9 @@ export function EntryDetailForm({
       showEntryUndo({ entry, next: updated });
       onSaved();
     } catch (error: unknown) {
-      onChangeErrorMessage(error instanceof Error ? error.message : "Could not update entry.");
+      onChangeErrorMessage(
+        getApiErrorMessage(error, "Could not save your changes. Please try again."),
+      );
     }
   }
 
@@ -174,7 +181,9 @@ export function EntryDetailForm({
       clearUndoForEntry(entry.id);
       onDeleted();
     } catch (error: unknown) {
-      onChangeErrorMessage(error instanceof Error ? error.message : "Could not delete entry.");
+      onChangeErrorMessage(
+        getApiErrorMessage(error, "Could not delete this entry. Please try again."),
+      );
     }
   }
 

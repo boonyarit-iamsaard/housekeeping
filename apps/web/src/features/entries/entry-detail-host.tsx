@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { Entry } from "@/core/api/generated/types.gen";
+import { getApiErrorMessage } from "@/core/api/http";
 import { useEscapeLayer } from "@/core/ui/escape-stack";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
 import { useMediaQuery } from "@/core/ui/use-media-query";
@@ -204,7 +205,9 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
           <div className="space-y-3">
             <Alert>
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              <span>{error.message}</span>
+              <span>
+                {getApiErrorMessage(error, "Could not load this entry. Please try again.")}
+              </span>
             </Alert>
             <div className="flex gap-2">
               <Button type="button" size="sm" onClick={() => refetch()}>

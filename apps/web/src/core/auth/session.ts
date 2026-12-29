@@ -13,7 +13,7 @@ export function sessionQuery() {
     queryFn: async (): Promise<Session | null> => {
       const { data, error } = await authClient.getSession();
       if (error) {
-        throw new Error(error.message ?? error.statusText);
+        throw new Error("Could not check your session.");
       }
       return data;
     },

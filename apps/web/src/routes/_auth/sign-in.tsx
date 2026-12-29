@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/core/auth/client";
+import { getAuthErrorMessage } from "@/core/auth/error-message";
 import { resetSessionCache } from "@/core/auth/session";
 
 export const Route = createFileRoute("/_auth/sign-in")({
@@ -31,13 +32,13 @@ function SignInPage() {
     try {
       const { error } = await authClient.signIn.email({ email, password });
       if (error) {
-        setErrorMessage(error.message ?? error.statusText ?? "Sign in failed.");
+        setErrorMessage(getAuthErrorMessage(error, "Could not sign you in. Please try again."));
         return;
       }
       resetSessionCache(queryClient);
       await navigate({ to: "/today", replace: true });
     } catch {
-      setErrorMessage("Could not reach the server. Please try again.");
+      setErrorMessage("Could not reach the server to sign you in. Please try again.");
     } finally {
       setSubmitting(false);
     }

@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/core/auth/client";
+import { getAuthErrorMessage } from "@/core/auth/error-message";
 import { resetSessionCache } from "@/core/auth/session";
 import { cn } from "@/core/ui/cn";
 
@@ -65,13 +66,15 @@ function SignUpPage() {
     try {
       const { error } = await authClient.signUp.email({ name, email, password });
       if (error) {
-        setErrorMessage(error.message ?? error.statusText ?? "Sign up failed.");
+        setErrorMessage(
+          getAuthErrorMessage(error, "Could not create your account. Please try again."),
+        );
         return;
       }
       resetSessionCache(queryClient);
       await navigate({ to: "/today", replace: true });
     } catch {
-      setErrorMessage("Could not reach the server. Please try again.");
+      setErrorMessage("Could not reach the server to create your account. Please try again.");
     } finally {
       setSubmitting(false);
     }
