@@ -157,7 +157,7 @@ function TodayRow({ entry, folder, today, selection, isOpen, onOpen }: Readonly<
           aria-description={describeEntryKind(entry)}
           onClick={onOpen}
           className={cn(
-            "min-w-0 flex-1 truncate rounded-sm text-left text-base/7 after:absolute after:inset-0 md:basis-52 md:py-1 hover-only:basis-0",
+            "min-w-0 truncate rounded-sm text-left text-base/7 after:absolute after:inset-0 md:flex-1 md:basis-52 md:py-1 hover-only:md:basis-0",
             isOpen ? "font-bold" : "font-medium",
             folder === "done" && "text-muted-foreground line-through",
           )}
@@ -165,24 +165,28 @@ function TodayRow({ entry, folder, today, selection, isOpen, onOpen }: Readonly<
           {entry.title}
         </button>
 
-        <TodayDetail entry={entry} folder={folder} today={today} className="pb-0.5 md:hidden" />
+        {selection === undefined ? (
+          <TodayDetail entry={entry} folder={folder} today={today} className="pb-0.5" />
+        ) : null}
       </div>
 
       <div className="relative ml-auto flex shrink-0 items-center bg-inherit pl-1 md:gap-2 md:pl-3">
         {selection === undefined ? null : (
-          <div
-            className={cn(
-              "relative z-10 has-aria-expanded:z-50",
-              "hover-only:absolute hover-only:inset-y-0 hover-only:right-full hover-only:flex hover-only:w-max hover-only:items-center hover-only:bg-inherit hover-only:pl-2 hover-only:opacity-0",
-              // Compact in a narrow list, so they leave more of the title in sight.
-              "hover-only:@max-4xl:[&_button[title]]:p-1 hover-only:@max-4xl:*:gap-0",
-              "hover-only:group-hover/row:opacity-100 hover-only:focus-within:opacity-100 hover-only:has-aria-expanded:opacity-100",
-            )}
-          >
-            <EntryRowActions entry={entry} isPending={isPending} onPatch={applyRowPatch} />
-          </div>
+          <>
+            <div
+              className={cn(
+                "relative z-10 has-aria-expanded:z-50",
+                "hover-only:absolute hover-only:inset-y-0 hover-only:right-full hover-only:flex hover-only:w-max hover-only:items-center hover-only:bg-inherit hover-only:pl-2 hover-only:opacity-0",
+                // Compact in a narrow list, so they leave more of the title in sight.
+                "hover-only:@max-4xl:[&_button[title]]:p-1 hover-only:@max-4xl:*:gap-0",
+                "hover-only:group-hover/row:opacity-100 hover-only:focus-within:opacity-100 hover-only:has-aria-expanded:opacity-100",
+              )}
+            >
+              <EntryRowActions entry={entry} isPending={isPending} onPatch={applyRowPatch} />
+            </div>
+            <TodayDetail entry={entry} folder={folder} today={today} />
+          </>
         )}
-        <TodayDetail entry={entry} folder={folder} today={today} className="max-md:hidden" />
         {selection === undefined ? (
           <div className="relative z-10 -ml-1 shrink-0 md:hidden">
             <EntryRowActionsSheet entry={entry} isPending={isPending} onPatch={applyRowPatch} />
