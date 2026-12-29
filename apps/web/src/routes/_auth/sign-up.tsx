@@ -12,6 +12,7 @@ import { authClient } from "@/core/auth/client";
 import { getAuthErrorMessage } from "@/core/auth/error-message";
 import { resetSessionCache } from "@/core/auth/session";
 import { cn } from "@/core/ui/cn";
+import { useDocumentTitle } from "@/core/ui/document-title";
 
 export const Route = createFileRoute("/_auth/sign-up")({
   component: SignUpPage,
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/_auth/sign-up")({
 
 function SignUpPage() {
   const { queryClient, signUpStatus } = Route.useRouteContext();
+  useDocumentTitle(signUpStatus === "closed" ? "Sign up closed" : "Create account");
   const navigate = useNavigate();
   const router = useRouter();
   const contentRef = useRef<HTMLDivElement>(null);

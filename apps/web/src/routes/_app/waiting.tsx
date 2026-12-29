@@ -16,7 +16,7 @@ function WaitingPage() {
       quickCapture={{
         defaultDate: null,
         defaultStatus: "waiting",
-        placeholder: "Add a waiting entry...",
+        placeholder: "Add a waiting entry…",
       }}
       errorMessage="Could not load Waiting entries."
       emptyMessage="Nothing waiting right now."

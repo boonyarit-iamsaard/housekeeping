@@ -30,7 +30,10 @@ test("desktop daily loop: capture, Inbox badge, quick re-date, detail edit, Done
   await openView(mainNav, "Inbox");
   await expect(page.getByText("Read architecture notes")).toBeVisible();
   await page.getByRole("button", { name: "Re-date Read architecture notes" }).click();
-  await page.getByRole("menuitem", { name: "Today" }).click();
+  await page
+    .getByRole("group", { name: "Date options" })
+    .getByRole("button", { name: "Today", exact: true })
+    .click();
   await expect(page.getByText("Read architecture notes", { exact: true })).toBeHidden();
   await expect(page.getByLabel("1 in Inbox")).toHaveCount(0);
 
@@ -71,7 +74,7 @@ test("mobile daily loop: bottom bar badge, FAB capture, and detail bottom sheet"
   await signUpToToday(page, { prefix: "daily", name: "Daily Owner" });
 
   // Floating + button on Today pre-fills Today; removing its chip captures to Inbox.
-  await page.getByRole("button", { name: "Capture entry" }).click();
+  await page.getByRole("button", { name: "New entry" }).click();
   const dialog = page.getByRole("dialog", { name: "Add to Today" });
   await dialog.getByRole("button", { name: /^Don't add to / }).click();
   await expect(dialog.getByText("Adds to Inbox", { exact: true })).toBeVisible();

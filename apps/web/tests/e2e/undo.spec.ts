@@ -24,7 +24,10 @@ test("row status and quick re-date changes can be undone", async ({ page }) => {
 
   // Quick re-date to Tomorrow -> Undo restores today's date.
   await page.getByRole("button", { name: "Re-date Water plants" }).click();
-  await page.getByRole("menuitem", { name: "Tomorrow" }).click();
+  await page
+    .getByRole("group", { name: "Date options" })
+    .getByRole("button", { name: "Tomorrow" })
+    .click();
   await expect(todayList.getByText("Water plants")).toBeHidden();
   await expect(statusToast).toContainText('Updated date for "Water plants"');
   await statusToast.getByRole("button", { name: "Undo" }).click();

@@ -99,7 +99,9 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await detail.getByRole("button", { name: "Month", exact: true }).click();
   await chooseDate(detail.getByRole("button", { name: /^Date:/ }), futureYearMonth);
   await detail.getByRole("button", { name: "Save" }).click();
-  await expect(detail).toBeHidden();
+  await expect(
+    page.getByRole("table", { name: "Inbox entries" }).getByText("Sabbatical planning"),
+  ).toBeHidden();
 
   // Return to Future Log and jump to the future year section.
   await openView(mainNav, "Future Log");
@@ -199,9 +201,9 @@ test("stacked Escape dismisses only the topmost overlay across Future Log, detai
 
   // Open QuickDatePopover on top of inline month capture; Escape closes only the popover.
   await targetSection.getByRole("button", { name: "Re-date Stacked escape entry" }).click();
-  await expect(targetSection.getByRole("menu")).toBeVisible();
+  await expect(targetSection.getByRole("group", { name: "Date options" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(targetSection.getByRole("menu")).toBeHidden();
+  await expect(targetSection.getByRole("group", { name: "Date options" })).toBeHidden();
   await expect(targetSection.getByRole("button", { name: "Cancel" })).toBeVisible();
 
   // Next Escape closes the inline month capture itself.

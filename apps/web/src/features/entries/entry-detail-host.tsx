@@ -216,7 +216,7 @@ export function EntryDetailHost({ entryId, onClose, onAdvance }: Readonly<EntryD
           </button>
         </div>
 
-        {isLoading ? <p className="text-sm text-muted-foreground">Loading entry...</p> : null}
+        {isLoading ? <p className="text-sm text-muted-foreground">Loading entry…</p> : null}
 
         {error && isEntryNotFoundProblem(error) ? (
           <div className="space-y-3">

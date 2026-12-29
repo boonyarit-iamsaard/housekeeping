@@ -106,7 +106,10 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeVisible();
   await expect(page.getByText("14:30")).toBeVisible();
   await page.getByRole("button", { name: "Re-date Cleared chip inbox note" }).click();
-  await page.getByRole("menuitem", { name: "Clear (Inbox)" }).click();
+  await page
+    .getByRole("group", { name: "Date options" })
+    .getByRole("button", { name: "Clear (Inbox)" })
+    .click();
   await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeHidden();
 
   await openView(mainNav, "Inbox");
@@ -158,7 +161,7 @@ test("mobile weekly reset: More menu badge, navigation links, and 1-tap Drop", a
   const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
   const moreButton = mobileNav.getByRole("button", { name: /More/ });
   await expect(moreButton).toBeVisible();
-  await expect(mobileNav.getByLabel("1 Stale")).toBeVisible();
+  await expect(mobileNav.getByRole("button", { name: "More, 1 Stale" })).toBeVisible();
 
   // Open More sheet, verify Escape closes it, then reopen and verify all review/archive links.
   await moreButton.click();

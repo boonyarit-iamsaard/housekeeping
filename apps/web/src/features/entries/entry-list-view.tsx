@@ -3,6 +3,7 @@ import { ArrowUpDown } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { PageIntro } from "@/components/ui/page-intro";
+import { useReportPageHeadingCount } from "@/core/ui/page-heading-count";
 import { getLocalToday } from "./dates";
 import { EntryResults } from "./entry-results";
 import type { EntryView } from "./queries";
@@ -69,6 +70,9 @@ export function EntryListView({
     isFetchingNextPage,
     fetchNextPage,
   } = query;
+  useReportPageHeadingCount(
+    !isLoading && error === null ? { count: entries.length, hasMore: hasNextPage } : null,
+  );
 
   useEffect(() => {
     setActiveQueue({

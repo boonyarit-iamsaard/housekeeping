@@ -302,8 +302,8 @@ Chips and counts are fully round.
   so focus rings and 44px bullet hit areas are not clipped; first and last rows carry the
   rounded corners instead. While at least one entry is selected on desktop, `BulkActions`
   floats at the bottom of the window over the list column (`surface-sheet`, `rounded-xl`,
-  `border`, shadow, `sheet-enter`), with a divider before `Set date` and exact `Done`,
-  `Waiting`, `Someday`, `Dropped`, and `Set date` labels, on one line; their icons show from
+  `border`, shadow, `sheet-enter`), with a divider before `Re-date` and exact `Done`,
+  `Waiting`, `Someday`, `Dropped`, and `Re-date` labels, on one line; their icons show from
   a 600px bar. On Today it holds select-all; tables keep theirs in the header. With nothing
   selected, no bar shows and no space is reserved for it, including in loading skeletons.
   The undo message stacks above the bar, and the list and `scroll-padding-block` keep
@@ -354,7 +354,16 @@ Chips and counts are fully round.
 - **Navigation.** The current view has a lilac box, dark bold text and the active icon
   fill, in the sidebar, bottom bar and More sheet. More is marked when the current view is
   inside it. Inbox and Stale show their counts in round badges. In dark, the
-  Inbox badge swaps its colors on the lilac box, where it would vanish.
+  Inbox badge swaps its colors on the lilac box, where it would vanish. On phones, the More
+  button's accessible name includes its badge count (such as `More, 2 Stale`). A skip link
+  (`Skip to main content`) is the first focus stop and moves focus to `<main>`. Each page
+  sets its own browser tab title as `<Page> · Housekeeping`. Inbox, Waiting, Someday, Stale,
+  and All show their loaded entry count beside the heading, with a plus sign while more
+  entries can be loaded.
+- **Copy and actions.** Every confirmation puts `Cancel` before the primary or destructive
+  action, Areas included. `New entry` opens capture on both desktop and phones, `Add`
+  submits every add box, and `Re-date` replaces `Set date` everywhere. Counts use correct
+  plurals, and unfinished placeholders and pending labels use `…` instead of `...`.
 - **Motion.** Color changes fade and sheets rise over 220ms. With reduced motion on,
   nothing animates.
 

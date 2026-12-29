@@ -72,22 +72,15 @@ function DatePresetMenu({ today, variant, onSelect }: Readonly<DatePresetMenuPro
   ];
 
   return (
-    <div role="menu" className={isDetail ? "grid grid-cols-2 gap-1" : "sm:w-36"}>
+    <div className={isDetail ? "grid grid-cols-2 gap-1" : "sm:w-36"}>
       {presets.map(({ label, date }) => (
-        <button
-          key={label}
-          type="button"
-          role="menuitem"
-          onClick={() => onSelect(date)}
-          className={PRESET_CLASS}
-        >
+        <button key={label} type="button" onClick={() => onSelect(date)} className={PRESET_CLASS}>
           {label}
         </button>
       ))}
       {variant === "bulk" ? null : (
         <button
           type="button"
-          role="menuitem"
           onClick={() => onSelect(null)}
           className={cn(
             PRESET_CLASS,
@@ -271,7 +264,7 @@ export function QuickDatePopover({
         ref={triggerRef}
         type="button"
         title={isBulk ? undefined : "Re-date"}
-        aria-label={isBulk ? `Set date of ${entryTitle}` : `Re-date ${entryTitle}`}
+        aria-label={`Re-date ${entryTitle}`}
         aria-expanded={open}
         disabled={disabled}
         onClick={toggleMenu}
@@ -283,7 +276,7 @@ export function QuickDatePopover({
         )}
       >
         <CalendarIcon className={isBulk ? "size-3.5 @max-[37.5rem]:hidden" : "size-4"} />
-        {isBulk ? "Set date" : null}
+        {isBulk ? "Re-date" : null}
       </button>
 
       {open ? (

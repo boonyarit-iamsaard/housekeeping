@@ -30,14 +30,14 @@ export async function signUpToToday(
 
 // Content only that view shows. The address and heading change while the old view is still on screen.
 const VIEW_CONTENT = {
-  Today: (page: Page) => page.getByPlaceholder("Add a task for today..."),
-  Inbox: (page: Page) => page.getByPlaceholder("Capture a fleeting thought..."),
+  Today: (page: Page) => page.getByPlaceholder("Add a task for today…"),
+  Inbox: (page: Page) => page.getByPlaceholder("Capture a fleeting thought…"),
   Calendar: (page: Page) => page.getByRole("button", { name: /^Previous (week|month)$/ }),
   "Future Log": (page: Page) => page.getByRole("navigation", { name: "Jump to year" }),
-  Waiting: (page: Page) => page.getByPlaceholder("Add a waiting entry..."),
-  Someday: (page: Page) => page.getByPlaceholder("Add a someday idea..."),
+  Waiting: (page: Page) => page.getByPlaceholder("Add a waiting entry…"),
+  Someday: (page: Page) => page.getByPlaceholder("Add a someday idea…"),
   Stale: (page: Page) => page.getByText("Open tasks and events more than 7 days overdue"),
-  All: (page: Page) => page.getByPlaceholder("Search title and body..."),
+  All: (page: Page) => page.getByPlaceholder("Search title and body…"),
   Areas: (page: Page) => page.getByLabel("New area name"),
 };
 

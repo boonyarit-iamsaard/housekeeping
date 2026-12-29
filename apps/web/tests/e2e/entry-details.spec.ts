@@ -165,7 +165,7 @@ for (const { label, width, height, role } of [
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
 
-    await options.getByRole("menuitem", { name: "Tomorrow" }).click();
+    await options.getByRole("button", { name: "Tomorrow" }).click();
     await expect(detail).toHaveCount(0);
     await expect(page.getByRole("status")).toContainText('Updated date for "Pay electricity bill"');
   });
@@ -459,7 +459,7 @@ test("entry details actions save unsaved edits in one request, keep edits on inv
   await docked.getByRole("button", { name: /^Re-date/ }).click();
   await page
     .getByRole("group", { name: "Date options" })
-    .getByRole("menuitem", { name: "Tomorrow" })
+    .getByRole("button", { name: "Tomorrow", exact: true })
     .click();
   await expect(docked).toHaveCount(0);
   expect(patches.at(-1)?.body).toMatchObject({ title: "Redated title" });

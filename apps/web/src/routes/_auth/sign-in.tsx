@@ -10,12 +10,14 @@ import { Label } from "@/components/ui/label";
 import { authClient } from "@/core/auth/client";
 import { getAuthErrorMessage } from "@/core/auth/error-message";
 import { resetSessionCache } from "@/core/auth/session";
+import { useDocumentTitle } from "@/core/ui/document-title";
 
 export const Route = createFileRoute("/_auth/sign-in")({
   component: SignInPage,
 });
 
 function SignInPage() {
+  useDocumentTitle("Sign in");
   const { queryClient, signUpStatus } = Route.useRouteContext();
   const navigate = useNavigate();
 
@@ -45,7 +47,7 @@ function SignInPage() {
   }
 
   return (
-    <AuthFolder title="Sign in" description="Access your Housekeeping workspace." side="left">
+    <AuthFolder title="Sign in" description="Sign in to your Housekeeping account." side="left">
       <form onSubmit={handleSubmit} className="space-y-4">
         {errorMessage ? (
           <Alert>

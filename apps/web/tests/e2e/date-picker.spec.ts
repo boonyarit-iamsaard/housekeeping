@@ -155,11 +155,11 @@ test("the re-date menu saves presets at once and a picked day or month on Apply"
   await pickDate(options.getByLabel("Custom date"), "2026-05-02");
   // Picking only chooses; the menu waits for Apply.
   await expectChosen(options.getByLabel("Custom date"), "2026-05-02");
-  await expect(row.getByText("Apr 29")).toBeVisible();
+  await expect(row.getByRole("cell", { name: "Apr 29" })).toBeVisible();
   await options.getByRole("button", { name: "Apply" }).click();
   await expect(options).toBeHidden();
-  await expect(row.getByText("May 2")).toBeVisible();
-  await expect(row.getByText("09:30")).toBeVisible();
+  await expect(row.getByRole("cell", { name: "May 2" })).toBeVisible();
+  await expect(row.getByRole("cell", { name: "09:30" })).toBeVisible();
 
   await reDate.click();
   const precision = options.getByRole("group", { name: "Date precision" });
@@ -174,10 +174,10 @@ test("the re-date menu saves presets at once and a picked day or month on Apply"
   );
   await pickDate(options.getByLabel("Custom month"), "2027-11");
   await options.getByRole("button", { name: "Apply" }).click();
-  await expect(row.getByText("Nov 2027")).toBeVisible();
+  await expect(row.getByRole("cell", { name: "Nov 2027" })).toBeVisible();
 
   await reDate.click();
-  await options.getByRole("menuitem", { name: "Tomorrow" }).click();
+  await options.getByRole("button", { name: "Tomorrow", exact: true }).click();
   await expect(options).toBeHidden();
-  await expect(row.getByText("Apr 30")).toBeVisible();
+  await expect(row.getByRole("cell", { name: "Apr 30" })).toBeVisible();
 });
