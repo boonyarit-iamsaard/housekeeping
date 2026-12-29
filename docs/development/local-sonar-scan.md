@@ -75,15 +75,18 @@ The same note describes a separate `tsconfig.sonar.json` as the workaround.
 
 ## Resource cost
 
-Measured on 2026-12-27 on native Windows (24 GB of memory, 16 threads) with the
-image and `~/.sonar/cache` already downloaded, in two scans run alone:
+Measured on native Windows (24 GB of memory, 16 threads) with the image and
+`~/.sonar/cache` already downloaded, in scans run alone. The times are from four
+scans on 2026-12-29, the rest from two on 2026-12-27:
 
-| Measure                                     | Result            |
-| ------------------------------------------- | ----------------- |
-| Time                                        | 2.5 and 3 minutes |
-| Free host memory used at peak               | 5.3 and 3.2 GB    |
-| Docker VM memory at peak, with PostgreSQL's | 2.7 of 3.8 GB     |
-| Disk, for the image                         | 2.4 GB            |
+| Measure                                     | Result         |
+| ------------------------------------------- | -------------- |
+| Time                                        | 1m23s to 2m26s |
+| Free host memory used at peak               | 5.3 and 3.2 GB |
+| Docker VM memory at peak, with PostgreSQL's | 2.7 of 3.8 GB  |
+| Disk, for the image                         | 2.4 GB         |
+
+Each scan prints its total time when it ends, unless you interrupt it.
 
 That leaves no room for a test suite, a build, or a second scan beside it. The
 first scan on a machine takes longer because it downloads the image, the Java
