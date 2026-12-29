@@ -15,6 +15,9 @@ strictDepBuilds: true
 # 3 days. For an urgent advisory, exempt the one fixed package through
 # minimumReleaseAgeExclude instead of lowering this.
 minimumReleaseAge: 4320
+# Remove from 2026-12-30 18:30 UTC, when this release is 3 days old.
+minimumReleaseAgeExclude:
+  - node-forge@1.5.0
 
 # Judge only the last 30 days: older releases often predate provenance.
 trustPolicy: no-downgrade
@@ -32,8 +35,9 @@ overrides:
   "micromark-extension-math>katex": 0.18.10
   # GHSA-26pv-57r2-4g6r. Remove once @sonar/scan accepts axios 1.22.
   "@sonar/scan>axios": 1.22.0
-  # GHSA-w73w-hhm4-q25p. Remove once @sonar/scan accepts node-forge 1.4.4+.
-  "@sonar/scan>node-forge": 1.4.5
+  # GHSA-9qhm-wq3j-j774, GHSA-q5xr-2c22-5qfr, GHSA-j9p8-jr9h-jf4f, GHSA-v27q-xm59-5w47.
+  # Remove once @sonar/scan accepts node-forge 1.5.0+.
+  "@sonar/scan>node-forge": 1.5.0
   # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f.
   cross-spawn: "^7.1.1"
   # GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh.
