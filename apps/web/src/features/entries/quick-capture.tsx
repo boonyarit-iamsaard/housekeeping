@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { AlertCircle, Calendar, Plus, X } from "lucide-react";
-import type { SubmitEvent } from "react";
+import type { ReactNode, SubmitEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,8 @@ export interface QuickCaptureProps {
   placeholder: string;
   autoFocus?: boolean;
   onCreated?: () => void;
+  /** The view's filter controls, which share the chips' line to save height. */
+  filterControls?: ReactNode;
 }
 
 export function QuickCapture({
@@ -33,6 +35,7 @@ export function QuickCapture({
   placeholder,
   autoFocus = false,
   onCreated,
+  filterControls,
 }: Readonly<QuickCaptureProps>) {
   const [title, setTitle] = useState("");
   const [activeDate, setActiveDate] = useState<string | null>(defaultDate);
@@ -211,6 +214,8 @@ export function QuickCapture({
             onClear={handleClearTag}
           />
         ) : null}
+
+        {filterControls ? <div className="ml-auto">{filterControls}</div> : null}
       </div>
 
       {errorMessage ? (

@@ -23,7 +23,6 @@ export function SelectAllCheckbox({
       checked={checked}
       disabled={disabled}
       onChange={onChange}
-      className="size-4"
     />
   );
 }

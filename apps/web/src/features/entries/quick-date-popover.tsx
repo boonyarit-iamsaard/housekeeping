@@ -270,7 +270,7 @@ export function QuickDatePopover({
   }
 
   return (
-    <div ref={popoverRef} className="[anchor-scope:--date-menu]">
+    <div ref={popoverRef} className="flex [anchor-scope:--date-menu]">
       <button
         ref={triggerRef}
         type="button"

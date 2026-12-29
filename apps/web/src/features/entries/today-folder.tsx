@@ -138,7 +138,6 @@ function TodayRow({ entry, folder, today, selection, isOpen, onOpen }: Readonly<
             checked={isChecked}
             disabled={selection.isCheckDisabled(entry.id)}
             onChange={() => selection.toggle(entry)}
-            className="size-4"
           />
         </label>
       )}
@@ -168,7 +167,7 @@ function TodayRow({ entry, folder, today, selection, isOpen, onOpen }: Readonly<
           <div
             className={cn(
               "relative z-10 has-aria-expanded:z-50",
-              "hover-only:absolute hover-only:inset-y-0 hover-only:right-full hover-only:flex hover-only:items-center hover-only:bg-inherit hover-only:pl-2 hover-only:opacity-0",
+              "hover-only:absolute hover-only:inset-y-0 hover-only:right-full hover-only:flex hover-only:w-max hover-only:items-center hover-only:bg-inherit hover-only:pl-2 hover-only:opacity-0",
               // Compact in a narrow list, so they leave more of the title in sight.
               "hover-only:@max-4xl:[&_button[title]]:p-1 hover-only:@max-4xl:*:gap-0",
               "hover-only:group-hover/row:opacity-100 hover-only:focus-within:opacity-100 hover-only:has-aria-expanded:opacity-100",

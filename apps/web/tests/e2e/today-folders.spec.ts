@@ -150,6 +150,61 @@ test("one selection spans the folders for a bulk change", async ({ page }) => {
   await expect(bar).toContainText("7 selected");
 });
 
+test("Today never scrolls sideways, and row actions leave each row's detail readable", async ({
+  page,
+}) => {
+  await openToday(page, MIXED_ENTRIES);
+  for (const { width, docked } of [
+    { width: 768, docked: false },
+    { width: 1280, docked: false },
+    { width: 1280, docked: true },
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (docked) {
+      await page.getByRole("button", { name: "Draft memo", exact: true }).click();
+      await expect(page.getByRole("complementary", { name: "Entry details" })).toBeVisible();
+    }
+    await expect(row(page, "Design review")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+
+    for (const [title, detail] of [
+      ["Design review", "10:30"],
+      ["Pantry idea", "Note"],
+    ] as const) {
+      const drop = page.getByRole("button", { name: `Drop ${title}` });
+      await drop.focus();
+      const dropBox = await drop.boundingBox();
+      const detailBox = await row(page, title).getByText(detail, { exact: true }).boundingBox();
+      if (dropBox === null || detailBox === null) {
+        throw new Error(`The actions or the detail of ${title} are not on screen`);
+      }
+      expect(dropBox.x + dropBox.width).toBeLessThanOrEqual(detailBox.x);
+    }
+  }
+});
+
+test("phones keep Today's filters behind a button that counts the active ones", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openToday(page, MIXED_ENTRIES);
+  const area = page.getByLabel("Filter by area");
+  await expect(folderTitles(page, "Planned")).toHaveCount(3);
+  await expect(area).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await area.selectOption({ label: "Work" });
+  await expect(page.getByText("No entries match your filters.")).toBeVisible();
+  const toggle = page.getByRole("button", { name: "Filters (1)" });
+  await toggle.click();
+  await expect(area).toHaveCount(0);
+  await toggle.click();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(folderTitles(page, "Planned")).toHaveCount(3);
+});
+
 test.describe("with a touch screen", () => {
   test.use({ hasTouch: true });
 

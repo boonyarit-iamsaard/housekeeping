@@ -69,8 +69,8 @@ export function EntryListView({
 
   return (
     <div>
-      <div className="space-y-4 border-b px-4 pb-4 md:px-6 md:pt-4">
-        <p className="text-sm text-muted-foreground">{subtitle}</p>
+      <div className="space-y-4 border-b px-3 pb-4 md:px-6 md:pt-4">
+        <p className="text-sm text-muted-foreground max-md:px-1">{subtitle}</p>
 
         {quickCapture ? (
           <QuickCapture

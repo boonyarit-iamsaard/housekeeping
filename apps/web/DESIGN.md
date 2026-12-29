@@ -46,6 +46,7 @@ Text meets 4.5:1 contrast. Control borders and focus rings meet 3:1.
 | Planned folder              | `folder-planned`         | `#ddd2f4` | `#7a67a2` |
 | Done today folder           | `folder-done`            | `#e4e1ea` | `#4c4757` |
 | Text on a folder tab        | `folder-foreground`      | `#29233a` | `#ffffff` |
+| Behind a sheet or dialog    | `scrim`                  | 40% black | 40% black |
 
 The folder tokens color every folder. The Stale count shares the overdue one in light;
 in dark it uses `destructive`.
@@ -61,6 +62,10 @@ in dark it uses `destructive`.
 - **Destructive, muted fill.** The pictures gave no value, so these were chosen to fit.
 - **Stale count, dark.** Was `#f9d3d8`. It uses `destructive`, so late things share one red
   and no extra token is needed.
+- **Start of Today's folders.** The pictures start the first folder at 203px on phones and
+  176px on desktop. The app starts it about 65px and 110px lower, because it also has the
+  date chip, the filters and, on desktop, the bulk actions bar. The chip and the filters
+  share one line to keep that small.
 
 ## Typography
 
@@ -102,6 +107,8 @@ with a title such as `เรื่องปั๊มน้ำรั่วที�
 The phone layout runs below 768px, with a bottom bar and sheets. From 768px up there is a
 208px sidebar, and Entry details dock beside the list when there is room.
 
+On phones, boxes and controls are inset 12px, and headings and other loose text 16px.
+
 Today's folders are inset 12px on phones and 24px from 768px up. The wider gutter holds
 the selection checkboxes, so they never move the bullets.
 
@@ -116,7 +123,7 @@ bars match the surface they sit on.
 
 | Radius | Token         | Use                                        |
 | ------ | ------------- | ------------------------------------------ |
-| 4px    | `rounded`     | Entries in a calendar month cell           |
+| 4px    | `rounded`     | Calendar month cell entries, checkboxes    |
 | 6px    | `rounded-sm`  | Menu options, title focus, marked months   |
 | 11px   | `rounded-md`  | Controls, navigation, a folder's sheet     |
 | 14px   | `rounded-lg`  | Quick capture box, popovers, undo, tab top |
@@ -155,6 +162,12 @@ Chips and counts are fully round.
 - **Chips.** The `tint` utility: `secondary` in light. In dark, `selected` with normal text, so a chip does not
   outshine the primary button. A notice and the selected day on the phone calendar do the
   same, because dark `secondary` equals `primary` and the focus ring.
+- **Today's heading.** From 768px up the date ends the heading: `Today, Tuesday, December 29`,
+  all in the heading's style. Phones have it below the heading, muted at 14px.
+- **Checkboxes.** A 16px box with a 4px corner, the sheet color and a control border. Checked
+  and partly checked boxes are filled with `primary` and have a `primary-foreground` mark.
+  `index.css` draws them, so a checkbox needs no classes. High contrast mode keeps the
+  browser's own.
 - **Day and month strip.** Above quick capture on Today: today and the next three days, then
   the next five months, or three on phones. All cells are equally wide. Today is filled with
   `primary` and is not a link; the other days have the sheet color. The months have
@@ -211,10 +224,14 @@ Chips and counts are fully round.
   Loading shows the same folder with a blank tab and grey bars (`role="status"`). When the
   check for open sign-up fails, Create account says so, with an outline `Try again` in place
   of the form; it never claims that sign-up is closed.
-- **Row controls.** Areas aside, with a mouse, a row's checkbox and actions appear on hover, or
-  when the keyboard reaches them, and all checkboxes stay while anything is selected. With a
-  touch screen they always show, below the title when the row is narrow. Phones have neither. In
-  a narrow list, the hover actions close up so that they cover less of the title.
+- **Row controls.** On Today and in tables, with a mouse, a row's actions appear on hover, or
+  when the keyboard reaches them. On Today its checkbox does too, and all checkboxes stay
+  while anything is selected; in tables they always show. With a touch screen everything
+  always shows, with the actions below the title when the row is narrow. On Today the
+  hover actions cover the end of the title and stop before the row's detail. In a narrow list,
+  the hover actions close up so that they cover less of the title. Future Log rows always show
+  their actions and have no checkbox; when the list is narrower than 768px, their details go
+  below the title. Areas always shows its actions. Phones have neither, except on Areas.
 - **Bullets.** In every list and the Entry details header, the bullet says what an entry
   is: a dot for a Task, a ring for an Event, a dash for a Note, two bars for Waiting, a
   hollow diamond for Someday, a cross for Done, and a slashed circle for Dropped. Status
@@ -240,12 +257,14 @@ Chips and counts are fully round.
   where the error was. Pagination errors stay below the loaded sheet so rows remain
   interactive.
 - **Filters.** View filter selects (`Area`, `Tag`, `Type`) are `40px` tall on phones and
-  `32px` on desktop. On All, the search box matches quick capture's rounded field with an
+  `32px` on desktop. They are all equally wide: `160px` on desktop, and sharing the line on
+  phones, so a long name cannot stretch one. On Today they stand at the right end of the
+  date chip's line. On All, the search box matches quick capture's rounded field with an
   expanded `Clear search` hit area, and status presets (`All`, `Active`, `Done`, `Dropped`)
   are rounded pills where the active preset uses `tint` with a subtle `primary/45` border
-  so it leads clearly in light and dark without outshining `+ New entry`. On phones, All
-  keeps Search and status pills visible and collapses `Type`, `Area`, and `Tag` behind a
-  `Filters` toggle with an active count badge.
+  so it leads clearly in light and dark without outshining `+ New entry`. On phones, Today
+  and All collapse the selects behind a `Filters` toggle that counts the active ones, so the
+  entries start higher; All keeps Search and status pills visible.
 - **Calendar.** Week, Month, and the phone day list reuse `surface-sheet` cards (`rounded-xl`, `border`) with Today's `folder-fixed` and `folder-planned` colors and SVG BuJo bullets (`EntryBulletIcon`). Fixed and Planned stay distinct without color through explicit `Fixed` and `Planned` headers/tabs and full borders (solid `folder-fixed` for Fixed, dashed `input` for Planned); in Month cells a dashed divider also separates them. Week uses CSS subgrid across all seven columns so the `Fixed` and `Planned` bands align horizontally regardless of day density, with the `Any day` rail on `card` beside the board (or above it when narrow). On the desktop header, the `Week | Month` toggle and `< Today >` stepper sit in grouped `surface-sheet` pills; the active range uses `tint` with a `primary/40` ring. Today is a filled `primary` circle (`aria-current="date"`), another selected day uses a `tint` circle, and days outside the month recede (`muted/50` in light, `card` in dark). Month caps cells at three entries and opens crowded days in a `surface-sheet` modal. The phone shows a compact Month card with indicator dots (`destructive` for active Deadlines, `primary` for entries) above mini `Fixed` and `Planned` folder sections (`folder-fixed` / `folder-planned` tab with count and frame) and `Any day`. Loading shows layout-matched `role="status"` skeletons, and load or drag-move errors use soft `destructive` `Alert` banners (`role="alert"`) with `Retry` or `Dismiss`.
 - **Focus.** A 2px ring, 2px away from the control.
 - **Icons.** Lucide lines. In navigation, a filled copy sits under the lines, so the fill
