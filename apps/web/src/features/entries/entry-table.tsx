@@ -262,7 +262,7 @@ function EntryTableRow({
         </span>
       </td>
 
-      <td className="pr-3 text-xs text-muted-foreground @4xl:pr-42">
+      <td className="pr-3 text-xs text-muted-foreground @4xl:pr-48 hover-only:@4xl:pr-42">
         <span className="block truncate">{entry.area.name}</span>
       </td>
 

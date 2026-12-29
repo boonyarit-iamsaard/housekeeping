@@ -15,6 +15,7 @@ import { ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { cn } from "@/core/ui/cn";
 import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
 import { CalendarMonthView } from "@/features/entries/calendar-month-view";
@@ -34,9 +35,12 @@ import type { ViewFilterSearch } from "@/features/entries/view-search";
 import { validateViewFilterSearch } from "@/features/entries/view-search";
 import { ListLoadError } from "@/features/entries/view-status";
 
-const CALENDAR_MODES = { week: "Week", month: "Month" } as const;
+const CALENDAR_MODE_OPTIONS = [
+  { value: "week", label: "Week" },
+  { value: "month", label: "Month" },
+] as const;
 
-type CalendarMode = keyof typeof CALENDAR_MODES;
+type CalendarMode = (typeof CALENDAR_MODE_OPTIONS)[number]["value"];
 
 export interface CalendarSearch extends ViewFilterSearch {
   mode?: CalendarMode;
@@ -142,29 +146,13 @@ function CalendarPage() {
           </h2>
 
           {isDesktop ? (
-            <fieldset
-              aria-label="Calendar range"
-              className="surface-sheet min-w-0 inline-flex items-center gap-0.5 rounded-md border p-0.5"
-            >
-              {(["week", "month"] as const).map((option) => (
-                <Button
-                  key={option}
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-pressed={option === mode}
-                  className={cn(
-                    "min-h-7 rounded-sm px-2.5",
-                    option === mode
-                      ? "tint font-bold ring-1 ring-inset ring-primary/40 hover:bg-secondary dark:hover:bg-selected"
-                      : "text-muted-foreground",
-                  )}
-                  onClick={() => updateSearch({ mode: option })}
-                >
-                  {CALENDAR_MODES[option]}
-                </Button>
-              ))}
-            </fieldset>
+            <SegmentedControl
+              label="Calendar range"
+              options={CALENDAR_MODE_OPTIONS}
+              value={mode}
+              onChange={(next) => updateSearch({ mode: next })}
+              size="sm"
+            />
           ) : null}
 
           <div className="surface-sheet inline-flex items-center gap-0.5 rounded-md border p-0.5">
@@ -172,7 +160,7 @@ function CalendarPage() {
               type="button"
               variant="ghost"
               size="sm"
-              className="size-9 p-0 text-muted-foreground md:size-7"
+              className="size-11 p-0 text-muted-foreground hover-only:size-7"
               aria-label={`Previous ${mode}`}
               onClick={() => step(-1)}
             >
@@ -182,7 +170,7 @@ function CalendarPage() {
               type="button"
               variant="ghost"
               size="sm"
-              className="min-h-9 px-2.5 md:min-h-7"
+              className="min-h-11 px-2.5 hover-only:min-h-7"
               onClick={() => updateSearch({ date: undefined })}
             >
               Today
@@ -191,7 +179,7 @@ function CalendarPage() {
               type="button"
               variant="ghost"
               size="sm"
-              className="size-9 p-0 text-muted-foreground md:size-7"
+              className="size-11 p-0 text-muted-foreground hover-only:size-7"
               aria-label={`Next ${mode}`}
               onClick={() => step(1)}
             >

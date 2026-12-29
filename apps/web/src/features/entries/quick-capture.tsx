@@ -242,7 +242,7 @@ function CaptureChip({
   onClear,
 }: Readonly<CaptureChipProps>) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1 rounded-full tint py-0.5 pl-2.5 pr-1 font-semibold">
+    <span className="inline-flex max-w-full items-center gap-1 rounded-full tint pl-3 pr-0 font-semibold hover-only:py-0.5 hover-only:pl-2.5 hover-only:pr-1">
       {Icon ? <Icon className="size-3 shrink-0" /> : null}
       <span className="truncate">{label}</span>
       <button
@@ -250,7 +250,7 @@ function CaptureChip({
         aria-label={clearLabel}
         disabled={disabled}
         onClick={onClear}
-        className="ml-0.5 shrink-0 rounded-full p-1.5 hover:bg-current/10 disabled:opacity-50"
+        className="ml-0.5 flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-current/10 hover-only:size-6 disabled:opacity-50"
       >
         <X className="size-3" />
       </button>

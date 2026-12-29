@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import type { Entry, EntryStatus, EntryType } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
@@ -43,6 +44,12 @@ export interface EntryDetailFormProps {
   onDeleted: () => void;
   onClose: () => void;
 }
+
+const DATE_PRECISION_OPTIONS = [
+  { value: "none", label: "None (Inbox)" },
+  { value: "day", label: "Day" },
+  { value: "month", label: "Month" },
+] as const satisfies readonly { value: DateDraftPrecision; label: string }[];
 
 const SECONDARY_STATUS_ACTIONS = [
   { status: "waiting", label: "Waiting" },
@@ -339,21 +346,13 @@ export function EntryDetailForm({
           {/* Date */}
           <div className="space-y-2 py-3">
             <Label className="block text-xs font-semibold text-muted-foreground">Date</Label>
-            <div className="flex flex-wrap gap-1.5">
-              {(["none", "day", "month"] as const).map((mode) => (
-                <Button
-                  key={mode}
-                  type="button"
-                  size="sm"
-                  disabled={isBusy}
-                  variant={draft.dateDraft.precision === mode ? "default" : "outline"}
-                  onClick={() => handleDateModeChange(mode)}
-                  className="capitalize"
-                >
-                  {mode === "none" ? "None (Inbox)" : mode}
-                </Button>
-              ))}
-            </div>
+            <SegmentedControl
+              label="Date precision"
+              options={DATE_PRECISION_OPTIONS}
+              value={draft.dateDraft.precision}
+              disabled={isBusy}
+              onChange={handleDateModeChange}
+            />
 
             {draft.dateDraft.precision === "none" ? null : (
               <div className="grid grid-cols-2 gap-2">
