@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@/core/api/generated/types.gen";
 import {
+  applyEntryQuickDate,
+  applyEntryQuickStatus,
   createEntryDetailDraft,
   isEntryDetailDraftDirty,
   rebaseEntryDetailDraft,
@@ -180,5 +182,82 @@ describe("toUpdateEntryRequest", () => {
         deadline: null,
       },
     });
+  });
+});
+
+describe("applyEntryQuickStatus", () => {
+  it("sets the target status and toggles back to open when already active", () => {
+    const draft = createEntryDetailDraft(makeEntry({ title: "Edited title", status: "open" }));
+    const waiting = applyEntryQuickStatus(draft, "waiting");
+    expect(waiting.status).toBe("waiting");
+    expect(waiting.title).toBe("Edited title");
+
+    const reopened = applyEntryQuickStatus(waiting, "waiting");
+    expect(reopened.status).toBe("open");
+
+    const done = applyEntryQuickStatus(reopened, "done");
+    expect(done.status).toBe("done");
+    expect(applyEntryQuickStatus(done, "done").status).toBe("open");
+  });
+
+  it("produces one update request containing unsaved edits and the new status", () => {
+    const draft = {
+      ...createEntryDetailDraft(makeEntry({ status: "open" })),
+      title: "Updated title",
+      body: "Updated body",
+    };
+    const result = toUpdateEntryRequest(applyEntryQuickStatus(draft, "done"));
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        title: "Updated title",
+        body: "Updated body",
+        type: "task",
+        status: "done",
+        areaId: "area-personal",
+        tags: ["errands"],
+        date: "2026-04-20",
+        time: "09:30",
+        deadline: "2026-04-25",
+      },
+    });
+  });
+
+  it("fails validation when an unsaved title is empty", () => {
+    const draft = {
+      ...createEntryDetailDraft(makeEntry({ status: "open" })),
+      title: "   ",
+    };
+    expect(toUpdateEntryRequest(applyEntryQuickStatus(draft, "done"))).toEqual({
+      ok: false,
+      error: "Title is required.",
+    });
+  });
+});
+
+describe("applyEntryQuickDate", () => {
+  it("preserves existing time when patch omits time and clears date when null", () => {
+    const draft = {
+      ...createEntryDetailDraft(makeEntry({ date: "2026-04-20", time: "09:30" })),
+      title: "Edited title",
+    };
+
+    const moved = applyEntryQuickDate(draft, { date: "2026-04-21" });
+    expect(moved.title).toBe("Edited title");
+    expect(moved.dateDraft).toEqual({
+      precision: "day",
+      date: "2026-04-21",
+      time: "09:30",
+    });
+
+    const clearedTime = applyEntryQuickDate(draft, { date: "2026-04-21", time: null });
+    expect(clearedTime.dateDraft).toEqual({
+      precision: "day",
+      date: "2026-04-21",
+      time: "",
+    });
+
+    const inbox = applyEntryQuickDate(draft, { date: null });
+    expect(inbox.dateDraft).toEqual({ precision: "none" });
   });
 });

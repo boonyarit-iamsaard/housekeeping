@@ -247,7 +247,7 @@ export function QuickDatePopover({
               type="button"
               variant="outline"
               disabled={disabled}
-              className="h-11 w-full font-bold md:h-9 md:text-xs"
+              className="h-11 w-full font-bold md:h-9"
             >
               Re-date
             </Button>
