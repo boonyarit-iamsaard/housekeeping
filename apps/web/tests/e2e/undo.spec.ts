@@ -40,13 +40,12 @@ test("saved form Undo restores only status/date/time, while non-status/date edit
   await page.getByLabel("Entry title").press("Enter");
   await expect(page.getByText("Draft notes")).toBeVisible();
 
-  // Edit Title, Body, and Status -> Undo restores Status only, keeping Title & Body.
+  // Edit Title & Body, then click Waiting -> saves in one request; Undo restores Status only.
   await page.getByText("Draft notes").click();
   const docked = page.getByRole("complementary", { name: "Entry details" });
   await docked.getByLabel("Title").fill("Final notes");
   await docked.getByLabel("Body").fill("Preserved body");
-  await docked.getByLabel("Status", { exact: true }).selectOption("waiting");
-  await docked.getByRole("button", { name: "Save" }).click();
+  await docked.getByRole("button", { name: "Waiting", exact: true }).click();
   await expect(docked).toHaveCount(0);
   const todayList = page.getByRole("group", { name: "Today entries" });
   await expect(todayList.getByText("Final notes")).toBeVisible();
@@ -61,7 +60,11 @@ test("saved form Undo restores only status/date/time, while non-status/date edit
   await todayList.getByText("Final notes").click();
   await expect(docked.getByLabel("Title")).toHaveValue("Final notes");
   await expect(docked.getByLabel("Body")).toHaveValue("Preserved body");
-  await expect(docked.getByLabel("Status", { exact: true })).toHaveValue("open");
+  await expect(docked.getByText("Open", { exact: true })).toBeVisible();
+  await expect(docked.getByRole("button", { name: "Waiting", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
 
   // Edit only Title -> no Undo toast appears.
   await docked.getByLabel("Title").fill("Final notes v2");
