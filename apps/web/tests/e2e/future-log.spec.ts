@@ -57,7 +57,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await expect(targetSection.getByText("First of month review")).toBeVisible();
   await targetSection.getByText("First of month review").click();
   let detail = page.getByRole("complementary", { name: "Entry details" });
-  await detail.getByRole("button", { name: "day", exact: true }).click();
+  await detail.getByRole("button", { name: "Day", exact: true }).click();
   await chooseDate(detail.getByRole("button", { name: /^Date:/ }), `${targetMonth}-01`);
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
@@ -67,7 +67,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await expect(targetSection.getByText("Mid-month dentist")).toBeVisible();
   await targetSection.getByText("Mid-month dentist").click();
   detail = page.getByRole("complementary", { name: "Entry details" });
-  await detail.getByRole("button", { name: "day", exact: true }).click();
+  await detail.getByRole("button", { name: "Day", exact: true }).click();
   await chooseDate(detail.getByRole("button", { name: /^Date:/ }), `${targetMonth}-15`);
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
@@ -96,7 +96,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await openView(mainNav, "Inbox");
   await page.getByText("Sabbatical planning").click();
   detail = page.getByRole("complementary", { name: "Entry details" });
-  await detail.getByRole("button", { name: "month", exact: true }).click();
+  await detail.getByRole("button", { name: "Month", exact: true }).click();
   await chooseDate(detail.getByRole("button", { name: /^Date:/ }), futureYearMonth);
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();

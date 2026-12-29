@@ -239,20 +239,20 @@ test("date and time precision transitions match between quick date popover and d
     .getByRole("complementary", { name: "Entry details" })
     .or(page.getByRole("dialog", { name: "Entry details" }));
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate(nextMonth));
-  await detail.getByRole("button", { name: "day", exact: true }).click();
+  await detail.getByRole("button", { name: "Day", exact: true }).click();
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(
     shownDate(`${nextMonth}-01`),
   );
 
   // Switching to current month then day defaults to today.
-  await detail.getByRole("button", { name: "month", exact: true }).click();
+  await detail.getByRole("button", { name: "Month", exact: true }).click();
   await chooseDate(detail.getByRole("button", { name: /^Date:/ }), currentMonth);
-  await detail.getByRole("button", { name: "day", exact: true }).click();
+  await detail.getByRole("button", { name: "Day", exact: true }).click();
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate(today));
 
   // Switching day (with time) -> month clears time and saves month precision with no time.
   await detail.getByLabel("Time").fill("16:15");
-  await detail.getByRole("button", { name: "month", exact: true }).click();
+  await detail.getByRole("button", { name: "Month", exact: true }).click();
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate(currentMonth));
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
