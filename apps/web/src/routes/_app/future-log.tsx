@@ -35,6 +35,13 @@ export const Route = createFileRoute("/_app/future-log")({
   component: FutureLogPage,
 });
 
+function jumpToYear(year: string) {
+  document.getElementById(`future-log-year-${year}`)?.scrollIntoView({
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    block: "start",
+  });
+}
+
 function FutureLogPage() {
   const today = getLocalToday();
   const [includeClosed, setIncludeClosed] = useState(false);
@@ -95,13 +102,6 @@ function FutureLogPage() {
     heading?.focus({ preventScroll: true });
   }, [hasLoaded, targetMonth]);
 
-  function handleJumpToYear(year: string) {
-    document.getElementById(`future-log-year-${year}`)?.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      block: "start",
-    });
-  }
-
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 px-3 pt-1 *:min-w-0 md:pt-4 lg:px-6">
@@ -117,7 +117,7 @@ function FutureLogPage() {
               size="sm"
               className="min-h-10 flex-1 rounded-sm md:h-7 md:min-h-7"
               disabled={!hasLoaded}
-              onClick={() => handleJumpToYear(year)}
+              onClick={() => jumpToYear(year)}
             >
               {year}
             </Button>
@@ -314,19 +314,7 @@ function FutureLogMonth({
           >
             {formatMonthName(month)}
           </h3>
-          {hasEntries ? (
-            <p className="ml-1 text-xs font-bold text-muted-foreground">
-              <span aria-hidden="true">
-                {entries.length}
-                {isPartial ? "+" : null}
-              </span>
-              <span className="sr-only">
-                {formatEntryCount({ count: entries.length, isPartial })}
-              </span>
-            </p>
-          ) : (
-            <p className="sr-only">{isPartial ? "Entries not loaded yet" : "No entries planned"}</p>
-          )}
+          <MonthEntryCount count={entries.length} isPartial={isPartial} />
 
           <Button
             ref={addButtonRef}
@@ -399,6 +387,21 @@ function FutureLogMonth({
   );
 }
 
+function MonthEntryCount({ count, isPartial }: Readonly<{ count: number; isPartial: boolean }>) {
+  if (count === 0) {
+    return <p className="sr-only">{isPartial ? "Entries not loaded yet" : "No entries planned"}</p>;
+  }
+  return (
+    <p className="ml-1 text-xs font-bold text-muted-foreground">
+      <span aria-hidden="true">
+        {count}
+        {isPartial ? "+" : null}
+      </span>
+      <span className="sr-only">{formatEntryCount({ count, isPartial })}</span>
+    </p>
+  );
+}
+
 function ariaCurrentValue({
   isCurrent,
   isTarget,
@@ -412,8 +415,8 @@ function ariaCurrentValue({
 /** The outline of one year, so that the first months do not move the page much. */
 function FutureLogSkeleton() {
   return (
-    <div role="status" className="px-3 lg:px-6">
-      <span className="sr-only">Loading Future Log</span>
+    <div className="px-3 lg:px-6">
+      <output className="sr-only">Loading Future Log</output>
       <div className="@container">
         <div className="px-1 pb-2 pt-6">
           <div className="my-1.5 h-4 w-14 rounded-full bg-muted" />

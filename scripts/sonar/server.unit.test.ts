@@ -47,7 +47,7 @@ describe("provisionServer", () => {
     vi.unstubAllGlobals();
   });
 
-  test("replaces the default password, then creates the project and its token", async () => {
+  test("replaces the default password, then creates the project with its profile and token", async () => {
     const requestedPaths: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -71,6 +71,11 @@ describe("provisionServer", () => {
       "system/status",
       "users/change_password",
       "projects/create",
+      "qualityprofiles/add_project",
+      "qualityprofiles/add_project",
+      "qualityprofiles/add_project",
+      "qualityprofiles/add_project",
+      "qualityprofiles/add_project",
       "user_tokens/generate",
     ]);
   });

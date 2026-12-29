@@ -286,6 +286,24 @@ export interface EntryMergePatchError {
   code: "invalid-time-date";
 }
 
+function getNextClosedAt({
+  current,
+  status,
+  now,
+}: Readonly<{
+  current: Readonly<EntryMergePatchState>;
+  status: EntryStatus;
+  now: Date;
+}>): Date | null {
+  const wasClosed = isClosedEntryStatus(current.status);
+  const willBeClosed = isClosedEntryStatus(status);
+  const isFinishingDropped = current.status === "dropped" && status === "done";
+  if ((!wasClosed && willBeClosed) || isFinishingDropped) {
+    return now;
+  }
+  return wasClosed && !willBeClosed ? null : current.closedAt;
+}
+
 export function applyEntryMergePatch({
   current,
   patch,
@@ -319,17 +337,7 @@ export function applyEntryMergePatch({
   }
 
   const status = patch.status ?? current.status;
-  let closedAt = current.closedAt;
-  if (patch.status !== undefined) {
-    const wasClosed = isClosedEntryStatus(current.status);
-    const willBeClosed = isClosedEntryStatus(status);
-    const isFinishingDropped = current.status === "dropped" && status === "done";
-    if ((!wasClosed && willBeClosed) || isFinishingDropped) {
-      closedAt = now;
-    } else if (wasClosed && !willBeClosed) {
-      closedAt = null;
-    }
-  }
+  const closedAt = getNextClosedAt({ current, status, now });
 
   return ok({ status, dateValue, datePrecision, time, closedAt });
 }

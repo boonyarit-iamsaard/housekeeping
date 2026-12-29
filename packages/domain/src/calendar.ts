@@ -133,32 +133,20 @@ export function getCalendarEntryAppearances<T extends CalendarEntryInput>(
     return { days: [], month: null };
   }
 
-  const hasDayDate = entry.date !== null && isValidIsoDate(entry.date);
-  const hasMonthDate = entry.date !== null && isValidIsoMonth(entry.date);
-  const hasDeadline = entry.deadline !== null && isValidIsoDate(entry.deadline);
-
-  if (isClosedEntryStatus(entry.status)) {
-    if (hasMonthDate && entry.date !== null) {
-      return { days: [], month: entry.date };
-    }
-    if (hasDayDate && entry.date !== null) {
-      return { days: [buildDateAppearance(entry, entry.date)], month: null };
-    }
-    if (hasDeadline && entry.deadline !== null) {
-      return { days: [buildDeadlineAppearance(entry, entry.deadline)], month: null };
-    }
-    return { days: [], month: null };
-  }
-
-  const month = hasMonthDate ? entry.date : null;
+  const month = entry.date !== null && isValidIsoMonth(entry.date) ? entry.date : null;
   const days: CalendarDayAppearance<T>[] = [];
 
-  if (hasDayDate && entry.date !== null) {
+  if (entry.date !== null && isValidIsoDate(entry.date)) {
     days.push(buildDateAppearance(entry, entry.date));
   }
 
-  if (hasDeadline && entry.deadline !== null && entry.deadline !== entry.date) {
+  if (entry.deadline !== null && entry.deadline !== entry.date && isValidIsoDate(entry.deadline)) {
     days.push(buildDeadlineAppearance(entry, entry.deadline));
+  }
+
+  // A closed Entry appears once: on its Date, or on its Deadline without one.
+  if (isClosedEntryStatus(entry.status)) {
+    return { days: month === null ? days.slice(0, 1) : [], month };
   }
 
   return { days, month };
@@ -216,15 +204,7 @@ export function organizeCalendarEntries<T extends CalendarEntryInput>(
       byMonth.get(month)?.push(entry);
     }
     for (const appearance of days) {
-      const bucket = byDay.get(appearance.day);
-      if (bucket === undefined) {
-        continue;
-      }
-      if (appearance.kind === "fixed") {
-        bucket.fixed.push(appearance);
-      } else {
-        bucket.planned.push(appearance);
-      }
+      byDay.get(appearance.day)?.[appearance.kind].push(appearance);
     }
   }
 

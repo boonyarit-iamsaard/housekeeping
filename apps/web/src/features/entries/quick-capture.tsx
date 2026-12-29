@@ -53,9 +53,7 @@ export function QuickCapture({
   // Past midnight Today's default is a new day, and an untouched chip moves with it.
   if (seenDefaultDate !== defaultDate) {
     setSeenDefaultDate(defaultDate);
-    if (activeDate === seenDefaultDate) {
-      setActiveDate(defaultDate);
-    }
+    setActiveDate((date) => (date === seenDefaultDate ? defaultDate : date));
   }
 
   // A removed chip stays away only until its filter changes.

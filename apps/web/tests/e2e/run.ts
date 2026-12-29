@@ -172,12 +172,10 @@ function isDirectExecution(): boolean {
 }
 
 if (isDirectExecution()) {
-  runE2e()
-    .then((code) => {
-      process.exitCode = code;
-    })
-    .catch((error: unknown) => {
-      console.error(error);
-      process.exitCode = 1;
-    });
+  try {
+    process.exitCode = await runE2e();
+  } catch (error) {
+    console.error(error);
+    process.exitCode = 1;
+  }
 }

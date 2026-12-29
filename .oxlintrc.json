@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "oxc", "react", "import", "unicorn", "node"],
+  "plugins": ["typescript", "oxc", "react", "import", "unicorn", "node", "jsx-a11y"],
   "ignorePatterns": [
     "dist/**",
     "coverage/**",
@@ -45,7 +45,22 @@
     "default-param-last": "error",
     "one-var": ["error", "never"],
     "unicorn/prefer-number-properties": "error",
-    "oxc/no-barrel-file": ["error", { "threshold": 0 }]
+    "oxc/no-barrel-file": ["error", { "threshold": 0 }],
+    // These match Sonar rules, so that a scan has less left to find.
+    "jsx-a11y/prefer-tag-over-role": "error",
+    "jsx-a11y/no-noninteractive-element-interactions": "error",
+    "jsx-a11y/no-static-element-interactions": "error",
+    "jsx-a11y/click-events-have-key-events": "error",
+    "react/jsx-no-constructed-context-values": "error",
+    "typescript/prefer-optional-chain": "error",
+    "unicorn/consistent-function-scoping": "error",
+    "unicorn/prefer-export-from": "error",
+    "unicorn/prefer-string-raw": "error",
+    "unicorn/prefer-top-level-await": "error",
+    // Focus moves only into what the user just opened.
+    "jsx-a11y/no-autofocus": "off",
+    // Does not know that aria-description is a global attribute.
+    "jsx-a11y/role-supports-aria-props": "off"
   },
   "overrides": [
     {
@@ -62,7 +77,9 @@
     {
       "files": ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/testing/**", "**/tests/**"],
       "rules": {
-        "no-await-in-loop": "off"
+        "no-await-in-loop": "off",
+        "unicorn/consistent-function-scoping": "off",
+        "unicorn/prefer-string-raw": "off"
       }
     },
     {

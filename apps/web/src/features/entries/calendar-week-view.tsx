@@ -90,6 +90,7 @@ export function CalendarWeekView({
     const draggable =
       appearance.isDate && canDragCalendarEntry(entry) && !pendingMoves.has(entry.id);
     return (
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- dragging is a shortcut; the entry's date field moves it too
       <li
         key={entry.id}
         draggable={draggable}

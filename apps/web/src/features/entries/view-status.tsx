@@ -59,8 +59,8 @@ export interface ListSkeletonProps {
 /** Reserves the bulk-bar spacer on desktop and a raised sheet outline so loading avoids layout shift. */
 export function ListSkeleton({ label }: Readonly<ListSkeletonProps>) {
   return (
-    <div role="status">
-      <span className="sr-only">Loading {label.toLowerCase()}</span>
+    <div>
+      <output className="sr-only">Loading {label.toLowerCase()}</output>
       {/* Matches BulkActions height so loaded rows do not jump down. */}
       <div className="h-12.25 border-b max-md:hidden" />
       <div className="mx-3 mt-3 lg:mx-6">

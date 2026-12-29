@@ -44,9 +44,7 @@ function AuthPending() {
   const isSignUp = useLocation({ select: (location) => location.pathname === "/sign-up" });
   return (
     <AuthLayout>
-      <p role="status" className="sr-only">
-        Loading
-      </p>
+      <output className="sr-only">Loading</output>
       <div aria-hidden="true">
         <Folder
           tab={<>&nbsp;</>}

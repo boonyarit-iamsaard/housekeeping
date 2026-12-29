@@ -183,16 +183,15 @@ interface DeletedNoticeProps {
 }
 
 function DeletedNotice({ children, takesFocus, onDismiss }: Readonly<DeletedNoticeProps>) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLOutputElement>(null);
   useEffect(() => {
     if (takesFocus) {
       ref.current?.focus();
     }
   }, [children, takesFocus]);
   return (
-    <div
+    <output
       ref={ref}
-      role="status"
       tabIndex={-1}
       className="flex items-center justify-between gap-3 rounded-lg tint py-0.5 pr-1 pl-3.5 text-sm"
     >
@@ -205,14 +204,14 @@ function DeletedNotice({ children, takesFocus, onDismiss }: Readonly<DeletedNoti
       >
         <X className="size-4" />
       </button>
-    </div>
+    </output>
   );
 }
 
 function AreasSkeleton() {
   return (
-    <div role="status">
-      <span className="sr-only">Loading areas</span>
+    <div>
+      <output className="sr-only">Loading areas</output>
       <Folder color="bg-folder-planned" frameClassName="rounded-tl-none" tab="Areas">
         <div className="surface-sheet divide-y rounded-md">
           {["w-1/4", "w-2/5", "w-1/5", "w-1/3"].map((width) => (
@@ -304,6 +303,7 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
   );
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- catches Escape from the controls inside
     <li ref={rowRef} onKeyDown={handleKeyDown}>
       {action === "rename" ? (
         <form

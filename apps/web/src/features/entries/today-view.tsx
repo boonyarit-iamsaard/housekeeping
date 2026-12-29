@@ -1,6 +1,6 @@
 import { getTodayFolder, TODAY_FOLDERS } from "@housekeeping/domain/entry";
 import { useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { type ComponentProps, useRef, useState } from "react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
@@ -38,7 +38,6 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
   const activeFilterCount = [areaId, tagId].filter((id) => id !== undefined).length;
   const hasActiveFilters = activeFilterCount > 0;
   const hasError = todayQuery.error !== null || doneQuery.error !== null;
-  const doneRef = useRef<HTMLDivElement>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const folderProps = {
@@ -97,7 +96,7 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
       ) : null}
       {!todayQuery.isLoading &&
       (rows.length > 0 || doneQuery.isLoading || doneQuery.error !== null) ? (
-        <div role="group" aria-label="Today entries">
+        <fieldset aria-label="Today entries" className="min-w-0">
           {isDesktop && rows.length > 0 ? (
             <BulkActions {...bulkActions} selectAll={<SelectAllCheckbox {...selectAll} />} />
           ) : null}
@@ -122,43 +121,57 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
                 onLoadMore={() => void todayQuery.fetchNextPage()}
               />
             ) : null}
-            {/* Takes the focus from Retry, which goes away while the list loads again. */}
-            <div ref={doneRef} tabIndex={-1} className="space-y-3 outline-none empty:hidden">
-              {doneEntries.length === 0 ? null : (
-                <TodayFolderSection
-                  folder="done"
-                  entries={doneEntries}
-                  hasMore={doneQuery.hasNextPage}
-                  {...folderProps}
-                />
-              )}
-              {doneQuery.isLoading ? (
-                <p role="status" className="py-2 text-sm text-muted-foreground">
-                  Loading what you finished today...
-                </p>
-              ) : null}
-              {doneQuery.error === null ? null : (
-                <ListLoadError
-                  isShown
-                  message={`Could not load ${doneEntries.length > 0 ? "everything" : "what"} you finished today.`}
-                  isFetching={doneQuery.isFetching}
-                  onRetry={() => {
-                    doneRef.current?.focus();
-                    retryLoad(doneQuery);
-                  }}
-                  className="mx-0 lg:mx-0"
-                />
-              )}
-              {doneQuery.hasNextPage ? (
-                <LoadMoreButton
-                  label="Load more done entries"
-                  isLoading={doneQuery.isFetchingNextPage}
-                  onLoadMore={() => void doneQuery.fetchNextPage()}
-                />
-              ) : null}
-            </div>
+            <DoneToday query={doneQuery} entries={doneEntries} folderProps={folderProps} />
           </div>
-        </div>
+        </fieldset>
+      ) : null}
+    </div>
+  );
+}
+
+interface DoneTodayProps {
+  query: ReturnType<typeof useDoneTodayQuery>;
+  entries: readonly Entry[];
+  folderProps: Omit<ComponentProps<typeof TodayFolderSection>, "folder" | "entries" | "hasMore">;
+}
+
+function DoneToday({ query, entries, folderProps }: Readonly<DoneTodayProps>) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  return (
+    // Takes the focus from Retry, which goes away while the list loads again.
+    <div ref={containerRef} tabIndex={-1} className="space-y-3 outline-none empty:hidden">
+      {entries.length === 0 ? null : (
+        <TodayFolderSection
+          folder="done"
+          entries={entries}
+          hasMore={query.hasNextPage}
+          {...folderProps}
+        />
+      )}
+      {query.isLoading ? (
+        <output className="block py-2 text-sm text-muted-foreground">
+          Loading what you finished today...
+        </output>
+      ) : null}
+      {query.error === null ? null : (
+        <ListLoadError
+          isShown
+          message={`Could not load ${entries.length > 0 ? "everything" : "what"} you finished today.`}
+          isFetching={query.isFetching}
+          onRetry={() => {
+            containerRef.current?.focus();
+            retryLoad(query);
+          }}
+          className="mx-0 lg:mx-0"
+        />
+      )}
+      {query.hasNextPage ? (
+        <LoadMoreButton
+          label="Load more done entries"
+          isLoading={query.isFetchingNextPage}
+          onLoadMore={() => void query.fetchNextPage()}
+        />
       ) : null}
     </div>
   );
@@ -178,14 +191,18 @@ function retryLoad(
     "isFetchNextPageError" | "fetchNextPage" | "refetch"
   >,
 ) {
-  void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch());
+  if (query.isFetchNextPageError) {
+    void query.fetchNextPage();
+  } else {
+    void query.refetch();
+  }
 }
 
 /** The outline of one folder, so that the first Entries do not move the page much. */
 function TodaySkeleton() {
   return (
-    <div role="status">
-      <span className="sr-only">Loading today's entries</span>
+    <div>
+      <output className="sr-only">Loading today's entries</output>
       {/* The room that the bulk actions bar will take. */}
       <div className="h-12.25 border-b max-md:hidden" />
       <div className="px-3 py-3 md:px-6">
