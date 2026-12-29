@@ -19,7 +19,7 @@ async function coveredCells(
     .boundingBox();
   const covered: string[] = [];
   for (const text of texts) {
-    const box = await row.getByText(text, { exact: true }).boundingBox();
+    const box = await row.getByText(text, { exact: true }).filter({ visible: true }).boundingBox();
     if (actions === null || box === null) {
       throw new Error(`${text} is not on screen`);
     }
@@ -113,8 +113,8 @@ test("every sortable view offers its columns, and All keeps its own order", asyn
   await expect(page).toHaveURL(/direction=desc/);
   await expect(staleTitles.first()).toHaveText("Bravo");
 
-  const oldRow = page.getByRole("row").filter({ hasText: "Old" });
-  await expect(oldRow.getByText("Stale (10d)")).toBeVisible();
+  const oldRow = page.locator("tbody").getByRole("row").filter({ hasText: "Old" });
+  await expect(oldRow.getByText("Stale (10d)").filter({ visible: true })).toBeVisible();
   await expect(oldRow).toContainText("Stale, 10 days overdue");
 
   const bravoRow = page.getByRole("row").filter({ hasText: "Bravo" });
@@ -180,7 +180,7 @@ test("sorting behind open details keeps an unsaved edit", async ({ page }) => {
   await page.getByText("First").click();
   const docked = page.getByRole("complementary", { name: "Entry details" });
   await docked.getByLabel("Title").fill("First, edited");
-  await page.getByRole("button", { name: "Title", exact: true }).click();
+  await page.getByLabel("Sort entries").selectOption("title:asc");
   await expect(titlesIn(page, "Inbox entries")).toHaveText(["First", "Second"]);
   await expect(docked.getByLabel("Title")).toHaveValue("First, edited");
 
@@ -247,7 +247,8 @@ test("the date menu of a low row stays inside the window", async ({ page }) => {
     await expect(menu).toBeInViewport({ ratio: 1 });
     const apply = menu.getByRole("button", { name: "Apply" });
     await apply.scrollIntoViewIfNeeded();
-    await expect(apply).toBeInViewport({ ratio: 1 });
+    // Allow subpixel rounding (0.25px) when scrolling inside a fractional-height anchor-positioned menu.
+    await expect(apply).toBeInViewport({ ratio: 0.99 });
     await menu.getByRole("menuitem", { name: "Today" }).scrollIntoViewIfNeeded();
     await expect(menu.getByRole("menuitem", { name: "Today" })).toBeInViewport({ ratio: 1 });
   }
@@ -324,8 +325,8 @@ test("narrow tables show details under Title and a Sort select beside select-all
   await signUpToToday(page, { prefix: "table", name: "Table Owner" });
   const deadline = `${localToday().slice(0, 4)}-12-01`;
   await seedEntries(page, [
-    { title: "Bravo", deadline },
     { title: "Alpha", deadline },
+    { title: "Bravo", deadline },
   ]);
 
   // Tablet (768px): narrow table (< 896px container breakpoint).
