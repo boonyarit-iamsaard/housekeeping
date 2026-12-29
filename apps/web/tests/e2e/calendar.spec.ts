@@ -67,9 +67,19 @@ test("desktop month shows Fixed vs Planned, placements, Any day, busy +N more, a
   const weekdayHeaders = page.locator("div.grid.grid-cols-7").first().locator("span");
   await expect(weekdayHeaders.first()).toHaveText(/Mon/i);
 
-  // "Any day" in current month
+  // "Any day" in current month is a real heading
   const anyDaySection = page.getByRole("region", { name: "Any day" }).first();
+  await expect(anyDaySection.getByRole("heading", { name: "Any day" })).toBeVisible();
   await expect(anyDaySection.getByRole("button", { name: "Month goal" })).toBeVisible();
+
+  // Desktop month grid has no dead day-number buttons (only Add, entries, and +N more)
+  const dayButtons = page.locator("[data-calendar-day] button[aria-pressed]");
+  await expect(dayButtons).toHaveCount(0);
+
+  // Entry titles use weight 500
+  await expect(
+    page.locator(`[data-calendar-day="${day10}"]`).getByRole("button", { name: "Renew passport" }),
+  ).toHaveCSS("font-weight", "500");
 
   // day10: Renew passport (Planned) and Submit form (Done, crossed out)
   const cell10 = page.locator(`[data-calendar-day="${day10}"]`);
@@ -169,6 +179,10 @@ test("phone bottom bar, day list with Fixed/Planned and Any day, and opening det
   ]);
   await openView(mobileNav, "Calendar");
 
+  const legend = page.getByRole("list", { name: "Dot legend" });
+  await expect(legend).toBeVisible();
+  await expect(legend.getByRole("listitem")).toHaveText(["Deadline", "Entry"]);
+
   await page.locator(`[data-calendar-day="${targetDay}"] button`).first().click();
   const selectedDaySection = page.getByRole("region", { name: "Selected day" });
   await expect(
@@ -180,6 +194,11 @@ test("phone bottom bar, day list with Fixed/Planned and Any day, and opening det
     selectedDaySection
       .getByRole("region", { name: "Planned" })
       .getByRole("button", { name: /Phone errand/ }),
+  ).toBeVisible();
+  await expect(
+    selectedDaySection
+      .getByRole("region", { name: "Any day" })
+      .getByRole("heading", { name: "Any day" }),
   ).toBeVisible();
   await expect(
     selectedDaySection
@@ -629,6 +648,44 @@ test("a Week left open past midnight moves today on and refuses a drop on yester
   await expect(calendarDay(page, "2026-04-29")).toHaveAttribute("data-drop", "refused");
   await expect(calendarDay(page, "2026-04-30")).toHaveAttribute("data-drop", "allowed");
   await page.mouse.up();
+});
+
+test("tablet week shows a scroll edge while days are out of sight, and phone labels count deadlines", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await signUpToToday(page, { prefix: "cal-a11y", name: "Calendar A11y" });
+  const deadlineDay = "2026-04-15";
+  const singleEntryDay = "2026-04-16";
+  await seedEntries(page, [
+    { title: "Pay taxes", deadline: deadlineDay },
+    { title: "Buy milk", date: singleEntryDay },
+    { title: "April note", date: "2026-04" },
+  ]);
+
+  await page.goto("/calendar?date=2026-04-15");
+  await expect(page.getByRole("heading", { name: "Any day in April 2026" })).toHaveCSS(
+    "font-weight",
+    "800",
+  );
+  await expect(page.locator('[data-scroll-edge="right"]')).toBeVisible();
+  await expect(page.locator('[data-scroll-edge="left"]')).toHaveCount(0);
+
+  // Scroll the week board all the way to the right: right edge disappears, left edge shows.
+  await page.locator('[data-calendar-day="2026-04-19"]').scrollIntoViewIfNeeded();
+  await expect(page.locator('[data-scroll-edge="left"]')).toBeVisible();
+  await expect(page.locator('[data-scroll-edge="right"]')).toHaveCount(0);
+
+  // Phone month labels count entries and active Deadlines with proper plurals.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/calendar?date=2026-04-15");
+  await expect(
+    page.locator(`[data-calendar-day="${deadlineDay}"] button`).first(),
+  ).toHaveAccessibleName(/1 entry, 1 deadline/);
+  await expect(
+    page.locator(`[data-calendar-day="${singleEntryDay}"] button`).first(),
+  ).toHaveAccessibleName(/1 entry$/);
+  await expect(page.getByRole("list", { name: "Dot legend" })).toBeVisible();
 });
 
 test.describe("touch screen", () => {

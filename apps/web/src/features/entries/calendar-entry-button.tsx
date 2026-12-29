@@ -57,9 +57,9 @@ const SELECTED_BORDER_CLASS = {
 } as const satisfies Record<CalendarDayAppearance<Entry>["kind"], string>;
 
 const VARIANT_CLASS = {
-  list: "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors min-h-11 rounded-md px-3 py-2 text-base/6.5 hover:bg-muted/60 md:text-sm/5.5",
-  cell: "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors rounded px-1.5 py-0.5 text-xs @max-[8rem]:flex-wrap @max-[8rem]:gap-y-0 @max-[8rem]:px-1",
-  card: "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors flex-wrap gap-y-0.5 rounded-md px-2 py-1.5 text-xs",
+  list: "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors min-h-11 rounded-md px-3 py-2 text-base/6.5 font-medium hover:bg-muted/60 md:text-sm/5.5",
+  cell: "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors rounded px-1.5 py-0.5 text-xs font-medium @max-[8rem]:flex-wrap @max-[8rem]:gap-y-0 @max-[8rem]:px-1",
+  card: "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors flex-wrap gap-y-0.5 rounded-md px-2 py-1.5 text-xs font-medium",
   chip: "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-left text-xs font-medium transition-colors",
 } as const satisfies Record<CalendarEntryVariant, string>;
 
