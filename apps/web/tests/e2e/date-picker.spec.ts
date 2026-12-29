@@ -22,7 +22,20 @@ for (const { layout, width, role } of [
     const deadline = detail.getByRole("button", { name: /^Deadline:/ });
 
     await entry.click();
-    await detail.getByRole("button", { name: "day", exact: true }).click();
+    const precision = detail.getByRole("group", { name: "Date precision" });
+    await expect(precision.getByRole("button", { name: "None (Inbox)" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(precision.getByRole("button", { name: "Day", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await precision.getByRole("button", { name: "Day", exact: true }).click();
+    await expect(precision.getByRole("button", { name: "Day", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await expect(date).toHaveText("Apr 29, 2026");
     await date.click();
     await expect(picker(page)).toBeInViewport({ ratio: 1 });
@@ -45,7 +58,11 @@ for (const { layout, width, role } of [
     await entry.click();
     await expect(detail.getByRole("button", { name: "None (Inbox)" })).toBeVisible();
     await expect(date).toHaveCount(0);
-    await detail.getByRole("button", { name: "month", exact: true }).click();
+    await detail.getByRole("button", { name: "Month", exact: true }).click();
+    await expect(detail.getByRole("button", { name: "Month", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await chooseDate(date, "2027-11");
     await chooseDate(deadline, "2036-02-29");
     await detail.getByRole("button", { name: "Save" }).click();
@@ -55,7 +72,7 @@ for (const { layout, width, role } of [
     await expect(date).toHaveText("November 2027");
     await expect(deadline).toHaveText("Feb 29, 2036");
     await detail.getByRole("button", { name: "Clear", exact: true }).click();
-    await detail.getByRole("button", { name: "day", exact: true }).click();
+    await detail.getByRole("button", { name: "Day", exact: true }).click();
     await chooseDate(date, "2026-05-02");
     await detail.getByRole("button", { name: "Save" }).click();
     await expect(detail).toBeHidden();
@@ -106,7 +123,7 @@ for (const { width, role } of [
     await expect(date).toHaveText("May 6, 2026");
     await expect(date).toBeFocused();
 
-    await detail.getByRole("button", { name: "month", exact: true }).click();
+    await detail.getByRole("button", { name: "Month", exact: true }).click();
     await date.focus();
     await page.keyboard.press("Enter");
     await expect(picker(page).getByRole("button", { name: "May 2026" })).toBeFocused();
@@ -145,7 +162,16 @@ test("the re-date menu saves presets at once and a picked day or month on Apply"
   await expect(row.getByText("09:30")).toBeVisible();
 
   await reDate.click();
-  await options.getByRole("button", { name: "Month", exact: true }).click();
+  const precision = options.getByRole("group", { name: "Date precision" });
+  await expect(precision.getByRole("button", { name: "Day", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await precision.getByRole("button", { name: "Month", exact: true }).click();
+  await expect(precision.getByRole("button", { name: "Month", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await pickDate(options.getByLabel("Custom month"), "2027-11");
   await options.getByRole("button", { name: "Apply" }).click();
   await expect(row.getByText("Nov 2027")).toBeVisible();

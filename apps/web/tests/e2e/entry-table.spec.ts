@@ -245,6 +245,31 @@ test.describe("touch screen", () => {
       const drop = page.getByRole("button", { name: "Drop Water plants" });
       await expect(drop.locator("xpath=../..")).toHaveCSS("opacity", "1");
       expect(await coveredCells(page, "Water plants")).toEqual([]);
+
+      const actionButtons = [
+        page.getByRole("button", { name: "Re-date Water plants" }),
+        page.getByRole("button", { name: "Reopen Water plants from Waiting" }),
+        page.getByRole("button", { name: "Move Water plants to Someday" }),
+        drop,
+      ];
+      const boxes = await Promise.all(
+        actionButtons.map(async (button) => {
+          const box = await button.boundingBox();
+          if (box === null) {
+            throw new Error("Expected row action button bounding box");
+          }
+          expect(box.width).toBeGreaterThanOrEqual(44);
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          return box;
+        }),
+      );
+      for (let i = 0; i < boxes.length - 1; i += 1) {
+        const current = boxes[i];
+        const next = boxes[i + 1];
+        if (current !== undefined && next !== undefined) {
+          expect(current.x + current.width).toBeLessThanOrEqual(next.x + 0.5);
+        }
+      }
     }
     await page.getByRole("button", { name: "Drop Water plants" }).tap();
     await expect(page.getByRole("status")).toContainText('"Water plants"');

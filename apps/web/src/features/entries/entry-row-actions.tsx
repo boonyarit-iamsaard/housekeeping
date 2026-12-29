@@ -36,7 +36,7 @@ export function EntryRowActions({ entry, isPending, onPatch }: Readonly<EntryRow
         disabled={isPending}
         onClick={() => onPatch({ status: isWaiting ? "open" : "waiting" })}
         className={cn(
-          "rounded-md p-2 transition-colors disabled:opacity-50",
+          "flex size-11 items-center justify-center rounded-md transition-colors hover-only:size-8 disabled:opacity-50",
           isWaiting
             ? "bg-secondary text-secondary-foreground"
             : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -55,7 +55,7 @@ export function EntryRowActions({ entry, isPending, onPatch }: Readonly<EntryRow
         disabled={isPending}
         onClick={() => onPatch({ status: isSomeday ? "open" : "someday" })}
         className={cn(
-          "rounded-md p-2 transition-colors disabled:opacity-50",
+          "flex size-11 items-center justify-center rounded-md transition-colors hover-only:size-8 disabled:opacity-50",
           isSomeday
             ? "bg-secondary text-secondary-foreground"
             : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -72,7 +72,7 @@ export function EntryRowActions({ entry, isPending, onPatch }: Readonly<EntryRow
         disabled={isPending}
         onClick={() => onPatch({ status: isDropped ? "open" : "dropped" })}
         className={cn(
-          "rounded-md p-2 transition-colors disabled:opacity-50",
+          "flex size-11 items-center justify-center rounded-md transition-colors hover-only:size-8 disabled:opacity-50",
           isDropped
             ? "bg-muted text-foreground"
             : "text-muted-foreground hover:bg-muted hover:text-destructive",
