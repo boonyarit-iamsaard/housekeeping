@@ -17,6 +17,7 @@ import { ModalOverlay } from "@/core/ui/modal-overlay";
 import type { NavBadgeCounts, NavItemSpec, ResolvedNavBadge } from "@/core/ui/navigation";
 import { getMoreSheetBadge, getNavBadge, NAV_ITEMS, NAV_SECTIONS } from "@/core/ui/navigation";
 import { DESKTOP_QUERY } from "@/core/ui/use-media-query";
+import { resolveCaptureDefaults } from "@/features/entries/capture-defaults";
 import { CaptureDialog } from "@/features/entries/capture-dialog";
 import { formatFullDayHeading } from "@/features/entries/dates";
 import { EntryDetailHost } from "@/features/entries/entry-detail-host";
@@ -24,6 +25,7 @@ import { useEntryCountsQuery } from "@/features/entries/queries";
 import { UndoProvider } from "@/features/entries/undo-context";
 import { useLocalToday } from "@/features/entries/use-local-today";
 import { useOpenEntry } from "@/features/entries/use-open-entry";
+import { validateViewFilterSearch } from "@/features/entries/view-search";
 
 export interface AppSearch {
   entry?: string;
@@ -144,6 +146,16 @@ function AppLayout() {
   const { session, queryClient } = Route.useRouteContext();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
+  const locationSearch = useLocation({ select: (location) => location.search });
+  const today = useLocalToday();
+  const captureFilter = validateViewFilterSearch(
+    typeof locationSearch === "object" && locationSearch !== null ? locationSearch : {},
+  );
+  const captureDefaults = resolveCaptureDefaults({
+    pathname,
+    search: captureFilter,
+    today,
+  });
   const [signingOut, setSigningOut] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -346,7 +358,14 @@ function AppLayout() {
           </div>
         </ModalOverlay>
 
-        <CaptureDialog open={captureOpen} onClose={() => setCaptureOpen(false)} />
+        <CaptureDialog
+          open={captureOpen}
+          defaultDate={captureDefaults.defaultDate}
+          defaultStatus={captureDefaults.defaultStatus}
+          filter={captureDefaults.filter}
+          heading={captureDefaults.heading}
+          onClose={() => setCaptureOpen(false)}
+        />
       </div>
     </UndoProvider>
   );

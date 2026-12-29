@@ -132,8 +132,8 @@ test("a filtered Calendar adds with its Area and Tag unless their chips are remo
   await expect(detail).toBeHidden();
 
   await day.getByRole("button", { name: /^Add to / }).click();
-  await dialog.getByRole("button", { name: "Clear default area" }).click();
-  await dialog.getByRole("button", { name: "Clear default tag" }).click();
+  await dialog.getByRole("button", { name: "Don't add to Work" }).click();
+  await dialog.getByRole("button", { name: "Don't add to #focus" }).click();
   await dialog.getByLabel("Entry title").fill("Buy bread");
   await dialog.getByLabel("Entry title").press("Enter");
   await expect(dialog).toBeHidden();
