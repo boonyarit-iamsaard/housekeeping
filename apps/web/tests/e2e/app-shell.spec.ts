@@ -188,9 +188,7 @@ test("a long area name does not make phone views scroll sideways", async ({ page
 
   for (const route of ["/today", "/calendar", "/future-log", "/all"]) {
     await page.goto(route);
-    if (route === "/today" || route === "/all") {
-      await page.getByRole("button", { name: /^Filters/ }).click();
-    }
+    await page.getByRole("button", { name: /^Filters/ }).click();
     await expect(page.getByLabel("Filter by area").getByRole("option")).toHaveCount(4);
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width, `${route} overflows`).toBe(390);

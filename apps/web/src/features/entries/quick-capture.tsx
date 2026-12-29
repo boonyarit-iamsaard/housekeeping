@@ -23,8 +23,8 @@ export interface QuickCaptureProps {
   placeholder: string;
   autoFocus?: boolean;
   onCreated?: () => void;
-  /** The view's filter controls, which share the chips' line to save height. */
-  filterControls?: ReactNode;
+  /** When provided, wraps the capture chips line inside the screen's shared toolbar. */
+  renderToolbar?: (chips: ReactNode) => ReactNode;
 }
 
 export function QuickCapture({
@@ -34,7 +34,7 @@ export function QuickCapture({
   placeholder,
   autoFocus = false,
   onCreated,
-  filterControls,
+  renderToolbar,
 }: Readonly<QuickCaptureProps>) {
   const [title, setTitle] = useState("");
   const [activeDate, setActiveDate] = useState<string | null>(defaultDate);
@@ -140,6 +140,56 @@ export function QuickCapture({
     hasStatusChip || activeDate !== null || activeArea !== undefined || activeTag !== undefined;
   const isPending = createMutation.isPending;
 
+  const chips = (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      {hasAnyChip ? (
+        <span className="font-semibold text-muted-foreground">Adds to</span>
+      ) : (
+        <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 font-semibold text-muted-foreground">
+          Adds to Inbox
+        </span>
+      )}
+
+      {hasStatusChip ? (
+        <CaptureChip
+          icon={STATUS_DISPLAY[activeStatus].icon}
+          label={STATUS_DISPLAY[activeStatus].label}
+          clearLabel={`Don't add to ${STATUS_DISPLAY[activeStatus].label}`}
+          disabled={isPending}
+          onClear={handleClearStatus}
+        />
+      ) : null}
+
+      {activeDate !== null ? (
+        <CaptureChip
+          icon={Calendar}
+          label={formatDisplayDate(activeDate)}
+          clearLabel={`Don't add to ${formatDisplayDate(activeDate)}`}
+          disabled={isPending}
+          onClear={handleClearDate}
+        />
+      ) : null}
+
+      {activeArea !== undefined ? (
+        <CaptureChip
+          label={activeArea.name}
+          clearLabel={`Don't add to ${activeArea.name}`}
+          disabled={isPending}
+          onClear={handleClearArea}
+        />
+      ) : null}
+
+      {activeTag !== undefined ? (
+        <CaptureChip
+          label={`#${activeTag.name}`}
+          clearLabel={`Don't add to #${activeTag.name}`}
+          disabled={isPending}
+          onClear={handleClearTag}
+        />
+      ) : null}
+    </div>
+  );
+
   return (
     <form onSubmit={handleSubmit} className="space-y-2.5">
       <AddBox
@@ -152,55 +202,7 @@ export function QuickCapture({
         onChange={handleTitleChange}
       />
 
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        {hasAnyChip ? (
-          <span className="font-semibold text-muted-foreground">Adds to</span>
-        ) : (
-          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 font-semibold text-muted-foreground">
-            Adds to Inbox
-          </span>
-        )}
-
-        {hasStatusChip ? (
-          <CaptureChip
-            icon={STATUS_DISPLAY[activeStatus].icon}
-            label={STATUS_DISPLAY[activeStatus].label}
-            clearLabel={`Don't add to ${STATUS_DISPLAY[activeStatus].label}`}
-            disabled={isPending}
-            onClear={handleClearStatus}
-          />
-        ) : null}
-
-        {activeDate !== null ? (
-          <CaptureChip
-            icon={Calendar}
-            label={formatDisplayDate(activeDate)}
-            clearLabel={`Don't add to ${formatDisplayDate(activeDate)}`}
-            disabled={isPending}
-            onClear={handleClearDate}
-          />
-        ) : null}
-
-        {activeArea !== undefined ? (
-          <CaptureChip
-            label={activeArea.name}
-            clearLabel={`Don't add to ${activeArea.name}`}
-            disabled={isPending}
-            onClear={handleClearArea}
-          />
-        ) : null}
-
-        {activeTag !== undefined ? (
-          <CaptureChip
-            label={`#${activeTag.name}`}
-            clearLabel={`Don't add to #${activeTag.name}`}
-            disabled={isPending}
-            onClear={handleClearTag}
-          />
-        ) : null}
-
-        {filterControls ? <div className="ml-auto">{filterControls}</div> : null}
-      </div>
+      {renderToolbar ? renderToolbar(chips) : chips}
 
       {errorMessage ? (
         <Alert>

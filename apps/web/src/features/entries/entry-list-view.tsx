@@ -1,16 +1,20 @@
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowUpDown } from "lucide-react";
+import { useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { PageIntro } from "@/components/ui/page-intro";
 import { EntryResults } from "./entry-results";
 import type { EntryView } from "./queries";
 import { useEntriesQuery } from "./queries";
 import type { QuickCaptureStatus } from "./quick-capture";
 import { QuickCapture } from "./quick-capture";
 import { useOpenEntry } from "./use-open-entry";
-import { ViewFilters } from "./view-filters";
+import { ClearFiltersButton, ViewFilters } from "./view-filters";
 import type { EntryListSearch } from "./view-search";
 import { toEntrySort } from "./view-search";
 import { ListEmpty, ListLoadError, ListSkeleton } from "./view-status";
+import { focusFirstToolbarControl } from "./toolbar-fit";
+import { ViewToolbar } from "./view-toolbar";
 
 export interface EntryListQuickCaptureConfig {
   defaultDate: string | null;
@@ -45,6 +49,7 @@ export function EntryListView({
   const sort = toEntrySort(search);
   const navigate = useNavigate();
   const { openEntryId, openEntry } = useOpenEntry();
+  const toolbarRef = useRef<HTMLDivElement>(null);
 
   const query = useEntriesQuery(view, {
     today,
@@ -61,47 +66,74 @@ export function EntryListView({
     fetchNextPage,
   } = query;
 
-  const hasActiveFilters = areaId !== undefined || tagId !== undefined;
+  const activeFilterCount = [areaId, tagId].filter((id) => id !== undefined).length;
+  const hasActiveFilters = activeFilterCount > 0;
+  const isEmpty = !isLoading && error === null && entries.length === 0;
+  const isFilteredEmpty = isEmpty && hasActiveFilters;
 
   function updateSearch(patch: Readonly<EntryListSearch>) {
     void navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }) });
   }
 
+  function clearFiltersAndFocus() {
+    updateSearch({ areaId: undefined, tagId: undefined });
+    focusFirstToolbarControl(toolbarRef.current);
+  }
+
+  const filterControls = (
+    <div className="flex flex-wrap items-center gap-2 max-md:w-full">
+      <ViewFilters
+        areaId={areaId ?? ""}
+        tagId={tagId ?? ""}
+        onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
+        onTagChange={(next) => updateSearch({ tagId: next || undefined })}
+        showClear={!isFilteredEmpty}
+      />
+
+      {sort !== undefined ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="min-h-10 md:min-h-8"
+          onClick={() => updateSearch({ sort: undefined, direction: undefined })}
+        >
+          <ArrowUpDown className="size-3.5" aria-hidden="true" />
+          Default order
+        </Button>
+      ) : null}
+    </div>
+  );
+
   return (
     <div>
-      <div className="space-y-4 border-b px-3 pb-4 md:px-6 md:pt-4">
-        <p className="text-sm text-muted-foreground max-md:px-1">{subtitle}</p>
-
+      <div className="space-y-2.5 border-b px-3 pb-2.5 md:px-6 md:py-3">
         {quickCapture ? (
-          <QuickCapture
-            defaultDate={quickCapture.defaultDate}
-            defaultStatus={quickCapture.defaultStatus}
-            filter={{ areaId, tagId }}
-            placeholder={quickCapture.placeholder}
+          <>
+            <PageIntro>{subtitle}</PageIntro>
+            <QuickCapture
+              defaultDate={quickCapture.defaultDate}
+              defaultStatus={quickCapture.defaultStatus}
+              filter={{ areaId, tagId }}
+              placeholder={quickCapture.placeholder}
+              renderToolbar={(chips) => (
+                <ViewToolbar
+                  containerRef={toolbarRef}
+                  left={chips}
+                  filters={filterControls}
+                  activeFilterCount={activeFilterCount}
+                />
+              )}
+            />
+          </>
+        ) : (
+          <ViewToolbar
+            containerRef={toolbarRef}
+            left={<PageIntro>{subtitle}</PageIntro>}
+            filters={filterControls}
+            activeFilterCount={activeFilterCount}
           />
-        ) : null}
-
-        <div className="flex flex-wrap items-center gap-2 *:min-w-0">
-          <ViewFilters
-            areaId={areaId ?? ""}
-            tagId={tagId ?? ""}
-            onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
-            onTagChange={(next) => updateSearch({ tagId: next || undefined })}
-          />
-
-          {sort !== undefined ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="min-h-10 md:min-h-8"
-              onClick={() => updateSearch({ sort: undefined, direction: undefined })}
-            >
-              <ArrowUpDown className="size-3.5" aria-hidden="true" />
-              Default order
-            </Button>
-          ) : null}
-        </div>
+        )}
       </div>
 
       <ListLoadError
@@ -112,10 +144,15 @@ export function EntryListView({
         className="mt-3"
       />
       {isLoading ? <ListSkeleton label={listAriaLabel} /> : null}
-      {!isLoading && error === null && entries.length === 0 ? (
+      {isEmpty ? (
         <ListEmpty
           heading={hasActiveFilters ? "No entries match your filters." : emptyMessage}
           hint={hasActiveFilters ? "Clear the filters to see the rest of this view." : emptyHint}
+          action={
+            hasActiveFilters ? (
+              <ClearFiltersButton variant="outline" onClick={clearFiltersAndFocus} />
+            ) : undefined
+          }
         />
       ) : null}
       {!isLoading && entries.length > 0 ? (

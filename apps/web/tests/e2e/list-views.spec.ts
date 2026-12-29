@@ -151,3 +151,53 @@ test("phone All collapses secondary filters behind a Filters toggle", async ({ p
   await expect(page.getByText("Phone event")).toBeVisible();
   await expect(page.getByText("Phone task")).toHaveCount(0);
 });
+
+test("phone screens collapse filters behind Filters, counting Show Done & Dropped on Future Log", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUpToToday(page, { prefix: "phone-toolbar", name: "Phone Toolbar" });
+
+  for (const route of [
+    "/today",
+    "/inbox",
+    "/waiting",
+    "/someday",
+    "/stale",
+    "/all",
+    "/future-log",
+    "/calendar",
+  ]) {
+    await page.goto(route);
+    await expect(page.getByRole("button", { name: /^Filters/ })).toBeVisible();
+    await expect(page.getByLabel("Filter by area")).toHaveCount(0);
+  }
+
+  await page.goto("/future-log");
+  const toggle = page.getByRole("button", { name: /^Filters/ });
+  await toggle.click();
+  await page.getByLabel("Show Done & Dropped").check();
+  await expect(toggle).toHaveText("Filters (1)");
+});
+
+test("Clear filters on All empty state clears search and status and moves focus", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUpToToday(page, { prefix: "clear-focus", name: "Clear Focus" });
+  await seedEntries(page, [{ title: "Keep me" }]);
+
+  await page.goto("/all");
+  await page.getByLabel("Search entries").fill("no-such-entry-xyz");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.getByText("No entries match your filters.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByLabel("Search entries")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "All", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByText("Keep me")).toBeVisible();
+  await expect(page.locator(":focus")).toHaveCount(1);
+});

@@ -67,21 +67,37 @@ export function ViewFilters({
       {selects}
 
       {hasActiveFilters ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="min-h-10 md:min-h-8"
+        <ClearFiltersButton
           onClick={() => {
             onAreaChange("");
             onTagChange("");
           }}
-        >
-          <X className="size-3.5" aria-hidden="true" />
-          Clear filters
-        </Button>
+        />
       ) : null}
     </div>
+  );
+}
+
+export interface ClearFiltersButtonProps {
+  onClick: () => void;
+  variant?: "ghost" | "outline";
+}
+
+export function ClearFiltersButton({
+  onClick,
+  variant = "ghost",
+}: Readonly<ClearFiltersButtonProps>) {
+  return (
+    <Button
+      type="button"
+      variant={variant}
+      size="sm"
+      className="min-h-10 md:min-h-8"
+      onClick={onClick}
+    >
+      <X className="size-3.5" aria-hidden="true" />
+      Clear filters
+    </Button>
   );
 }
 

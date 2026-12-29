@@ -1,8 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PageIntro } from "@/components/ui/page-intro";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
@@ -10,10 +10,16 @@ import { EntryResults } from "@/features/entries/entry-results";
 import type { AllStatusFilter } from "@/features/entries/queries";
 import { useAllEntriesInfiniteQuery } from "@/features/entries/queries";
 import { useOpenEntry } from "@/features/entries/use-open-entry";
-import { FILTER_SELECT_CLASS, FiltersToggle, ViewFilters } from "@/features/entries/view-filters";
+import {
+  ClearFiltersButton,
+  FILTER_SELECT_CLASS,
+  ViewFilters,
+} from "@/features/entries/view-filters";
 import type { AllEntriesSearch } from "@/features/entries/view-search";
 import { MAX_SEARCH_LENGTH, validateAllEntriesSearch } from "@/features/entries/view-search";
 import { ListEmpty, ListLoadError, ListSkeleton } from "@/features/entries/view-status";
+import { focusFirstToolbarControl } from "@/features/entries/toolbar-fit";
+import { ViewToolbar } from "@/features/entries/view-toolbar";
 
 export const Route = createFileRoute("/_app/all")({
   validateSearch: validateAllEntriesSearch,
@@ -34,9 +40,10 @@ function AllPage() {
   const navigate = useNavigate();
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const [searchInput, setSearchInput] = useState(q ?? "");
-  const [filtersOpen, setFiltersOpen] = useState(false);
   // The search text this page last put in the address, to tell it from a Back or a nav link.
   const writtenQ = useRef(q);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const { openEntryId, openEntry } = useOpenEntry();
 
   function updateSearch(patch: Readonly<AllEntriesSearch>) {
@@ -44,6 +51,8 @@ function AllPage() {
   }
 
   function clearAllFilters() {
+    const hadSearch = searchInput.trim().length > 0;
+    writtenQ.current = undefined;
     setSearchInput("");
     updateSearch({
       q: undefined,
@@ -52,6 +61,11 @@ function AllPage() {
       areaId: undefined,
       tagId: undefined,
     });
+    if (hadSearch && isDesktop) {
+      searchInputRef.current?.focus();
+    } else {
+      focusFirstToolbarControl(toolbarRef.current);
+    }
   }
 
   useEffect(() => {
@@ -86,9 +100,11 @@ function AllPage() {
   const secondaryFilterCount = [type, areaId, tagId].filter((value) => value !== undefined).length;
   const hasFilters =
     searchInput.trim().length > 0 || status !== undefined || secondaryFilterCount > 0;
+  const isEmpty = !isLoading && error === null && entries.length === 0;
+  const isFilteredEmpty = isEmpty && hasFilters;
 
   const secondaryFilters = (
-    <>
+    <div className="flex flex-wrap items-center gap-2 max-md:w-full">
       <Select
         aria-label="Filter by type"
         value={type ?? ""}
@@ -113,26 +129,15 @@ function AllPage() {
         onTagChange={(next) => updateSearch({ tagId: next || undefined })}
         showClear={false}
       />
-    </>
-  );
 
-  const clearButton = hasFilters ? (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      className="min-h-10 md:min-h-8"
-      onClick={clearAllFilters}
-    >
-      <X className="size-3.5" aria-hidden="true" />
-      Clear filters
-    </Button>
-  ) : null;
+      {hasFilters && !isFilteredEmpty ? <ClearFiltersButton onClick={clearAllFilters} /> : null}
+    </div>
+  );
 
   return (
     <div>
-      <div className="space-y-4 border-b px-3 pb-4 md:px-6 md:pt-4">
-        <p className="text-sm text-muted-foreground max-md:px-1">Search and browse every entry.</p>
+      <div className="space-y-2.5 border-b px-3 pb-2.5 md:px-6 md:py-3">
+        <PageIntro>Search and browse every entry.</PageIntro>
 
         <div className="relative">
           <Search
@@ -140,6 +145,7 @@ function AllPage() {
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
           />
           <Input
+            ref={searchInputRef}
             type="search"
             aria-label="Search entries"
             value={searchInput}
@@ -163,35 +169,19 @@ function AllPage() {
           ) : null}
         </div>
 
-        <div className="space-y-2.5 md:flex md:flex-wrap md:items-center md:gap-2 md:space-y-0">
-          <SegmentedControl
-            label="Status filter"
-            options={STATUS_PRESETS}
-            value={status ?? "all"}
-            onChange={(next) => updateSearch({ status: next === "all" ? undefined : next })}
-          />
-
-          {isDesktop ? (
-            <>
-              {secondaryFilters}
-              {clearButton}
-            </>
-          ) : (
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <FiltersToggle
-                  isOpen={filtersOpen}
-                  activeCount={secondaryFilterCount}
-                  onToggle={() => setFiltersOpen((open) => !open)}
-                />
-                {clearButton}
-              </div>
-              {filtersOpen ? (
-                <div className="flex flex-wrap items-center gap-2">{secondaryFilters}</div>
-              ) : null}
-            </div>
-          )}
-        </div>
+        <ViewToolbar
+          containerRef={toolbarRef}
+          left={
+            <SegmentedControl
+              label="Status filter"
+              options={STATUS_PRESETS}
+              value={status ?? "all"}
+              onChange={(next) => updateSearch({ status: next === "all" ? undefined : next })}
+            />
+          }
+          filters={secondaryFilters}
+          activeFilterCount={secondaryFilterCount}
+        />
       </div>
 
       <ListLoadError
@@ -204,13 +194,18 @@ function AllPage() {
 
       {isLoading ? <ListSkeleton label="All entries" /> : null}
 
-      {!isLoading && error === null && entries.length === 0 ? (
+      {isEmpty ? (
         <ListEmpty
           heading={hasFilters ? "No entries match your filters." : "No entries yet."}
           hint={
             hasFilters
               ? "Clear the search or filters to see every entry."
               : "Add your first entry with New entry."
+          }
+          action={
+            hasFilters ? (
+              <ClearFiltersButton variant="outline" onClick={clearAllFilters} />
+            ) : undefined
           }
         />
       ) : null}
