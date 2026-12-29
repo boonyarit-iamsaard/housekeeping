@@ -13,11 +13,22 @@ const VIEWS = [
   "Areas",
 ] as const;
 
+const CAPTURE_HEADING: Record<(typeof VIEWS)[number], string> = {
+  Today: "Add to Today",
+  Inbox: "Add to Inbox",
+  Calendar: "Add to Inbox",
+  "Future Log": "Add to Inbox",
+  Waiting: "Add to Waiting",
+  Someday: "Add to Someday",
+  Stale: "Add to Inbox",
+  All: "Add to Inbox",
+  Areas: "Add to Inbox",
+};
+
 test("layout switches at 768px and quick capture opens from every view", async ({ page }) => {
   await signUpToToday(page, { prefix: "shell" });
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
   const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
-  const capture = page.getByRole("dialog", { name: "Capture entry" });
 
   await page.setViewportSize({ width: 768, height: 900 });
   await expect(mobileNav).toBeHidden();
@@ -25,6 +36,7 @@ test("layout switches at 768px and quick capture opens from every view", async (
     await openView(mainNav, view);
     await expect(page.getByRole("heading", { level: 1, name: view })).toBeVisible();
     await page.getByRole("button", { name: "New entry" }).click();
+    const capture = page.getByRole("dialog", { name: CAPTURE_HEADING[view] });
     await expect(capture.getByLabel("Entry title")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(capture).toBeHidden();
@@ -41,6 +53,7 @@ test("layout switches at 768px and quick capture opens from every view", async (
     }
     await expect(page.getByRole("heading", { level: 1, name: view })).toBeVisible();
     await page.getByRole("button", { name: "Capture entry" }).click();
+    const capture = page.getByRole("dialog", { name: CAPTURE_HEADING[view] });
     await expect(capture.getByLabel("Entry title")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(capture).toBeHidden();
@@ -182,4 +195,24 @@ test("a long area name does not make phone views scroll sideways", async ({ page
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width, `${route} overflows`).toBe(390);
   }
+});
+
+test("New entry captures into Waiting and All's empty state names New entry", async ({ page }) => {
+  await signUpToToday(page, { prefix: "capture-defaults" });
+  const mainNav = page.getByRole("navigation", { name: "Main navigation" });
+
+  await openView(mainNav, "All");
+  await expect(page.getByText("Add your first entry with New entry.")).toBeVisible();
+
+  await openView(mainNav, "Waiting");
+  await page.getByRole("button", { name: "New entry" }).click();
+  const waitingDialog = page.getByRole("dialog", { name: "Add to Waiting" });
+  await expect(waitingDialog.getByText("Adds to", { exact: true })).toBeVisible();
+  await expect(waitingDialog.getByRole("button", { name: "Don't add to Waiting" })).toBeVisible();
+  await waitingDialog.getByLabel("Entry title").fill("Reply from plumber");
+  await waitingDialog.getByLabel("Entry title").press("Enter");
+  await expect(waitingDialog).toBeHidden();
+  await expect(page.getByRole("table", { name: "Waiting entries" })).toContainText(
+    "Reply from plumber",
+  );
 });

@@ -1,10 +1,9 @@
 import type { LucideIcon } from "lucide-react";
-import { AlertCircle, Calendar, Plus, X } from "lucide-react";
+import { AlertCircle, Calendar, X } from "lucide-react";
 import type { ReactNode, SubmitEvent } from "react";
 import { useEffect, useRef, useState } from "react";
+import { AddBox } from "@/components/ui/add-box";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import type { CreateEntryRequest } from "@/core/api/generated/types.gen";
 import { createIdempotencyKey } from "@/core/api/http";
 import { formatDisplayDate } from "./dates";
@@ -137,49 +136,36 @@ export function QuickCapture({
   }
 
   const hasStatusChip = activeStatus === "waiting" || activeStatus === "someday";
+  const hasAnyChip =
+    hasStatusChip || activeDate !== null || activeArea !== undefined || activeTag !== undefined;
   const isPending = createMutation.isPending;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-2.5">
-      <div className="flex items-center gap-2 rounded-lg surface-sheet border border-input p-1.5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring">
-        <Input
-          ref={titleRef}
-          aria-label="Entry title"
-          placeholder={placeholder}
-          value={title}
-          disabled={isPending}
-          onChange={(event) => handleTitleChange(event.target.value)}
-          className="border-0 bg-transparent px-2.5 outline-none"
-        />
-        <Button
-          type="submit"
-          size="sm"
-          disabled={title.trim().length === 0 || isPending}
-          className="h-10 shrink-0 px-4 text-sm md:h-8 md:px-3 md:text-xs"
-        >
-          {isPending ? (
-            "Adding…"
-          ) : (
-            <>
-              <Plus className="size-4" />
-              Add
-            </>
-          )}
-        </Button>
-      </div>
+      <AddBox
+        ref={titleRef}
+        ariaLabel="Entry title"
+        placeholder={placeholder}
+        value={title}
+        disabled={isPending}
+        isPending={isPending}
+        onChange={handleTitleChange}
+      />
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        {activeDate === null && !hasStatusChip ? (
+        {hasAnyChip ? (
+          <span className="font-semibold text-muted-foreground">Adds to</span>
+        ) : (
           <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 font-semibold text-muted-foreground">
-            Inbox
+            Adds to Inbox
           </span>
-        ) : null}
+        )}
 
         {hasStatusChip ? (
           <CaptureChip
             icon={STATUS_DISPLAY[activeStatus].icon}
             label={STATUS_DISPLAY[activeStatus].label}
-            clearLabel="Clear default status"
+            clearLabel={`Don't add to ${STATUS_DISPLAY[activeStatus].label}`}
             disabled={isPending}
             onClear={handleClearStatus}
           />
@@ -189,7 +175,7 @@ export function QuickCapture({
           <CaptureChip
             icon={Calendar}
             label={formatDisplayDate(activeDate)}
-            clearLabel="Clear default date"
+            clearLabel={`Don't add to ${formatDisplayDate(activeDate)}`}
             disabled={isPending}
             onClear={handleClearDate}
           />
@@ -198,7 +184,7 @@ export function QuickCapture({
         {activeArea !== undefined ? (
           <CaptureChip
             label={activeArea.name}
-            clearLabel="Clear default area"
+            clearLabel={`Don't add to ${activeArea.name}`}
             disabled={isPending}
             onClear={handleClearArea}
           />
@@ -207,7 +193,7 @@ export function QuickCapture({
         {activeTag !== undefined ? (
           <CaptureChip
             label={`#${activeTag.name}`}
-            clearLabel="Clear default tag"
+            clearLabel={`Don't add to #${activeTag.name}`}
             disabled={isPending}
             onClear={handleClearTag}
           />

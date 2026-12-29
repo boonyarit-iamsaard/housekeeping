@@ -148,9 +148,13 @@ Chips and counts are fully round.
   input intact.
 - **Dialogs and sheets.** On desktop, Capture opens as a `480px` upper-third dialog
   (`surface-sheet`, `rounded-xl`, shadow); on phones it opens as a bottom sheet
-  (`rounded-t-2xl`) with a centered drag handle pill. In both, the Title field takes focus
-  immediately and no extra keyboard-hint footer is shown. Context chips sit beneath the
-  capture box using `tint` (or `muted` for Inbox).
+  (`rounded-t-2xl`) with a centered drag handle pill. Its heading names where the Entry
+  will go (`Add to Today`, `Add to Waiting`, `Add to Someday`, or `Add to Inbox`). In
+  both, the Title field takes focus immediately and no extra keyboard-hint footer is shown.
+  Quick capture and Areas share one add box component. Context chips sit beneath the
+  capture box using `tint`, starting with `Adds to` (or a muted `Adds to Inbox` badge
+  when there are none). Each chip's remove button says it changes only the new Entry
+  (for example, `Don't add to Work`).
 - **Details panel.** Entry details sit on `surface-detail`: docked (`384px`, `border-l`)
   from `1280px` up, a right slide-over from `768px` to `1279px`, and full-size (`h-dvh`)
   on phones. The sticky header pairs the BuJo bullet with quiet inline `Type` and `Status`
@@ -208,7 +212,7 @@ Chips and counts are fully round.
   with a mouse and at least 44px on touch. An open entry has the `selected` fill and a bold
   title; a checked one has the fill alone. In Done today, titles are muted and struck
   through, and the detail is a muted Done.
-- **Areas.** The add box has quick capture's shape and its button waits for a name. Below it,
+- **Areas.** The add box shares quick capture's component and its button waits for a name. Below it,
   one `folder-planned` folder holds every Area, with the count in its tab. Rows are 44px high
   with a mouse and 52px on touch, and names wrap. Rename (`pencil`) and Delete (`trash`) are
   icon buttons, 36px with a mouse and 44px on touch. They always show, because managing Areas is
