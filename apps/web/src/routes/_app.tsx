@@ -261,7 +261,7 @@ function AppLayout() {
             </Button>
           </header>
 
-          <main className="flex-1 pb-safe-36 md:pb-safe-6">
+          <main className="flex-1 pb-safe-36 md:pb-[calc(1.5rem+env(safe-area-inset-bottom)+var(--bulk-bar-offset,0px))]">
             <Outlet />
           </main>
         </div>

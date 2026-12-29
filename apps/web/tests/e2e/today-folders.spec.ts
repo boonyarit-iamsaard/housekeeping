@@ -125,15 +125,17 @@ test("one selection spans the folders for a bulk change", async ({ page }) => {
   // A checkbox waits for the mouse or the keyboard, until a selection has started.
   const memoBox = page.getByRole("checkbox", { name: "Select Draft memo" });
   const memoLabel = page.locator("label").filter({ has: memoBox });
+  await expect(bar).toHaveCount(0);
   await expect(memoLabel).toHaveCSS("opacity", "0");
   await memoBox.focus();
   await expect(memoLabel).toHaveCSS("opacity", "1");
-  await all.focus();
+  await page.getByLabel("Entry title").focus();
   await expect(memoLabel).toHaveCSS("opacity", "0");
   await row(page, "Draft memo").hover();
   await expect(memoLabel).toHaveCSS("opacity", "1");
 
   await page.getByRole("checkbox", { name: "Select Fix hinge" }).check();
+  await expect(bar).toBeVisible();
   await expect(memoLabel).toHaveCSS("opacity", "1");
   await page.getByRole("checkbox", { name: "Select Renew passport" }).check();
   await memoBox.check();
@@ -143,11 +145,13 @@ test("one selection spans the folders for a bulk change", async ({ page }) => {
   await bar.getByRole("button", { name: "Waiting" }).click();
   const toast = page.getByRole("status");
   await expect(toast).toContainText("Moved 3 entries to Waiting");
+  await expect(bar).toHaveCount(0);
   await expect(folderTitles(page, "Overdue")).toHaveText(["Send receipts"]);
   await expect(folderTitles(page, "Planned")).toHaveCount(4);
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(folderTitles(page, "Overdue")).toHaveText(["Send receipts", "Fix hinge"]);
 
+  await page.getByRole("checkbox", { name: "Select Fix hinge" }).check();
   await all.check();
   await expect(bar).toContainText("7 selected");
 });
