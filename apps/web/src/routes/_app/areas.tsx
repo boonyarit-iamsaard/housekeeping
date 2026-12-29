@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Folder } from "@/components/ui/folder";
 import { Input } from "@/components/ui/input";
+import { PageIntro } from "@/components/ui/page-intro";
 import type { Area } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import {
@@ -64,10 +65,10 @@ function AreasPage() {
   }
 
   return (
-    <div className="space-y-4 px-3 pb-4 md:px-6 md:pt-4">
-      <p className="px-1 text-sm text-muted-foreground md:px-0">
+    <div className="space-y-2.5 px-3 pb-4 md:px-6 md:pt-3">
+      <PageIntro>
         Manage your life domains. Deleting a custom area reassigns its entries to Personal.
-      </p>
+      </PageIntro>
 
       <form onSubmit={handleCreate} className="space-y-2.5">
         <AddBox

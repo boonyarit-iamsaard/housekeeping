@@ -308,16 +308,27 @@ Chips and counts are fully round.
   could not load, never raw server text, with `Retry`. Today, Areas, and Calendar use
   the same one. After `Retry` the focus stays where the error was. Pagination errors
   stay below the loaded sheet so rows remain interactive.
-- **Filters.** View filter selects (`Area`, `Tag`, `Type`) are `40px` tall on phones and
-  `32px` on desktop. They are all equally wide: `160px` on desktop, and sharing the line on
-  phones, so a long name cannot stretch one. On Today they stand at the right end of the
-  date chip's line. On All, the search box matches quick capture's rounded field with an
-  expanded `Clear search` hit area, and status presets (`All`, `Active`, `Done`, `Dropped`)
-  are rendered with the shared segmented control (`tint` with a `primary/45` border and
-  `aria-pressed`) so the active preset leads clearly in light and dark without outshining
-  `+ New entry`. On phones, Today
-  and All collapse the selects behind a `Filters` toggle that counts the active ones, so the
-  entries start higher; All keeps Search and status pills visible.
+- **Page intro.** Screens with a subtitle (`Inbox`, `Waiting`, `Someday`, `Stale`, `All`,
+  `Areas`) share `PageIntro`: a concise sentence in `14px / 20px` muted text, inset `4px`
+  inside phone boxes and flush from `768px` up.
+- **Toolbar and filters.** Every filtered screen shares one `ViewToolbar` line with its
+  own control on the left and its filters on the right:
+  - `Today`, `Inbox`, `Waiting`, `Someday`: capture chips beneath the capture box.
+  - `Stale`: its `PageIntro` subtitle.
+  - `All`: Status segmented control beneath the search box (`All`, `Active`, `Done`,
+    `Dropped`, using `tint` with a `primary/45` border and `aria-pressed`).
+  - `Future Log`: year jump buttons, with `Show Done & Dropped` grouped among the filters.
+  - `Calendar`: date range heading, `Week | Month` segmented control, and `< Today >`
+    stepper.
+    View filter selects (`Area`, `Tag`, `Type`) are `40px` tall on phones and `32px` on
+    desktop, and all equally wide (`160px` on desktop, sharing the line on phones) so a long
+    name cannot stretch one. Whenever the left control and filters do not fit on one line,
+    the filters collapse behind the `Filters` toggle (which counts active selections,
+    including `Show Done & Dropped` on Future Log). Phones always collapse them so entries
+    start higher. When filters match nothing, `"No entries match your filters."` shows a
+    single `Clear filters` button (on `All` it clears search and Status too) and moves focus
+    back to the toolbar after clearing; the duplicate toolbar button hides while the empty
+    message is shown.
 - **Calendar.** Week, Month, and the phone day list reuse `surface-sheet` cards (`rounded-xl`, `border`) with Today's `folder-fixed` and `folder-planned` colors and SVG BuJo bullets (`EntryBulletIcon`). Fixed and Planned stay distinct without color through explicit `Fixed` and `Planned` headers/tabs and full borders (solid `folder-fixed` for Fixed, dashed `input` for Planned); in Month cells a dashed divider also separates them. Week uses CSS subgrid across all seven columns so the `Fixed` and `Planned` bands align horizontally regardless of day density, with the `Any day` rail on `card` beside the board (or above it when narrow). Entry titles wrap in full; on the narrow board, words of ten letters or more hyphenate. On the desktop header, the `Week | Month` toggle uses the shared segmented control (`aria-pressed`, `tint` with a `primary/45` border), and `< Today >` sits beside it in a grouped `surface-sheet` pill whose buttons have 44px hit areas on touch (`hover-only:size-7` for the arrows, `hover-only:min-h-7` for `Today`). Today is a filled `primary` circle (`aria-current="date"`), another selected day uses a `tint` circle, and days outside the month recede (`muted/50` in light, `card` in dark). Month caps cells at three entries and opens crowded days in a `surface-sheet` modal. The phone shows a compact Month card with indicator dots (`destructive` for active Deadlines, `primary` for entries) above mini `Fixed` and `Planned` folder sections (`folder-fixed` / `folder-planned` tab with count and frame) and `Any day`. Loading shows layout-matched `role="status"` skeletons, and load or drag-move errors use soft `destructive` `Alert` banners (`role="alert"`) with `Retry` or `Dismiss`.
 - **Focus.** A 2px ring, 2px away from the control.
 - **Icons.** Lucide lines. In navigation, a filled copy sits under the lines, so the fill

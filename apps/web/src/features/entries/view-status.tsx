@@ -1,4 +1,5 @@
 import { AlertCircle, RotateCcw } from "lucide-react";
+import type { ReactNode } from "react";
 import { useRef } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -102,13 +103,15 @@ export function ListSkeleton({ label }: Readonly<ListSkeletonProps>) {
 export interface ListEmptyProps {
   heading: string;
   hint: string;
+  action?: ReactNode;
 }
 
-export function ListEmpty({ heading, hint }: Readonly<ListEmptyProps>) {
+export function ListEmpty({ heading, hint, action }: Readonly<ListEmptyProps>) {
   return (
     <div className="px-6 py-16 text-center text-sm text-muted-foreground">
       <p className="text-base font-bold text-foreground">{heading}</p>
       <p className="mt-1">{hint}</p>
+      {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
     </div>
   );
 }
