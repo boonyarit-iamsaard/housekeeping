@@ -33,6 +33,8 @@ import {
 import { QuickDatePopover } from "./quick-date-popover";
 import { STATUS_DISPLAY } from "./status-display";
 import { TagInput } from "./tag-input";
+import type { ReviewSnapshot } from "./use-review-queue";
+import { useReviewQueue } from "./use-review-queue";
 import { useUndo } from "./use-undo";
 
 export interface EntryDetailFormProps {
@@ -44,8 +46,8 @@ export interface EntryDetailFormProps {
   onChangeDraft: (updater: (prev: EntryDetailDraft) => EntryDetailDraft) => void;
   onChangeConfirmingDelete: (confirming: boolean) => void;
   onChangeErrorMessage: (message: string | null) => void;
-  onSaved: () => void;
-  onDeleted: () => void;
+  onSaved: (snapshot: ReviewSnapshot | null) => void;
+  onDeleted: (snapshot: ReviewSnapshot | null) => void;
   onClose: () => void;
 }
 
@@ -83,6 +85,7 @@ export function EntryDetailForm({
   const updateMutation = useUpdateEntryMutation();
   const deleteMutation = useDeleteEntryMutation();
   const { showEntryUndo, clearUndoForEntry } = useUndo();
+  const { captureSnapshot } = useReviewQueue();
 
   const today = getLocalToday();
   const isBusy = updateMutation.isPending || deleteMutation.isPending;
@@ -104,6 +107,7 @@ export function EntryDetailForm({
       return;
     }
     onChangeErrorMessage(null);
+    const snapshot = captureSnapshot(entry.id);
 
     try {
       const updated = await updateMutation.mutateAsync({
@@ -111,7 +115,7 @@ export function EntryDetailForm({
         body: requestResult.value,
       });
       showEntryUndo({ entry, next: updated });
-      onSaved();
+      onSaved(snapshot);
     } catch (error: unknown) {
       onChangeErrorMessage(error instanceof Error ? error.message : "Could not update entry.");
     }
@@ -132,10 +136,11 @@ export function EntryDetailForm({
 
   async function handleDelete() {
     onChangeErrorMessage(null);
+    const snapshot = captureSnapshot(entry.id);
     try {
       await deleteMutation.mutateAsync(entry.id);
       clearUndoForEntry(entry.id);
-      onDeleted();
+      onDeleted(snapshot);
     } catch (error: unknown) {
       onChangeErrorMessage(error instanceof Error ? error.message : "Could not delete entry.");
     }
@@ -201,6 +206,10 @@ export function EntryDetailForm({
         >
           <X className="size-4" />
         </button>
+
+        <h2 data-entry-detail-heading tabIndex={-1} className="sr-only outline-none">
+          {entry.title}
+        </h2>
 
         <div className="flex min-w-0 items-center gap-0.5 text-xs font-semibold text-muted-foreground">
           <EntryBulletIcon

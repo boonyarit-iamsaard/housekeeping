@@ -177,7 +177,14 @@ Chips and counts are fully round.
   on phones), a ghost `Cancel`, and `Save`. Desktop fields, action buttons, and footer
   buttons share a `36px` height; phone actions and footer buttons use `44px`. `Mark done`
   is primary while clean; `Save` becomes the sole primary button whenever there are unsaved
-  edits or an error.
+  edits or an error. In Inbox, Waiting, Someday, and Stale, when a save, an action, or a
+  delete removes the Entry from the current list, the next Entry in the visible order
+  (respecting sort and filters) opens immediately, replacing the current history entry so
+  Back returns straight to the list. Focus moves to a screen-reader-only heading carrying
+  the new Entry's Title so it is announced without opening the phone keyboard, while Undo
+  remains available for the Entry that left. After the last loaded Entry—or when the Entry
+  stays in the list—details closes as usual. Today, All, Calendar, and Future Log always
+  close details on save or delete.
 - **Chips.** The `tint` utility: `secondary` in light. In dark, `selected` with normal text, so a chip does not
   outshine the primary button. A notice and the selected day on the phone calendar do the
   same, because dark `secondary` equals `primary` and the focus ring. On touch screens, a

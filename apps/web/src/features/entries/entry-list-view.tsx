@@ -1,12 +1,15 @@
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowUpDown } from "lucide-react";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { getLocalToday } from "./dates";
 import { EntryResults } from "./entry-results";
 import type { EntryView } from "./queries";
-import { useEntriesQuery } from "./queries";
+import { entryKeys, useEntriesQuery } from "./queries";
 import type { QuickCaptureStatus } from "./quick-capture";
 import { QuickCapture } from "./quick-capture";
 import { useOpenEntry } from "./use-open-entry";
+import { useReviewQueue } from "./use-review-queue";
 import { ViewFilters } from "./view-filters";
 import type { EntryListSearch } from "./view-search";
 import { toEntrySort } from "./view-search";
@@ -45,9 +48,11 @@ export function EntryListView({
   const sort = toEntrySort(search);
   const navigate = useNavigate();
   const { openEntryId, openEntry } = useOpenEntry();
+  const { setActiveQueue } = useReviewQueue();
+  const effectiveToday = today ?? getLocalToday();
 
   const query = useEntriesQuery(view, {
-    today,
+    today: effectiveToday,
     areaId,
     tagId,
     sort,
@@ -60,6 +65,14 @@ export function EntryListView({
     isFetchingNextPage,
     fetchNextPage,
   } = query;
+
+  useEffect(() => {
+    setActiveQueue({
+      queryKey: entryKeys.view(view, { today: effectiveToday, areaId, tagId, sort }),
+      entryIds: entries.map((entry) => entry.id),
+    });
+    return () => setActiveQueue(null);
+  }, [setActiveQueue, view, effectiveToday, areaId, tagId, sort, entries]);
 
   const hasActiveFilters = areaId !== undefined || tagId !== undefined;
 
