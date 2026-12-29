@@ -257,7 +257,15 @@ Chips and counts are fully round.
   (Deadline on Inbox; Date and Deadline on Waiting, Someday, Stale, and All). In narrow
   tables, hover actions appear at the right edge of the row. Future Log rows always show
   their actions and have no checkbox; when the list is narrower than 768px, their details go
-  below the title. Areas always shows its actions. Phones have neither, except on Areas.
+  below the title. Active row actions (`Waiting`, `Someday`, `Drop`) use `tint` with a
+  `primary/45` border on both desktop and phones, so they never look like the primary button.
+  Areas always shows its actions. On phones, rows on Today, Inbox, Waiting, Someday, Stale,
+  All, and Future Log have a 44px "more" button named after the Entry (Calendar has none).
+  It opens a bottom sheet (`surface-sheet`, `rounded-t-2xl`, drag handle) with `Re-date`,
+  `Waiting`, `Someday`, and `Drop` (and reopening an active Status). Each action saves, closes
+  the sheet, and offers Undo; a failed action keeps the sheet open with a soft `destructive`
+  alert. Closing the sheet returns focus to the button, or to an adjacent row (or the page
+  heading) when the row leaves the list.
 - **Bullets.** In every list and the Entry details header, the bullet says what an entry
   is: a dot for a Task, a ring for an Event, a dash for a Note, two bars for Waiting, a
   hollow diamond for Someday, a cross for Done, and a slashed circle for Dropped. Status

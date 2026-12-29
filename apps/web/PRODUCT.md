@@ -43,7 +43,8 @@ Date you plan to look at something.
 ## Capabilities and Constraints
 
 - Views today: Today, Inbox, Calendar, Future Log, Waiting, Someday, Stale, All, Areas.
-- Every Entry row offers done, re-date, Waiting, Someday, and Drop in one step.
+- Every Entry row offers done in one step. On desktop, re-date, Waiting, Someday, and Drop
+  are one step too; on phones, they sit inside the row's action sheet.
 - Terminology follows the root `GLOSSARY.md`, including its _Avoid_ lists.
 - React, TanStack Router and Query, Tailwind 4, and Base UI, against a separate
   API origin.

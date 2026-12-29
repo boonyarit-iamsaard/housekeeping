@@ -6,6 +6,7 @@ import { EntryBullet } from "./entry-bullet";
 import type { EntryDetailsOmissions } from "./entry-details";
 import { EntryDetailsLine } from "./entry-details-line";
 import { EntryRowActions } from "./entry-row-actions";
+import { EntryRowActionsSheet } from "./entry-row-actions-sheet";
 import { describeEntryKind } from "./status-display";
 import { useEntryRowPatch } from "./use-entry-row-patch";
 
@@ -28,7 +29,7 @@ export function EntryRow({
   return (
     <div
       className={cn(
-        "relative flex items-start gap-3 px-4 py-3 transition-colors group-first/item:rounded-t-xl group-last/item:rounded-b-xl md:items-center md:px-6 md:py-1.5",
+        "relative flex items-start gap-3 px-4 py-3 pr-1 transition-colors group-first/item:rounded-t-xl group-last/item:rounded-b-xl md:items-center md:px-6 md:py-1.5",
         selected ? "bg-selected" : "hover:bg-muted/60",
       )}
     >
@@ -65,6 +66,10 @@ export function EntryRow({
           className="mt-1 @3xl:mt-0 @3xl:max-w-[40%] @3xl:justify-end"
         />
       </button>
+
+      <div className="shrink-0 md:hidden">
+        <EntryRowActionsSheet entry={entry} isPending={isPending} onPatch={applyRowPatch} />
+      </div>
 
       <div className="hidden md:block">
         <EntryRowActions entry={entry} isPending={isPending} onPatch={applyRowPatch} />
