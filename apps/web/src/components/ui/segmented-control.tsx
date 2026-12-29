@@ -51,9 +51,7 @@ export function SegmentedControl<T extends string>({
             className={cn(
               "rounded-sm border font-bold",
               fullWidth && "flex-1",
-              size === "sm"
-                ? "min-h-10 px-2.5 hover-only:min-h-7"
-                : "min-h-10 px-3 md:min-h-8 md:px-2.5",
+              size === "sm" ? "h-10 px-2.5 hover-only:h-7" : "h-10 px-3 md:h-8 md:px-2.5",
               isSelected
                 ? "tint border-primary/45 hover:bg-secondary hover:opacity-95 dark:hover:bg-selected"
                 : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",

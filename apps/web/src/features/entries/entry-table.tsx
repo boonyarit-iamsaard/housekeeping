@@ -246,7 +246,7 @@ function EntryTableRow({
             "@4xl:absolute @4xl:inset-y-0 @4xl:right-41 @4xl:mt-0 @4xl:flex @4xl:items-center",
             "hover-only:absolute hover-only:inset-y-px hover-only:right-41 hover-only:mt-0 hover-only:flex hover-only:items-center",
             // Four 24px buttons are as wide as the Area column, so no other column is covered.
-            "hover-only:@max-4xl:[&_button[title]]:p-1 hover-only:@max-4xl:*:gap-0",
+            "hover-only:@max-4xl:[&_button[title]]:size-6 hover-only:@max-4xl:*:gap-0",
             "hover-only:bg-inherit hover-only:opacity-0",
             "hover-only:group-hover/row:opacity-100 hover-only:focus-within:opacity-100 hover-only:has-aria-expanded:opacity-100",
           )}

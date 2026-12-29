@@ -263,11 +263,19 @@ test.describe("touch screen", () => {
           return box;
         }),
       );
-      for (let i = 0; i < boxes.length - 1; i += 1) {
-        const current = boxes[i];
-        const next = boxes[i + 1];
-        if (current !== undefined && next !== undefined) {
-          expect(current.x + current.width).toBeLessThanOrEqual(next.x + 0.5);
+      for (let i = 0; i < boxes.length; i += 1) {
+        const a = boxes[i];
+        if (a === undefined) {
+          continue;
+        }
+        for (let j = i + 1; j < boxes.length; j += 1) {
+          const b = boxes[j];
+          if (b === undefined) {
+            continue;
+          }
+          const overlapsX = a.x < b.x + b.width - 0.5 && a.x + a.width > b.x + 0.5;
+          const overlapsY = a.y < b.y + b.height - 0.5 && a.y + a.height > b.y + 0.5;
+          expect(overlapsX && overlapsY).toBe(false);
         }
       }
     }

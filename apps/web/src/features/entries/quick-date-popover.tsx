@@ -184,7 +184,7 @@ export function QuickDatePopover({
         )}
       />
 
-      <div className="space-y-2 p-1">
+      <div className="space-y-1.5 px-1 py-0.5">
         <SegmentedControl
           label="Date precision"
           options={PRECISION_OPTIONS}
