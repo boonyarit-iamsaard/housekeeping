@@ -110,10 +110,10 @@ with a title such as `เรื่องปั๊มน้ำรั่วที�
 The phone layout runs below 768px, with a bottom bar and sheets. From 768px up there is a
 208px sidebar, and Entry details dock beside the list when there is room.
 
-On phones, boxes and controls are inset 12px, and headings and other loose text 16px.
-
-Today's folders are inset 12px on phones and 24px from 768px up. The wider gutter holds
-the selection checkboxes, so they never move the bullets.
+On phones, boxes and controls are inset 12px, and headings and other loose text 16px. From
+768px up, headings, controls, tables, Future Log, loading outlines, and Today's folders
+share a 24px inset. The wider gutter on Today holds the selection checkboxes, so they never
+move the bullets.
 
 ## Elevation & Depth
 
@@ -252,8 +252,10 @@ Chips and counts are fully round.
   while anything is selected; in tables they always show. With a touch screen everything
   always shows, with 44px non-overlapping action buttons (`size-11`, `hover-only:size-8`)
   below the title when the row is narrow. On Today the
-  hover actions cover the end of the title and stop before the row's detail. In a narrow list,
-  the hover actions close up so that they cover less of the title. Future Log rows always show
+  hover actions cover the end of the title and stop before the row's detail. In wide tables,
+  the hover actions cover the Area column only and stop before the columns after it
+  (Deadline on Inbox; Date and Deadline on Waiting, Someday, Stale, and All). In narrow
+  tables, hover actions appear at the right edge of the row. Future Log rows always show
   their actions and have no checkbox; when the list is narrower than 768px, their details go
   below the title. Areas always shows its actions. Phones have neither, except on Areas.
 - **Bullets.** In every list and the Entry details header, the bullet says what an entry
@@ -266,7 +268,18 @@ Chips and counts are fully round.
   Someday, `check` for Done, `ban` for Dropped).
 - **Tables and lists.** Inbox, Waiting, Someday, Stale, and All place their rows inside a
   raised `surface-sheet` container (`rounded-xl`, `border`, inset `12px` on phones and
-  below `1024px`, `24px` from `1024px` up). Outer containers never use `overflow-hidden`
+  `24px` from `768px` up). Below the `896px` (`@4xl`) container breakpoint (such as at
+  `768px` or at `1280px` with Entry details docked), a table shows only the checkbox,
+  bullet, and Title columns, with the shared single-line details bar under the Title; tags
+  move into that details bar instead of wrapping beside the Title. In Inbox, Waiting,
+  Someday, and Stale, a narrow table's header row places a Sort select beside select-all
+  with `Default order` and ascending/descending options for that screen's columns. Phones
+  have no sorting. From `896px` up, tables show only columns that say something after
+  Title: `Area` and `Deadline` on Inbox; `Area`, `Date`, and `Deadline` on Waiting,
+  Someday, and Stale; and `Status`, `Area`, `Date`, and `Deadline` on All. Sortable column
+  headings always show a muted double-arrow cue without hovering and switch to a solid up
+  or down arrow while active. All stays unsortable and states `Recently updated first.` in
+  its subtitle. Outer containers never use `overflow-hidden`
   so focus rings and 44px bullet hit areas are not clipped; first and last rows carry the
   rounded corners instead. Desktop keeps the sticky `BulkActions` bar (`border-b`) with a
   divider before `Set date` and exact `Done`, `Waiting`, `Someday`, `Dropped`, and

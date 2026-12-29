@@ -104,7 +104,7 @@ function FutureLogPage() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 px-3 pt-1 *:min-w-0 md:pt-4 lg:px-6">
+      <div className="flex flex-wrap items-center gap-2 px-3 pt-1 *:min-w-0 md:px-6 md:pt-4">
         <nav
           aria-label="Jump to year"
           className="surface-sheet flex flex-wrap items-center gap-0.5 rounded-md border p-0.5 max-md:w-full"
@@ -153,7 +153,7 @@ function FutureLogPage() {
       {isLoading ? <FutureLogSkeleton /> : null}
 
       {data !== undefined ? (
-        <div className="px-3 pb-8 lg:px-6">
+        <div className="px-3 pb-8 md:px-6">
           {data.length === 0 && !query.isPlaceholderData ? (
             <div className="px-1 pt-6 text-sm text-muted-foreground">
               <p className="font-bold text-foreground">
@@ -177,7 +177,7 @@ function FutureLogPage() {
 
               return (
                 <div key={year} id={`future-log-year-${year}`} data-year={year}>
-                  <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-3 mt-4 flex items-baseline gap-2.5 bg-background px-4 py-2 md:top-[calc(3.5rem+env(safe-area-inset-top))] lg:-mx-6 lg:px-7">
+                  <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-3 mt-4 flex items-baseline gap-2.5 bg-background px-4 py-2 md:-mx-6 md:top-[calc(3.5rem+env(safe-area-inset-top))] md:px-6">
                     <h2 className="text-lg font-extrabold">{year}</h2>
                     {yearCount > 0 ? (
                       <p className="text-xs text-muted-foreground">
@@ -416,7 +416,7 @@ function ariaCurrentValue({
 /** The outline of one year, so that the first months do not move the page much. */
 function FutureLogSkeleton() {
   return (
-    <div className="px-3 lg:px-6">
+    <div className="px-3 md:px-6">
       <output className="sr-only">Loading Future Log</output>
       <div className="@container">
         <div className="px-1 pb-2 pt-6">

@@ -132,7 +132,9 @@ function AllPage() {
   return (
     <div>
       <div className="space-y-4 border-b px-3 pb-4 md:px-6 md:pt-4">
-        <p className="text-sm text-muted-foreground max-md:px-1">Search and browse every entry.</p>
+        <p className="text-sm text-muted-foreground max-md:px-1">
+          Search and browse every entry. Recently updated first.
+        </p>
 
         <div className="relative">
           <Search
@@ -220,6 +222,7 @@ function AllPage() {
           <EntryResults
             entries={entries}
             label="All entries"
+            view="all"
             openEntryId={openEntryId}
             onOpenEntry={openEntry}
             hasNextPage={hasNextPage}

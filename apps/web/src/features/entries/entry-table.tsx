@@ -1,12 +1,22 @@
 import { isClosedEntryStatus } from "@housekeeping/domain/entry";
-import { ArrowDown, ArrowUp, Clock } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Clock } from "lucide-react";
+import { Select } from "@/components/ui/select";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { BulkActions } from "./bulk-actions";
 import { formatDisplayDate, getLocalToday } from "./dates";
 import { DeadlineLabel } from "./deadline-label";
 import { EntryBullet } from "./entry-bullet";
+import { EntryDetailsLine } from "./entry-details-line";
 import { EntryRowActions } from "./entry-row-actions";
+import type { EntryTableView } from "./entry-table-config";
+import {
+  formatSortOptionValue,
+  getRowActionsRightClass,
+  getSortOptions,
+  getTableColumns,
+  parseSortOptionValue,
+} from "./entry-table-config";
 import { OverdueLabel } from "./overdue-label";
 import type { EntrySort, EntrySortColumn, SortDirection } from "./queries";
 import { SelectAllCheckbox } from "./select-all-checkbox";
@@ -14,33 +24,41 @@ import { describeEntryKind, STATUS_DISPLAY } from "./status-display";
 import { useBulkSelection } from "./use-bulk-selection";
 import { useEntryRowPatch } from "./use-entry-row-patch";
 
-// The Area column makes room for the row actions once the table is wide enough.
-const COLUMNS: readonly { id: EntrySortColumn; label: string; className?: string }[] = [
-  { id: "title", label: "Title" },
-  { id: "status", label: "Status", className: "w-19" },
-  { id: "area", label: "Area", className: "w-24 @4xl:w-72" },
-  { id: "date", label: "Date", className: "w-21" },
-  { id: "deadline", label: "Deadline", className: "w-20" },
-];
-
 const ARIA_SORT = { asc: "ascending", desc: "descending" } as const satisfies Record<
   SortDirection,
   string
 >;
 
+function SortDirectionIcon({ direction }: Readonly<{ direction: SortDirection | undefined }>) {
+  if (direction === "desc") {
+    return <ArrowDown aria-hidden="true" className="size-3" />;
+  }
+  if (direction === "asc") {
+    return <ArrowUp aria-hidden="true" className="size-3" />;
+  }
+  return (
+    <ArrowUpDown
+      aria-hidden="true"
+      className="size-3 opacity-60 group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100"
+    />
+  );
+}
+
 export interface EntryTableProps {
   entries: readonly Entry[];
   label: string;
+  view: EntryTableView;
   openEntryId: string | undefined;
   onOpenEntry: (id: string) => void;
   sort?: EntrySort;
   /** Leave out for a table whose order is fixed. */
-  onSortChange?: (sort: EntrySort) => void;
+  onSortChange?: (sort: EntrySort | undefined) => void;
 }
 
 export function EntryTable({
   entries,
   label,
+  view,
   openEntryId,
   onOpenEntry,
   sort,
@@ -48,41 +66,60 @@ export function EntryTable({
 }: Readonly<EntryTableProps>) {
   const { selectedIds, isCheckDisabled, toggle, selectAll, bulkActions } =
     useBulkSelection(entries);
+  const columns = getTableColumns(view);
+  const columnIds = new Set(columns.map((column) => column.id));
+  const sortOptions = getSortOptions(view);
 
   return (
     <div>
       <BulkActions {...bulkActions} />
-      <div className="@container mx-3 mt-3 lg:mx-6">
+      <div className="@container mx-3 mt-3 md:mx-6">
         <div className="surface-sheet rounded-xl border">
           {/* The scroll margin keeps a focused control clear of the sticky bulk actions. */}
           <table
             aria-label={label}
-            className="w-full table-fixed text-left text-sm [&_:is(button,input)]:scroll-mt-14"
+            className="w-full table-fixed text-left text-sm [&_:is(button,input,select)]:scroll-mt-14"
           >
             <thead className="border-b text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="w-10 rounded-tl-xl @4xl:w-12">
                   {/* oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the checkbox is inside SelectAllCheckbox */}
-                  <label className="flex h-9 items-center pl-4 @4xl:pl-6">
+                  <label className="flex h-10 items-center pl-4 @4xl:h-9 @4xl:pl-6">
                     <SelectAllCheckbox {...selectAll} />
                   </label>
                 </th>
                 <th scope="col" className="w-8 @4xl:w-9">
                   <span className="sr-only">Done</span>
                 </th>
-                {COLUMNS.map((column, index) => (
-                  <EntryColumnHeader
-                    key={column.id}
-                    column={column.id}
-                    label={column.label}
-                    className={cn(
-                      column.className,
-                      index === COLUMNS.length - 1 && "rounded-tr-xl",
-                    )}
-                    sort={sort}
-                    onSortChange={onSortChange}
-                  />
-                ))}
+                {columns.map((column, index) => {
+                  const isTitle = column.id === "title";
+                  const isLast = index === columns.length - 1;
+                  if (isTitle) {
+                    return (
+                      <EntryTitleColumnHeader
+                        key={column.id}
+                        label={column.label}
+                        sort={sort}
+                        sortOptions={sortOptions}
+                        onSortChange={onSortChange}
+                      />
+                    );
+                  }
+                  return (
+                    <EntryColumnHeader
+                      key={column.id}
+                      column={column.id}
+                      label={column.label}
+                      className={cn(
+                        "hidden @4xl:table-cell",
+                        column.className,
+                        isLast && "rounded-tr-xl",
+                      )}
+                      sort={sort}
+                      onSortChange={onSortChange}
+                    />
+                  );
+                })}
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -90,6 +127,9 @@ export function EntryTable({
                 <EntryTableRow
                   key={entry.id}
                   entry={entry}
+                  view={view}
+                  showStatus={columnIds.has("status")}
+                  showDate={columnIds.has("date")}
                   selected={entry.id === openEntryId}
                   checked={selectedIds.has(entry.id)}
                   checkDisabled={isCheckDisabled(entry.id)}
@@ -105,12 +145,71 @@ export function EntryTable({
   );
 }
 
+interface EntryTitleColumnHeaderProps {
+  label: string;
+  sort?: EntrySort;
+  sortOptions: readonly { value: string; label: string }[];
+  onSortChange?: (sort: EntrySort | undefined) => void;
+}
+
+function EntryTitleColumnHeader({
+  label,
+  sort,
+  sortOptions,
+  onSortChange,
+}: Readonly<EntryTitleColumnHeaderProps>) {
+  if (onSortChange === undefined) {
+    return (
+      <th scope="col" className="h-10 pr-3 font-medium @max-4xl:rounded-tr-xl @4xl:h-9">
+        {label}
+      </th>
+    );
+  }
+  const direction = sort?.column === "title" ? sort.direction : undefined;
+  return (
+    <th
+      scope="col"
+      aria-sort={direction === undefined ? "none" : ARIA_SORT[direction]}
+      className="pr-3 font-medium @max-4xl:rounded-tr-xl"
+    >
+      <div className="flex h-10 items-center justify-between gap-2 @4xl:hidden">
+        <span className="sr-only">{label}</span>
+        <Select
+          aria-label="Sort entries"
+          value={formatSortOptionValue(sort)}
+          onChange={(event) => onSortChange(parseSortOptionValue(event.target.value))}
+          className="h-7.5 w-auto max-w-44 rounded-sm py-0 pl-2 pr-7 text-xs font-medium text-foreground"
+        >
+          {sortOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <button
+        type="button"
+        onClick={() =>
+          onSortChange({ column: "title", direction: direction === "asc" ? "desc" : "asc" })
+        }
+        className={cn(
+          "group/sort -ml-1.5 hidden h-9 items-center gap-1 rounded-sm px-1.5 hover:text-foreground @4xl:inline-flex",
+          direction !== undefined && "text-foreground",
+        )}
+      >
+        {label}
+        <SortDirectionIcon direction={direction} />
+      </button>
+    </th>
+  );
+}
+
 interface EntryColumnHeaderProps {
   column: EntrySortColumn;
   label: string;
   className?: string;
   sort?: EntrySort;
-  onSortChange?: (sort: EntrySort) => void;
+  onSortChange?: (sort: EntrySort | undefined) => void;
 }
 
 function EntryColumnHeader({
@@ -128,7 +227,6 @@ function EntryColumnHeader({
     );
   }
   const direction = sort?.column === column ? sort.direction : undefined;
-  const SortIcon = direction === "desc" ? ArrowDown : ArrowUp;
   return (
     <th
       scope="col"
@@ -144,13 +242,7 @@ function EntryColumnHeader({
         )}
       >
         {label}
-        <SortIcon
-          className={cn(
-            "size-3",
-            direction === undefined &&
-              "opacity-0 group-hover/sort:opacity-60 group-focus-visible/sort:opacity-60",
-          )}
-        />
+        <SortDirectionIcon direction={direction} />
       </button>
     </th>
   );
@@ -158,6 +250,9 @@ function EntryColumnHeader({
 
 interface EntryTableRowProps {
   entry: Entry;
+  view: EntryTableView;
+  showStatus: boolean;
+  showDate: boolean;
   /** Its details are open. */
   selected: boolean;
   /** It is part of the bulk selection. */
@@ -169,6 +264,9 @@ interface EntryTableRowProps {
 
 function EntryTableRow({
   entry,
+  view,
+  showStatus,
+  showDate,
   selected,
   checked,
   checkDisabled,
@@ -208,7 +306,7 @@ function EntryTableRow({
         </div>
       </td>
 
-      <td className="py-1.5 pr-3">
+      <td className="py-2 pr-3 group-last/row:@max-4xl:rounded-br-xl @4xl:py-1.5">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
           {/* The button's overlay makes the whole row open the Entry. */}
           <button
@@ -231,23 +329,32 @@ function EntryTableRow({
             </span>
           </button>
           {entry.tags.map((tag) => (
-            <span key={tag.id} className="max-w-full truncate text-xs text-muted-foreground">
+            <span
+              key={tag.id}
+              className="hidden max-w-full truncate text-xs text-muted-foreground @4xl:inline"
+            >
               #{tag.name}
             </span>
           ))}
         </div>
 
+        <EntryDetailsLine
+          entry={entry}
+          today={today}
+          omitStatus={view !== "all"}
+          className="mt-0.5 @4xl:hidden"
+        />
+
         {/*
-         * Shown on hover or keyboard focus, over the Area only. With a touch screen they
-         * always show, on their own line while the table is narrow.
+         * Shown on hover or keyboard focus, over the Area only in wide tables. With a touch
+         * screen they always show, on their own line while the table is narrow.
          */}
         <div
           className={cn(
-            "relative z-10 mt-1 max-w-full w-fit has-aria-expanded:z-50",
-            "@4xl:absolute @4xl:inset-y-0 @4xl:right-41 @4xl:mt-0 @4xl:flex @4xl:items-center",
-            "hover-only:absolute hover-only:inset-y-px hover-only:right-41 hover-only:mt-0 hover-only:flex hover-only:items-center",
-            // Four 24px buttons are as wide as the Area column, so no other column is covered.
-            "hover-only:@max-4xl:[&_button[title]]:size-6 hover-only:@max-4xl:*:gap-0",
+            "relative z-10 mt-1 w-fit max-w-full has-aria-expanded:z-50",
+            "@4xl:absolute @4xl:inset-y-0 @4xl:mt-0 @4xl:flex @4xl:items-center",
+            "hover-only:absolute hover-only:inset-y-px hover-only:@max-4xl:right-3 hover-only:mt-0 hover-only:flex hover-only:items-center",
+            getRowActionsRightClass(view),
             "hover-only:bg-inherit hover-only:opacity-0",
             "hover-only:group-hover/row:opacity-100 hover-only:focus-within:opacity-100 hover-only:has-aria-expanded:opacity-100",
           )}
@@ -256,29 +363,33 @@ function EntryTableRow({
         </div>
       </td>
 
-      <td className="pr-3 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1">
-          {StatusIcon === null ? null : <StatusIcon className="size-3" />}
-          {statusLabel}
-        </span>
-      </td>
+      {showStatus ? (
+        <td className="hidden pr-3 text-xs text-muted-foreground @4xl:table-cell">
+          <span className="inline-flex items-center gap-1">
+            {StatusIcon === null ? null : <StatusIcon className="size-3" />}
+            {statusLabel}
+          </span>
+        </td>
+      ) : null}
 
-      <td className="pr-3 text-xs text-muted-foreground @4xl:pr-48 hover-only:@4xl:pr-42">
+      <td className="hidden pr-3 text-xs text-muted-foreground @4xl:table-cell @4xl:pr-48 hover-only:@4xl:pr-42">
         <span className="block truncate">{entry.area.name}</span>
       </td>
 
-      <td className="py-1 pr-3 text-xs text-muted-foreground">
-        {entry.date !== null ? <div>{formatDisplayDate(entry.date)}</div> : null}
-        {entry.time !== null ? (
-          <div className="flex items-center gap-1">
-            <Clock className="size-3" />
-            {entry.time}
-          </div>
-        ) : null}
-        <OverdueLabel entry={entry} />
-      </td>
+      {showDate ? (
+        <td className="hidden py-1 pr-3 text-xs text-muted-foreground @4xl:table-cell">
+          {entry.date !== null ? <div>{formatDisplayDate(entry.date)}</div> : null}
+          {entry.time !== null ? (
+            <div className="flex items-center gap-1">
+              <Clock className="size-3" />
+              {entry.time}
+            </div>
+          ) : null}
+          <OverdueLabel entry={entry} />
+        </td>
+      ) : null}
 
-      <td className="pr-3 text-xs text-muted-foreground group-last/row:rounded-br-xl">
+      <td className="hidden pr-3 text-xs text-muted-foreground group-last/row:rounded-br-xl @4xl:table-cell">
         <DeadlineLabel entry={entry} today={today} />
       </td>
     </tr>
