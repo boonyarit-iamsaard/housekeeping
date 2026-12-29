@@ -74,12 +74,16 @@ test("phone row action sheet saves, offers Undo, reopens active status, handles 
   await expect(sheet).toHaveCount(0);
   const toast = page.getByRole("status");
   await expect(toast).toContainText('Moved "First inbox" to Waiting');
-  await expect(page.getByText("First inbox")).toHaveCount(0);
+  await expect(page.locator("[data-entry-trigger]").filter({ hasText: "First inbox" })).toHaveCount(
+    0,
+  );
   await expect(
     page.locator("[data-entry-trigger]").filter({ hasText: "Second inbox" }),
   ).toBeFocused();
   await toast.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByText("First inbox")).toBeVisible();
+  await expect(
+    page.locator("[data-entry-trigger]").filter({ hasText: "First inbox" }),
+  ).toBeVisible();
 
   // Re-dating from Today works inside the sheet.
   await page.goto("/today");
@@ -135,8 +139,8 @@ test("active desktop row actions use tint instead of primary in dark mode", asyn
     "Reopen Someday item from Someday",
     "Reopen Dropped item",
   ]) {
-    const btn = page.getByRole("button", { name: label });
-    await expect(btn).toHaveAttribute("aria-pressed", "true");
+    const btn = page.getByRole("button", { name: label, pressed: true });
+    await expect(btn).toBeVisible();
     const activeBg = await btn.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(activeBg).not.toBe(primaryBg);
   }
