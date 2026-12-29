@@ -24,7 +24,10 @@ test("row status and quick re-date changes can be undone", async ({ page }) => {
 
   // Quick re-date to Tomorrow -> Undo restores today's date.
   await page.getByRole("button", { name: "Re-date Water plants" }).click();
-  await page.getByRole("menuitem", { name: "Tomorrow" }).click();
+  await page
+    .getByRole("group", { name: "Date options" })
+    .getByRole("button", { name: "Tomorrow" })
+    .click();
   await expect(todayList.getByText("Water plants")).toBeHidden();
   await expect(statusToast).toContainText('Updated date for "Water plants"');
   await statusToast.getByRole("button", { name: "Undo" }).click();
@@ -40,13 +43,12 @@ test("saved form Undo restores only status/date/time, while non-status/date edit
   await page.getByLabel("Entry title").press("Enter");
   await expect(page.getByText("Draft notes")).toBeVisible();
 
-  // Edit Title, Body, and Status -> Undo restores Status only, keeping Title & Body.
+  // Edit Title & Body, then click Waiting -> saves in one request; Undo restores Status only.
   await page.getByText("Draft notes").click();
   const docked = page.getByRole("complementary", { name: "Entry details" });
   await docked.getByLabel("Title").fill("Final notes");
   await docked.getByLabel("Body").fill("Preserved body");
-  await docked.getByLabel("Status", { exact: true }).selectOption("waiting");
-  await docked.getByRole("button", { name: "Save" }).click();
+  await docked.getByRole("button", { name: "Waiting", exact: true }).click();
   await expect(docked).toHaveCount(0);
   const todayList = page.getByRole("group", { name: "Today entries" });
   await expect(todayList.getByText("Final notes")).toBeVisible();
@@ -61,7 +63,11 @@ test("saved form Undo restores only status/date/time, while non-status/date edit
   await todayList.getByText("Final notes").click();
   await expect(docked.getByLabel("Title")).toHaveValue("Final notes");
   await expect(docked.getByLabel("Body")).toHaveValue("Preserved body");
-  await expect(docked.getByLabel("Status", { exact: true })).toHaveValue("open");
+  await expect(docked.getByText("Open", { exact: true })).toBeVisible();
+  await expect(docked.getByRole("button", { name: "Waiting", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
 
   // Edit only Title -> no Undo toast appears.
   await docked.getByLabel("Title").fill("Final notes v2");
@@ -153,7 +159,8 @@ test("failed Undo shows an error with Retry and works by keyboard", async ({ pag
   await expect(undoButton).toBeFocused();
   await page.keyboard.press("Enter");
 
-  await expect(statusToast).toContainText("Could not undo:");
+  await expect(statusToast).toContainText("Could not undo this change. Please try again.");
+  await expect(statusToast).not.toContainText("Server unavailable");
   const retryButton = statusToast.getByRole("button", { name: "Retry" });
   await expect(retryButton).toBeVisible();
   await retryButton.click();

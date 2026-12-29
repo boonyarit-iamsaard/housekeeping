@@ -3,6 +3,7 @@ import type { ApiProblem } from "./http.ts";
 import {
   ApiProblemError,
   createIdempotencyKey,
+  getApiErrorMessage,
   parseApiProblem,
   unwrapApiResponse,
 } from "./http.ts";
@@ -32,23 +33,23 @@ describe("parseApiProblem", () => {
     });
   });
 
-  it("falls back to status-based problem when body is not RFC 9457", () => {
+  it("falls back to a plain internal-error problem when body is not RFC 9457", () => {
     const response = new Response("Bad Gateway", { status: 502, statusText: "Bad Gateway" });
 
     expect(parseApiProblem("<html>error</html>", response)).toEqual({
       status: 502,
       code: "internal-error",
-      title: "Bad Gateway",
+      title: "Something went wrong.",
     });
   });
 
-  it("maps 4xx non-problem bodies to bad-request", () => {
+  it("maps 4xx non-problem bodies to a plain bad-request problem", () => {
     const response = new Response(null, { status: 404, statusText: "Not Found" });
 
     expect(parseApiProblem(null, response)).toEqual({
       status: 404,
       code: "bad-request",
-      title: "Not Found",
+      title: "Could not complete request.",
     });
   });
 });
@@ -116,7 +117,7 @@ describe("unwrapApiResponse", () => {
     expectApiProblem(() => unwrapApiResponse({ error: "<html>error</html>", response }), {
       status: 502,
       code: "internal-error",
-      title: "Bad Gateway",
+      title: "Something went wrong.",
     });
   });
 
@@ -124,7 +125,7 @@ describe("unwrapApiResponse", () => {
     expectApiProblem(() => unwrapApiResponse({ error: undefined }), {
       status: 500,
       code: "internal-error",
-      title: "Request failed with status 500",
+      title: "Something went wrong.",
     });
   });
 
@@ -134,7 +135,7 @@ describe("unwrapApiResponse", () => {
     expectApiProblem(() => unwrapApiResponse<{ id: string }>({ data: undefined, response }), {
       status: 200,
       code: "bad-request",
-      title: "OK",
+      title: "Could not complete request.",
     });
   });
 });
@@ -179,6 +180,84 @@ describe("ApiProblemError", () => {
     expect(error.name).toBe("ApiProblemError");
     expect(error.message).toBe("Session expired");
     expect(error.problem).toBe(problem);
+  });
+});
+
+describe("getApiErrorMessage", () => {
+  const fallback = "Could not save this entry. Please try again.";
+
+  it("uses the fallback for 5xx ApiProblemError even when server text is present", () => {
+    const error = new ApiProblemError({
+      status: 500,
+      code: "internal-error",
+      title: "Server temporarily unavailable",
+      detail: "Request failed with status 500",
+    });
+
+    expect(getApiErrorMessage(error, fallback)).toBe(fallback);
+  });
+
+  it("keeps helpful detail for conflict errors such as duplicate Area names", () => {
+    const error = new ApiProblemError({
+      status: 409,
+      code: "conflict",
+      title: "Resource conflict",
+      detail: "An Area with that name already exists.",
+    });
+
+    expect(getApiErrorMessage(error, fallback)).toBe("An Area with that name already exists.");
+  });
+
+  it("keeps helpful detail for invalid-command validation errors", () => {
+    const error = new ApiProblemError({
+      status: 422,
+      code: "invalid-command",
+      title: "Command is invalid",
+      detail: "Area name must be 100 characters or fewer.",
+    });
+
+    expect(getApiErrorMessage(error, fallback)).toBe("Area name must be 100 characters or fewer.");
+  });
+
+  it("falls back when a conflict or validation error has no detail", () => {
+    const error = new ApiProblemError({
+      status: 422,
+      code: "invalid-command",
+      title: "Command is invalid",
+    });
+
+    expect(getApiErrorMessage(error, fallback)).toBe(fallback);
+  });
+
+  it("returns a plain wait message for 429 rate-limited errors", () => {
+    const error = new ApiProblemError({
+      status: 429,
+      code: "rate-limited",
+      title: "Too many requests",
+    });
+
+    expect(getApiErrorMessage(error, fallback)).toBe(
+      "Too many requests. Please wait a moment and try again.",
+    );
+  });
+
+  it("uses the fallback for non-input 4xx errors such as 400 or 404", () => {
+    const error = new ApiProblemError({
+      status: 404,
+      code: "not-found",
+      title: "Resource not found",
+      detail: "Entry 123 not found",
+    });
+
+    expect(getApiErrorMessage(error, fallback)).toBe(fallback);
+  });
+
+  it("uses the fallback for generic Error and non-Error values", () => {
+    expect(getApiErrorMessage(new TypeError("Failed to fetch"), fallback)).toBe(fallback);
+    expect(getApiErrorMessage(new Error("Request failed with status 500"), fallback)).toBe(
+      fallback,
+    );
+    expect(getApiErrorMessage("boom", fallback)).toBe(fallback);
   });
 });
 

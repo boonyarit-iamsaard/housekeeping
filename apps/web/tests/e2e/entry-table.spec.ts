@@ -8,15 +8,18 @@ function titlesIn(page: Page, tableName: string) {
 }
 
 /** Which texts of a row its actions lie on top of. */
-async function coveredCells(page: Page, title: string): Promise<string[]> {
+async function coveredCells(
+  page: Page,
+  { title, texts }: Readonly<{ title: string; texts: readonly string[] }>,
+): Promise<string[]> {
   const row = page.getByRole("row").filter({ hasText: title });
   const actions = await row
     .getByRole("button", { name: `Drop ${title}` })
     .locator("xpath=..")
     .boundingBox();
   const covered: string[] = [];
-  for (const text of [title, "Waiting", "Personal", "Dec 1"]) {
-    const box = await row.getByText(text, { exact: true }).boundingBox();
+  for (const text of texts) {
+    const box = await row.getByText(text, { exact: true }).filter({ visible: true }).boundingBox();
     if (actions === null || box === null) {
       throw new Error(`${text} is not on screen`);
     }
@@ -52,8 +55,9 @@ test("sorting covers a view longer than one page, survives a reload, and can be 
   await expect(rowTitles.first()).toHaveText("Entry 205");
   await expect(titleHeader).toHaveAttribute("aria-sort", "none");
 
-  // The first Entries by Title are the oldest, so the first default page does not hold them all.
+  // Sortable headings always show a sort icon without hovering.
   const sortByTitle = titleHeader.getByRole("button", { name: "Title" });
+  await expect(sortByTitle.locator("svg")).not.toHaveCSS("opacity", "0");
   await sortByTitle.focus();
   await page.keyboard.press("Enter");
   await expect(rowTitles).toHaveText(titles.slice(0, 200));
@@ -88,26 +92,41 @@ test("every sortable view offers its columns, and All keeps its own order", asyn
     { title: "Old", date: addCalendarDays(today, -10) },
     { title: "Loose" },
   ]);
+  await page.goto("/inbox");
+  for (const name of ["Title", "Area", "Deadline"]) {
+    await expect(page.getByRole("columnheader", { name })).toBeVisible();
+  }
+  await expect(page.getByRole("columnheader", { name: "Status" })).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "Date" })).toHaveCount(0);
+
   await page.goto("/stale");
 
   const staleTitles = titlesIn(page, "Stale entries");
-  for (const name of ["Title", "Status", "Area", "Date", "Deadline"]) {
+  for (const name of ["Title", "Area", "Date", "Deadline"]) {
     const header = page.getByRole("columnheader", { name });
     await header.getByRole("button", { name }).click();
     await expect(header).toHaveAttribute("aria-sort", "ascending");
   }
+  await expect(page.getByRole("columnheader", { name: "Status" })).toHaveCount(0);
   await expect(staleTitles.first()).toHaveText("Bravo");
   await page.getByRole("button", { name: "Deadline", exact: true }).click();
   await expect(page).toHaveURL(/direction=desc/);
   await expect(staleTitles.first()).toHaveText("Bravo");
 
-  const oldRow = page.getByRole("row").filter({ hasText: "Old" });
-  await expect(oldRow.getByText("Stale (10d)")).toBeVisible();
+  const oldRow = page.locator("tbody").getByRole("row").filter({ hasText: "Old" });
+  await expect(oldRow.getByText("Stale (10d)").filter({ visible: true })).toBeVisible();
+  await expect(oldRow).toContainText("Stale, 10 days overdue");
+
+  const bravoRow = page.getByRole("row").filter({ hasText: "Bravo" });
+  await expect(bravoRow.locator("td").last().locator("svg")).toHaveCount(1);
 
   await page.goto("/all?sort=title&direction=asc");
+  await expect(page.getByText("Recently updated first.")).toBeVisible();
   await expect(titlesIn(page, "All entries")).toHaveText(["Loose", "Old", "Alpha", "Bravo"]);
+  for (const name of ["Title", "Status", "Area", "Date", "Deadline"]) {
+    await expect(page.getByRole("columnheader", { name })).toBeVisible();
+  }
   const deadlineHeader = page.getByRole("columnheader", { name: "Deadline" });
-  await expect(deadlineHeader).toBeVisible();
   await expect(deadlineHeader.getByRole("button")).toHaveCount(0);
 });
 
@@ -161,7 +180,7 @@ test("sorting behind open details keeps an unsaved edit", async ({ page }) => {
   await page.getByText("First").click();
   const docked = page.getByRole("complementary", { name: "Entry details" });
   await docked.getByLabel("Title").fill("First, edited");
-  await page.getByRole("button", { name: "Title", exact: true }).click();
+  await page.getByLabel("Sort entries").selectOption("title:asc");
   await expect(titlesIn(page, "Inbox entries")).toHaveText(["First", "Second"]);
   await expect(docked.getByLabel("Title")).toHaveValue("First, edited");
 
@@ -186,8 +205,15 @@ test("row actions appear on hover and on keyboard focus", async ({ page }) => {
 
     await page.getByRole("row").filter({ hasText: "Water plants" }).hover();
     await expect(actions).toHaveCSS("opacity", "1");
-    // Next to a docked pane or on a small window there is only the Area to cover.
-    expect(await coveredCells(page, "Water plants")).toEqual(width === 768 ? ["Personal"] : []);
+    if (width === 1280) {
+      // Wide tables keep row actions inside the Area column only.
+      expect(
+        await coveredCells(page, {
+          title: "Water plants",
+          texts: ["Water plants", "Personal", "Dec 1"],
+        }),
+      ).toEqual([]);
+    }
     await page.mouse.move(0, 0);
     await expect(actions).toHaveCSS("opacity", "0");
 
@@ -197,9 +223,14 @@ test("row actions appear on hover and on keyboard focus", async ({ page }) => {
     await expect(page.getByRole("button", { name: "Re-date Water plants" })).toBeFocused();
     await expect(actions).toHaveCSS("opacity", "1");
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("menuitem", { name: "Tomorrow" })).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: "Date options" }).getByRole("button", { name: "Tomorrow" }),
+    ).toBeVisible();
   }
-  await page.getByRole("menuitem", { name: "Tomorrow" }).click();
+  await page
+    .getByRole("group", { name: "Date options" })
+    .getByRole("button", { name: "Tomorrow" })
+    .click();
   await expect(page.getByRole("status")).toContainText('Updated date for "Water plants"');
 });
 
@@ -221,9 +252,12 @@ test("the date menu of a low row stays inside the window", async ({ page }) => {
     await expect(menu).toBeInViewport({ ratio: 1 });
     const apply = menu.getByRole("button", { name: "Apply" });
     await apply.scrollIntoViewIfNeeded();
-    await expect(apply).toBeInViewport({ ratio: 1 });
-    await menu.getByRole("menuitem", { name: "Today" }).scrollIntoViewIfNeeded();
-    await expect(menu.getByRole("menuitem", { name: "Today" })).toBeInViewport({ ratio: 1 });
+    // Allow subpixel rounding (0.25px) when scrolling inside a fractional-height anchor-positioned menu.
+    await expect(apply).toBeInViewport({ ratio: 0.99 });
+    await menu.getByRole("button", { name: "Today", exact: true }).scrollIntoViewIfNeeded();
+    await expect(menu.getByRole("button", { name: "Today", exact: true })).toBeInViewport({
+      ratio: 1,
+    });
   }
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByRole("status")).toContainText("Updated date");
@@ -244,10 +278,140 @@ test.describe("touch screen", () => {
       await page.goto("/waiting");
       const drop = page.getByRole("button", { name: "Drop Water plants" });
       await expect(drop.locator("xpath=../..")).toHaveCSS("opacity", "1");
-      expect(await coveredCells(page, "Water plants")).toEqual([]);
+      if (width === 1280) {
+        expect(
+          await coveredCells(page, {
+            title: "Water plants",
+            texts: ["Water plants", "Personal", "Dec 1"],
+          }),
+        ).toEqual([]);
+      }
+
+      const actionButtons = [
+        page.getByRole("button", { name: "Re-date Water plants" }),
+        page.getByRole("button", { name: "Reopen Water plants from Waiting" }),
+        page.getByRole("button", { name: "Move Water plants to Someday" }),
+        drop,
+      ];
+      const boxes = await Promise.all(
+        actionButtons.map(async (button) => {
+          const box = await button.boundingBox();
+          if (box === null) {
+            throw new Error("Expected row action button bounding box");
+          }
+          expect(box.width).toBeGreaterThanOrEqual(44);
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          return box;
+        }),
+      );
+      for (let i = 0; i < boxes.length; i += 1) {
+        const a = boxes[i];
+        if (a === undefined) {
+          continue;
+        }
+        for (let j = i + 1; j < boxes.length; j += 1) {
+          const b = boxes[j];
+          if (b === undefined) {
+            continue;
+          }
+          const overlapsX = a.x < b.x + b.width - 0.5 && a.x + a.width > b.x + 0.5;
+          const overlapsY = a.y < b.y + b.height - 0.5 && a.y + a.height > b.y + 0.5;
+          expect(overlapsX && overlapsY).toBe(false);
+        }
+      }
     }
     await page.getByRole("button", { name: "Drop Water plants" }).tap();
     await expect(page.getByRole("status")).toContainText('"Water plants"');
     await expect(titlesIn(page, "Waiting entries")).toHaveText(["Buy milk"]);
   });
+});
+
+test("narrow tables show details under Title and a Sort select beside select-all", async ({
+  page,
+}) => {
+  await signUpToToday(page, { prefix: "table", name: "Table Owner" });
+  const deadline = `${localToday().slice(0, 4)}-12-01`;
+  await seedEntries(page, [
+    { title: "Alpha", deadline },
+    { title: "Bravo", deadline },
+  ]);
+
+  // Tablet (768px): narrow table (< 896px container breakpoint).
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto("/inbox");
+
+  await expect(page.getByRole("columnheader", { name: "Area" })).toBeHidden();
+  await expect(page.getByRole("columnheader", { name: "Deadline" })).toBeHidden();
+
+  const sortSelect = page.getByLabel("Sort entries");
+  await expect(sortSelect).toBeVisible();
+  await expect(sortSelect.locator("option")).toHaveText([
+    "Default order",
+    "Title (A–Z)",
+    "Title (Z–A)",
+    "Area (A–Z)",
+    "Area (Z–A)",
+    "Deadline (soonest)",
+    "Deadline (latest)",
+  ]);
+
+  const alphaRow = page.getByRole("row").filter({ hasText: "Alpha" });
+  await expect(alphaRow).toContainText("Deadline Dec 1");
+  await expect(alphaRow).toContainText("Personal");
+
+  await sortSelect.selectOption("title:asc");
+  await expect(page).toHaveURL(/\/inbox\?sort=title&direction=asc$/);
+  await expect(titlesIn(page, "Inbox entries")).toHaveText(["Alpha", "Bravo"]);
+
+  await sortSelect.selectOption("");
+  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(titlesIn(page, "Inbox entries")).toHaveText(["Bravo", "Alpha"]);
+
+  // All stays unsortable in narrow tables too.
+  await page.goto("/all");
+  await expect(page.getByLabel("Sort entries")).toHaveCount(0);
+  await expect(page.getByText("Recently updated first.")).toBeVisible();
+
+  // Desktop (1280px) with Entry details docked: container drops below 896px.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/inbox");
+  await expect(page.getByRole("columnheader", { name: "Area" })).toBeVisible();
+  await expect(page.getByLabel("Sort entries")).toBeHidden();
+
+  await page.getByText("Alpha").click();
+  await expect(page.getByRole("complementary", { name: "Entry details" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Area" })).toBeHidden();
+  await expect(page.getByLabel("Sort entries")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Alpha" })).toContainText("Deadline Dec 1");
+
+  // Phones have no sorting controls.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/inbox");
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await expect(page.getByLabel("Sort entries")).toHaveCount(0);
+});
+
+test("tablet layout shares a 24px inset across headings, controls, tables and Future Log", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await signUpToToday(page, { prefix: "table", name: "Table Owner" });
+  await seedEntries(page, [{ title: "Inbox task" }]);
+
+  await page.goto("/inbox");
+  const headerInset = await page
+    .getByRole("heading", { name: "Inbox" })
+    .evaluate((el) => el.getBoundingClientRect().left);
+  const mainLeft = await page.getByRole("main").evaluate((el) => el.getBoundingClientRect().left);
+  const tableLeft = await page
+    .getByRole("table", { name: "Inbox entries" })
+    .evaluate((el) => (el.parentElement ?? el).getBoundingClientRect().left);
+  expect(Math.round(headerInset - mainLeft)).toBe(24);
+  expect(Math.round(tableLeft - mainLeft)).toBe(24);
+
+  await page.goto("/future-log");
+  const yearNavLeft = await page
+    .getByRole("navigation", { name: "Jump to year" })
+    .evaluate((el) => el.getBoundingClientRect().left);
+  expect(Math.round(yearNavLeft - mainLeft)).toBe(24);
 });

@@ -29,18 +29,18 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   // Inline + Add on an empty future month pre-fills YYYY-MM as a 1-click clearable chip.
   const targetSection = page.locator(`section[data-month="${targetMonth}"]`);
   await targetSection.getByRole("button", { name: /Add entry to/ }).click();
-  await expect(targetSection.getByRole("button", { name: "Clear default date" })).toBeVisible();
+  await expect(targetSection.getByRole("button", { name: /^Don't add to / })).toBeVisible();
 
   // Clearing the month chip routes the captured entry to Inbox instead of that month.
-  await targetSection.getByRole("button", { name: "Clear default date" }).click();
-  await expect(targetSection.getByText("Inbox", { exact: true })).toBeVisible();
+  await targetSection.getByRole("button", { name: /^Don't add to / }).click();
+  await expect(targetSection.getByText("Adds to Inbox", { exact: true })).toBeVisible();
   await targetSection.getByLabel("Entry title").fill("Cleared future chip note");
   await targetSection.getByLabel("Entry title").press("Enter");
   await expect(mainNav.getByLabel("1 in Inbox")).toBeVisible();
   await expect(targetSection.getByText("Cleared future chip note")).toHaveCount(0);
 
   // After submit, QuickCapture resets to the month chip for adding directly into the month.
-  await expect(targetSection.getByRole("button", { name: "Clear default date" })).toBeVisible();
+  await expect(targetSection.getByRole("button", { name: /^Don't add to / })).toBeVisible();
   await targetSection.getByLabel("Entry title").fill("Book summer flights");
   await targetSection.getByLabel("Entry title").press("Enter");
   await expect(targetSection.getByText("Book summer flights")).toBeVisible();
@@ -57,7 +57,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await expect(targetSection.getByText("First of month review")).toBeVisible();
   await targetSection.getByText("First of month review").click();
   let detail = page.getByRole("complementary", { name: "Entry details" });
-  await detail.getByRole("button", { name: "day", exact: true }).click();
+  await detail.getByRole("button", { name: "Day", exact: true }).click();
   await chooseDate(detail.getByRole("button", { name: /^Date:/ }), `${targetMonth}-01`);
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
@@ -67,7 +67,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await expect(targetSection.getByText("Mid-month dentist")).toBeVisible();
   await targetSection.getByText("Mid-month dentist").click();
   detail = page.getByRole("complementary", { name: "Entry details" });
-  await detail.getByRole("button", { name: "day", exact: true }).click();
+  await detail.getByRole("button", { name: "Day", exact: true }).click();
   await chooseDate(detail.getByRole("button", { name: /^Date:/ }), `${targetMonth}-15`);
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
@@ -80,9 +80,15 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   expect(orderedTexts[2]).toContain("First of month review");
   expect(orderedTexts[3]).toContain("Mid-month dentist");
 
+  // Month-precision entries omit the redundant month date under their own month heading.
+  const monthLabel = new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric" }).format(
+    new Date(Number(targetMonth.slice(0, 4)), Number(targetMonth.slice(5, 7)) - 1, 1),
+  );
+  await expect(targetSection.locator("ul > li").nth(0)).not.toContainText(monthLabel);
+
   // Capture an entry in a future year beyond the 12-month horizon via global capture + detail edit.
   await page.getByRole("button", { name: "New entry" }).click();
-  const captureDialog = page.getByRole("dialog", { name: "Capture entry" });
+  const captureDialog = page.getByRole("dialog", { name: "Add to Inbox" });
   await captureDialog.getByLabel("Entry title").fill("Sabbatical planning");
   await captureDialog.getByLabel("Entry title").press("Enter");
   await expect(captureDialog).toBeHidden();
@@ -90,10 +96,12 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await openView(mainNav, "Inbox");
   await page.getByText("Sabbatical planning").click();
   detail = page.getByRole("complementary", { name: "Entry details" });
-  await detail.getByRole("button", { name: "month", exact: true }).click();
+  await detail.getByRole("button", { name: "Month", exact: true }).click();
   await chooseDate(detail.getByRole("button", { name: /^Date:/ }), futureYearMonth);
   await detail.getByRole("button", { name: "Save" }).click();
-  await expect(detail).toBeHidden();
+  await expect(
+    page.getByRole("table", { name: "Inbox entries" }).getByText("Sabbatical planning"),
+  ).toBeHidden();
 
   // Return to Future Log and jump to the future year section.
   await openView(mainNav, "Future Log");
@@ -193,9 +201,9 @@ test("stacked Escape dismisses only the topmost overlay across Future Log, detai
 
   // Open QuickDatePopover on top of inline month capture; Escape closes only the popover.
   await targetSection.getByRole("button", { name: "Re-date Stacked escape entry" }).click();
-  await expect(targetSection.getByRole("menu")).toBeVisible();
+  await expect(targetSection.getByRole("group", { name: "Date options" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(targetSection.getByRole("menu")).toBeHidden();
+  await expect(targetSection.getByRole("group", { name: "Date options" })).toBeHidden();
   await expect(targetSection.getByRole("button", { name: "Cancel" })).toBeVisible();
 
   // Next Escape closes the inline month capture itself.
@@ -212,7 +220,7 @@ test("stacked Escape dismisses only the topmost overlay across Future Log, detai
 
   // Global capture dialog closes on Escape.
   await page.getByRole("button", { name: "New entry" }).click();
-  const captureDialog = page.getByRole("dialog", { name: "Capture entry" });
+  const captureDialog = page.getByRole("dialog", { name: "Add to Inbox" });
   await expect(captureDialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(captureDialog).toBeHidden();

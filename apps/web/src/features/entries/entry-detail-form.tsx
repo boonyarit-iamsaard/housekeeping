@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import type { Entry, EntryStatus, EntryType } from "@/core/api/generated/types.gen";
+import { getApiErrorMessage } from "@/core/api/http";
 import { cn } from "@/core/ui/cn";
 import type { DateDraftPrecision } from "./date-draft";
 import {
-  createEntryDateDraft,
   setEntryDatePrecision,
   setEntryDateValue,
   setEntryTimeValue,
@@ -19,7 +20,11 @@ import {
 import { getLocalToday } from "./dates";
 import { EntryBulletIcon } from "./entry-bullet";
 import type { EntryDetailDraft } from "./entry-detail-draft";
-import { toUpdateEntryRequest } from "./entry-detail-draft";
+import {
+  applyEntryQuickDate,
+  applyEntryQuickStatus,
+  toUpdateEntryRequest,
+} from "./entry-detail-draft";
 import {
   useAreasQuery,
   useDeleteEntryMutation,
@@ -27,7 +32,10 @@ import {
   useUpdateEntryMutation,
 } from "./queries";
 import { QuickDatePopover } from "./quick-date-popover";
+import { STATUS_DISPLAY } from "./status-display";
 import { TagInput } from "./tag-input";
+import type { ReviewSnapshot } from "./use-review-queue";
+import { useReviewQueue } from "./use-review-queue";
 import { useUndo } from "./use-undo";
 
 export interface EntryDetailFormProps {
@@ -39,10 +47,16 @@ export interface EntryDetailFormProps {
   onChangeDraft: (updater: (prev: EntryDetailDraft) => EntryDetailDraft) => void;
   onChangeConfirmingDelete: (confirming: boolean) => void;
   onChangeErrorMessage: (message: string | null) => void;
-  onSaved: () => void;
-  onDeleted: () => void;
+  onSaved: (snapshot: ReviewSnapshot | null) => void;
+  onDeleted: (snapshot: ReviewSnapshot | null) => void;
   onClose: () => void;
 }
+
+const DATE_PRECISION_OPTIONS = [
+  { value: "none", label: "None (Inbox)" },
+  { value: "day", label: "Day" },
+  { value: "month", label: "Month" },
+] as const satisfies readonly { value: DateDraftPrecision; label: string }[];
 
 const SECONDARY_STATUS_ACTIONS = [
   { status: "waiting", label: "Waiting" },
@@ -52,16 +66,6 @@ const SECONDARY_STATUS_ACTIONS = [
 
 function isEntryType(value: string): value is EntryType {
   return value === "task" || value === "event" || value === "note";
-}
-
-function isEntryStatus(value: string): value is EntryStatus {
-  return (
-    value === "open" ||
-    value === "waiting" ||
-    value === "someday" ||
-    value === "done" ||
-    value === "dropped"
-  );
 }
 
 export function EntryDetailForm({
@@ -82,6 +86,7 @@ export function EntryDetailForm({
   const updateMutation = useUpdateEntryMutation();
   const deleteMutation = useDeleteEntryMutation();
   const { showEntryUndo, clearUndoForEntry } = useUndo();
+  const { captureSnapshot } = useReviewQueue();
 
   const today = getLocalToday();
   const isBusy = updateMutation.isPending || deleteMutation.isPending;
@@ -96,57 +101,14 @@ export function EntryDetailForm({
     }));
   }
 
-  async function handleQuickStatus(targetStatus: Exclude<EntryStatus, "open">) {
-    const nextStatus = draft.status === targetStatus ? "open" : targetStatus;
-    if (isDirty) {
-      onChangeDraft((prev) => ({ ...prev, status: nextStatus }));
-      return;
-    }
-    onChangeErrorMessage(null);
-    try {
-      const updated = await updateMutation.mutateAsync({
-        id: entry.id,
-        body: { status: nextStatus },
-      });
-      showEntryUndo({ entry, next: updated });
-      onSaved();
-    } catch (error: unknown) {
-      onChangeErrorMessage(error instanceof Error ? error.message : "Could not update entry.");
-    }
-  }
-
-  async function handleQuickDate(patch: Readonly<{ date: string | null; time?: string | null }>) {
-    if (isDirty) {
-      onChangeDraft((prev) => ({
-        ...prev,
-        dateDraft: createEntryDateDraft({
-          date: patch.date,
-          time: patch.time === undefined ? toEntryDatePatch(prev.dateDraft).time : patch.time,
-        }),
-      }));
-      return;
-    }
-    onChangeErrorMessage(null);
-    try {
-      const updated = await updateMutation.mutateAsync({
-        id: entry.id,
-        body: patch,
-      });
-      showEntryUndo({ entry, next: updated });
-      onSaved();
-    } catch (error: unknown) {
-      onChangeErrorMessage(error instanceof Error ? error.message : "Could not update entry.");
-    }
-  }
-
-  async function handleSave(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const requestResult = toUpdateEntryRequest(draft);
+  async function saveDraft(nextDraft: EntryDetailDraft) {
+    const requestResult = toUpdateEntryRequest(nextDraft);
     if (!requestResult.ok) {
       onChangeErrorMessage(requestResult.error);
       return;
     }
     onChangeErrorMessage(null);
+    const snapshot = captureSnapshot(entry.id);
 
     try {
       const updated = await updateMutation.mutateAsync({
@@ -154,20 +116,38 @@ export function EntryDetailForm({
         body: requestResult.value,
       });
       showEntryUndo({ entry, next: updated });
-      onSaved();
+      onSaved(snapshot);
     } catch (error: unknown) {
-      onChangeErrorMessage(error instanceof Error ? error.message : "Could not update entry.");
+      onChangeErrorMessage(
+        getApiErrorMessage(error, "Could not save your changes. Please try again."),
+      );
     }
+  }
+
+  async function handleQuickStatus(targetStatus: Exclude<EntryStatus, "open">) {
+    await saveDraft(applyEntryQuickStatus(draft, targetStatus));
+  }
+
+  async function handleQuickDate(patch: Readonly<{ date: string | null; time?: string | null }>) {
+    await saveDraft(applyEntryQuickDate(draft, patch));
+  }
+
+  async function handleSave(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await saveDraft(draft);
   }
 
   async function handleDelete() {
     onChangeErrorMessage(null);
+    const snapshot = captureSnapshot(entry.id);
     try {
       await deleteMutation.mutateAsync(entry.id);
       clearUndoForEntry(entry.id);
-      onDeleted();
+      onDeleted(snapshot);
     } catch (error: unknown) {
-      onChangeErrorMessage(error instanceof Error ? error.message : "Could not delete entry.");
+      onChangeErrorMessage(
+        getApiErrorMessage(error, "Could not delete this entry. Please try again."),
+      );
     }
   }
 
@@ -182,23 +162,21 @@ export function EntryDetailForm({
         >
           <Button
             type="button"
-            variant="destructive"
-            size="sm"
-            onClick={handleDelete}
+            variant="ghost"
             disabled={isBusy}
-            className={layout === "phone" ? "h-10 flex-1" : undefined}
+            onClick={() => onChangeConfirmingDelete(false)}
+            className={layout === "phone" ? "h-11 px-4" : "px-3"}
           >
-            {deleteMutation.isPending ? "Deleting…" : "Confirm delete"}
+            Cancel
           </Button>
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
+            variant="destructive"
+            onClick={handleDelete}
             disabled={isBusy}
-            onClick={() => onChangeConfirmingDelete(false)}
-            className={layout === "phone" ? "h-10 px-4" : undefined}
+            className={layout === "phone" ? "h-11 flex-1" : "px-3"}
           >
-            Cancel
+            {deleteMutation.isPending ? "Deleting…" : "Confirm delete"}
           </Button>
         </div>
       );
@@ -208,12 +186,11 @@ export function EntryDetailForm({
       <Button
         type="button"
         variant="ghost"
-        size="sm"
         disabled={isBusy}
         onClick={() => onChangeConfirmingDelete(true)}
         className={cn(
           "text-destructive hover:text-destructive",
-          layout === "phone" ? "h-10 w-full justify-center" : "-ml-2 px-2",
+          layout === "phone" ? "h-11 w-full justify-center" : "-ml-2 px-2",
         )}
       >
         <Trash2 className="size-4" />
@@ -234,6 +211,10 @@ export function EntryDetailForm({
         >
           <X className="size-4" />
         </button>
+
+        <h2 data-entry-detail-heading tabIndex={-1} className="sr-only outline-none">
+          {entry.title}
+        </h2>
 
         <div className="flex min-w-0 items-center gap-0.5 text-xs font-semibold text-muted-foreground">
           <EntryBulletIcon
@@ -266,55 +247,42 @@ export function EntryDetailForm({
             />
           </div>
 
-          <span aria-hidden="true" className="opacity-50">
-            ,
+          <span aria-hidden="true" className="px-1 text-muted-foreground/60">
+            ·
           </span>
 
-          <div className="relative inline-flex items-center">
-            <select
-              id="entry-detail-status"
-              aria-label="Status"
-              disabled={isBusy}
-              value={draft.status}
-              onChange={(event) => {
-                const value = event.target.value;
-                if (isEntryStatus(value)) {
-                  onChangeDraft((prev) => ({ ...prev, status: value }));
-                }
-              }}
-              className="appearance-none rounded-sm bg-transparent py-1 pl-1.5 pr-6 text-xs font-semibold text-muted-foreground transition-colors [field-sizing:content] hover:bg-muted hover:text-foreground disabled:opacity-50"
-            >
-              <option value="open">Open</option>
-              <option value="waiting">Waiting</option>
-              <option value="someday">Someday</option>
-              <option value="done">Done</option>
-              <option value="dropped">Dropped</option>
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-1.5 top-1/2 size-3 -translate-y-1/2 opacity-70"
-            />
-          </div>
+          <span className="py-1 text-xs font-semibold text-muted-foreground">
+            {STATUS_DISPLAY[draft.status].label}
+          </span>
         </div>
       </div>
 
       {/* Scrollable content body */}
-      <div className="flex-1 overflow-y-auto px-4 pb-6 pt-4 md:px-5 md:pb-5">
+      <div className="min-h-0 flex-1 overflow-y-auto scroll-pb-6 px-4 pb-6 pt-4 md:px-5">
         {/* Title & Body */}
         <div className="space-y-2">
           <div>
             <Label htmlFor="entry-detail-title" className="sr-only">
               Title
             </Label>
-            <Input
+            <textarea
               id="entry-detail-title"
+              rows={1}
               disabled={isBusy}
               value={draft.title}
               onChange={(event) =>
-                onChangeDraft((prev) => ({ ...prev, title: event.target.value }))
+                onChangeDraft((prev) => ({
+                  ...prev,
+                  title: event.target.value.replaceAll(/[\r\n]+/g, " "),
+                }))
               }
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                }
+              }}
               required
-              className="h-auto px-3 py-2 text-lg font-extrabold leading-[1.45] tracking-tight md:-mx-2 md:w-[calc(100%+1rem)] md:border-transparent md:bg-transparent md:px-2 md:py-1 md:text-[1.1875rem] md:hover:border-input/60 md:hover:bg-muted/40 md:focus-visible:border-input md:focus-visible:bg-background"
+              className="w-full resize-none overflow-hidden break-words rounded-md surface-sheet border border-input px-3 py-2 text-lg font-extrabold leading-[1.45] tracking-tight [field-sizing:content] disabled:cursor-not-allowed disabled:opacity-50 md:-mx-2 md:w-[calc(100%+1rem)] md:border-transparent md:bg-transparent md:px-2 md:py-1 md:text-[1.1875rem] md:hover:border-input/60 md:hover:bg-muted/40 md:focus-visible:border-input md:focus-visible:bg-background"
             />
           </div>
 
@@ -328,7 +296,7 @@ export function EntryDetailForm({
               disabled={isBusy}
               value={draft.body}
               onChange={(event) => onChangeDraft((prev) => ({ ...prev, body: event.target.value }))}
-              placeholder="Optional Markdown details..."
+              placeholder="Optional Markdown details…"
               className="w-full rounded-md surface-sheet border border-input px-3 py-2 text-base leading-relaxed placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
             />
           </div>
@@ -338,22 +306,15 @@ export function EntryDetailForm({
         <div className="mt-4 divide-y border-y">
           {/* Date */}
           <div className="space-y-2 py-3">
-            <Label className="block text-xs font-semibold text-muted-foreground">Date</Label>
-            <div className="flex flex-wrap gap-1.5">
-              {(["none", "day", "month"] as const).map((mode) => (
-                <Button
-                  key={mode}
-                  type="button"
-                  size="sm"
-                  disabled={isBusy}
-                  variant={draft.dateDraft.precision === mode ? "default" : "outline"}
-                  onClick={() => handleDateModeChange(mode)}
-                  className="capitalize"
-                >
-                  {mode === "none" ? "None (Inbox)" : mode}
-                </Button>
-              ))}
-            </div>
+            <span className="block text-sm font-medium text-muted-foreground">Date</span>
+            <SegmentedControl
+              label="Date precision"
+              options={DATE_PRECISION_OPTIONS}
+              value={draft.dateDraft.precision}
+              disabled={isBusy}
+              size="detail"
+              onChange={handleDateModeChange}
+            />
 
             {draft.dateDraft.precision === "none" ? null : (
               <div className="grid grid-cols-2 gap-2">
@@ -393,7 +354,7 @@ export function EntryDetailForm({
             <div className="flex items-center justify-between gap-2">
               <Label
                 htmlFor="entry-detail-deadline"
-                className="text-xs font-semibold text-muted-foreground"
+                className="text-sm font-medium text-muted-foreground"
               >
                 Deadline
               </Label>
@@ -423,7 +384,7 @@ export function EntryDetailForm({
           <div className="space-y-1.5 py-3">
             <Label
               htmlFor="entry-detail-area"
-              className="block text-xs font-semibold text-muted-foreground"
+              className="block text-sm font-medium text-muted-foreground"
             >
               Area
             </Label>
@@ -447,7 +408,7 @@ export function EntryDetailForm({
           <div className="space-y-2 py-3">
             <Label
               htmlFor="entry-detail-tags"
-              className="block text-xs font-semibold text-muted-foreground"
+              className="block text-sm font-medium text-muted-foreground"
             >
               Tags
             </Label>
@@ -468,7 +429,7 @@ export function EntryDetailForm({
             variant={saveIsPrimary ? "outline" : "default"}
             disabled={isBusy}
             onClick={() => handleQuickStatus("done")}
-            className="h-11 w-full font-bold md:h-10"
+            className="h-11 w-full font-bold md:h-9"
           >
             {isDone ? <RotateCcw className="size-4" /> : <Check className="size-4" />}
             {isDone ? "Reopen" : "Mark done"}
@@ -490,13 +451,14 @@ export function EntryDetailForm({
                 <Button
                   key={status}
                   type="button"
-                  variant="outline"
+                  variant={active ? "ghost" : "outline"}
                   aria-pressed={active}
                   disabled={isBusy}
                   onClick={() => handleQuickStatus(status)}
                   className={cn(
-                    "h-11 w-full font-bold md:h-9 md:text-xs",
-                    active && "border-primary tint",
+                    "h-11 w-full font-bold md:h-9",
+                    active &&
+                      "border border-primary tint hover:bg-secondary/80 hover:text-secondary-foreground dark:hover:bg-selected/80 dark:hover:text-foreground",
                   )}
                 >
                   {label}
@@ -523,15 +485,10 @@ export function EntryDetailForm({
           {renderDeleteControl("desktop")}
 
           <div className="flex items-center gap-2">
-            <Button type="button" variant="ghost" size="sm" disabled={isBusy} onClick={onClose}>
+            <Button type="button" variant="ghost" disabled={isBusy} onClick={onClose}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              size="sm"
-              variant={saveIsPrimary ? "default" : "outline"}
-              disabled={isBusy}
-            >
+            <Button type="submit" variant={saveIsPrimary ? "default" : "outline"} disabled={isBusy}>
               {updateMutation.isPending ? "Saving…" : "Save"}
             </Button>
           </div>

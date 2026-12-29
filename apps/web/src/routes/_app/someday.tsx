@@ -16,7 +16,7 @@ function SomedayPage() {
       quickCapture={{
         defaultDate: null,
         defaultStatus: "someday",
-        placeholder: "Add a someday idea...",
+        placeholder: "Add a someday idea…",
       }}
       errorMessage="Could not load Someday entries."
       emptyMessage="No someday ideas parked yet."

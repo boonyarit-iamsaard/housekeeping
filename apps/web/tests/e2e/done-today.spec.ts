@@ -64,6 +64,7 @@ test("one selection covers Done today, and deleting an Entry takes it out", asyn
   const toast = page.getByRole("status");
   const bar = page.getByRole("group", { name: "Bulk actions" });
 
+  await page.getByRole("checkbox", { name: "Select Done first" }).check();
   await page.getByRole("checkbox", { name: "Select all loaded entries" }).check();
   await expect(bar).toContainText("3 selected");
   await page.getByRole("checkbox", { name: "Select Done second" }).uncheck();
@@ -136,7 +137,7 @@ test("the rest of Today works when Done today cannot load", async ({ page }) => 
     { title: "Water plants", date: localToday() },
   ]);
   await expect(folderTitles(page, "Planned")).toHaveText(["Water plants"]);
-  const loading = page.getByText("Loading what you finished today...");
+  const loading = page.getByText("Loading what you finished today…");
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("Could not load what you finished today.");
 

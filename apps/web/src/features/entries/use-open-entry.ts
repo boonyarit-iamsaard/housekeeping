@@ -4,6 +4,10 @@ export interface CloseEntryOptions {
   replace?: boolean;
 }
 
+export interface OpenEntryOptions {
+  replace?: boolean;
+}
+
 export function useOpenEntry() {
   const openEntryId = useSearch({
     from: "/_app",
@@ -11,7 +15,7 @@ export function useOpenEntry() {
   });
   const navigate = useNavigate();
 
-  function openEntry(id: string) {
+  function openEntry(id: string, options?: Readonly<OpenEntryOptions>) {
     if (id === openEntryId) {
       return;
     }
@@ -19,6 +23,7 @@ export function useOpenEntry() {
       to: ".",
       resetScroll: false,
       search: (prev) => ({ ...prev, entry: id }),
+      replace: options?.replace,
     });
   }
 

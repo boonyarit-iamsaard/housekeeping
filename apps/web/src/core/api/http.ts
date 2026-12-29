@@ -45,7 +45,7 @@ export function parseApiProblem(body: unknown, response: Response): ApiProblem {
   return {
     status: response.status,
     code: response.status >= 500 ? "internal-error" : "bad-request",
-    title: response.statusText || `Request failed with status ${response.status}`,
+    title: response.status >= 500 ? "Something went wrong." : "Could not complete request.",
   };
 }
 
@@ -80,6 +80,31 @@ export function unwrapApiResponse<Output>(result: Readonly<ApiClientResult<Outpu
   }
   const fallbackResponse = result.response ?? new Response(null, { status: 500 });
   throw new ApiProblemError(parseApiProblem(result.error, fallbackResponse));
+}
+
+/**
+ * Returns a plain user-facing message for a failed request, keeping only
+ * user-correctable validation or conflict details and falling back for server
+ * or network errors.
+ */
+export function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (!(error instanceof ApiProblemError)) {
+    return fallback;
+  }
+  const { problem } = error;
+  if (problem.status === 429 || problem.code === "rate-limited") {
+    return "Too many requests. Please wait a moment and try again.";
+  }
+  if (problem.status >= 500 || problem.code === "internal-error") {
+    return fallback;
+  }
+  if (problem.code === "conflict" || problem.code === "invalid-command") {
+    const detail = problem.detail?.trim();
+    if (detail !== undefined && detail.length > 0) {
+      return detail;
+    }
+  }
+  return fallback;
 }
 
 /** Generates a client-side `Idempotency-Key` header value for mutating requests. */

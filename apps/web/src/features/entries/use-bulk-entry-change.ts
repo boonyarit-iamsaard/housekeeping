@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Entry } from "@/core/api/generated/types.gen";
+import { getApiErrorMessage } from "@/core/api/http";
 import { useBatchUpdateEntriesMutation } from "./queries";
 import type { EntryRowPatch } from "./use-entry-row-patch";
 import { useUndo } from "./use-undo";
@@ -36,8 +37,13 @@ export function useBulkEntryChange({ scope, selected, onChanged }: Readonly<Bulk
       );
       onChanged();
     } catch (error: unknown) {
-      const reason = error instanceof Error ? error.message : "Try again.";
-      setFailure({ patch, message: `Could not change the selected entries: ${reason}` });
+      setFailure({
+        patch,
+        message: getApiErrorMessage(
+          error,
+          "Could not change the selected entries. Please try again.",
+        ),
+      });
     }
   }
 

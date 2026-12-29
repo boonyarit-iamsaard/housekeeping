@@ -1,14 +1,16 @@
 import type { TodayFolder } from "@housekeeping/domain/entry";
 import { computeOverdueSignals, isDeadlineUrgent } from "@housekeeping/domain/entry";
-import { AlertTriangle } from "lucide-react";
 import { useId } from "react";
 import { Folder } from "@/components/ui/folder";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { formatDisplayDate, formatWeekdayShort } from "./dates";
+import { DeadlineLabel } from "./deadline-label";
 import { EntryBullet } from "./entry-bullet";
+import { OverdueLabel } from "./overdue-label";
 import { describeEntryKind } from "./status-display";
 import { EntryRowActions } from "./entry-row-actions";
+import { EntryRowActionsSheet } from "./entry-row-actions-sheet";
 import type { useBulkSelection } from "./use-bulk-selection";
 import { useEntryRowPatch } from "./use-entry-row-patch";
 
@@ -49,7 +51,7 @@ export interface TodayFolderSectionProps {
   /** More Entries can be loaded, so the count is not final. */
   hasMore: boolean;
   today: string;
-  /** Missing on phones, which have no bulk changes and no row actions. */
+  /** Missing on phones, which have no bulk changes and use the row action sheet. */
   selection: TodaySelection | undefined;
   openEntryId: string | undefined;
   onOpenEntry: (id: string) => void;
@@ -115,7 +117,7 @@ function TodayRow({ entry, folder, today, selection, isOpen, onOpen }: Readonly<
     <li
       className={cn(
         // Opaque, because the row actions take the same background to cover the title's end.
-        "group/row relative flex min-h-11 items-center pr-3 transition-colors first:rounded-t-md last:rounded-b-md hover-only:md:min-h-9.5",
+        "group/row relative flex min-h-11 items-center pr-1 transition-colors first:rounded-t-md last:rounded-b-md md:pr-3 hover-only:md:min-h-9.5",
         // With a touch screen the actions always show, on their own line when the row is narrow.
         "md:flex-wrap hover-only:flex-nowrap",
         isOpen || isChecked
@@ -146,37 +148,50 @@ function TodayRow({ entry, folder, today, selection, isOpen, onOpen }: Readonly<
         <EntryBullet entry={entry} isPending={isPending} onPatch={applyRowPatch} />
       </div>
 
-      {/* The button's overlay makes the whole row open the Entry. */}
-      <button
-        type="button"
-        data-entry-trigger={entry.id}
-        aria-current={isOpen ? "true" : undefined}
-        aria-description={describeEntryKind(entry)}
-        onClick={onOpen}
-        className={cn(
-          "min-w-0 flex-1 truncate rounded-sm py-1 text-left text-base/7 after:absolute after:inset-0 md:basis-52 hover-only:basis-0",
-          isOpen ? "font-bold" : "font-medium",
-          folder === "done" && "text-muted-foreground line-through",
-        )}
-      >
-        {entry.title}
-      </button>
+      <div className="flex min-w-0 flex-1 flex-col py-1 md:contents">
+        {/* The button's overlay makes the whole row open the Entry. */}
+        <button
+          type="button"
+          data-entry-trigger={entry.id}
+          aria-current={isOpen ? "true" : undefined}
+          aria-description={describeEntryKind(entry)}
+          onClick={onOpen}
+          className={cn(
+            "min-w-0 truncate rounded-sm text-left text-base/7 after:absolute after:inset-0 md:flex-1 md:basis-52 md:py-1 hover-only:md:basis-0",
+            isOpen ? "font-bold" : "font-medium",
+            folder === "done" && "text-muted-foreground line-through",
+          )}
+        >
+          {entry.title}
+        </button>
 
-      <div className="relative ml-auto flex shrink-0 items-center gap-2 bg-inherit pl-3">
+        {selection === undefined ? (
+          <TodayDetail entry={entry} folder={folder} today={today} className="pb-0.5" />
+        ) : null}
+      </div>
+
+      <div className="relative ml-auto flex shrink-0 items-center bg-inherit pl-1 md:gap-2 md:pl-3">
         {selection === undefined ? null : (
-          <div
-            className={cn(
-              "relative z-10 has-aria-expanded:z-50",
-              "hover-only:absolute hover-only:inset-y-0 hover-only:right-full hover-only:flex hover-only:w-max hover-only:items-center hover-only:bg-inherit hover-only:pl-2 hover-only:opacity-0",
-              // Compact in a narrow list, so they leave more of the title in sight.
-              "hover-only:@max-4xl:[&_button[title]]:p-1 hover-only:@max-4xl:*:gap-0",
-              "hover-only:group-hover/row:opacity-100 hover-only:focus-within:opacity-100 hover-only:has-aria-expanded:opacity-100",
-            )}
-          >
-            <EntryRowActions entry={entry} isPending={isPending} onPatch={applyRowPatch} />
-          </div>
+          <>
+            <div
+              className={cn(
+                "relative z-10 has-aria-expanded:z-50",
+                "hover-only:absolute hover-only:inset-y-0 hover-only:right-full hover-only:flex hover-only:w-max hover-only:items-center hover-only:bg-inherit hover-only:pl-2 hover-only:opacity-0",
+                // Compact in a narrow list, so they leave more of the title in sight.
+                "hover-only:@max-4xl:[&_button[title]]:p-1 hover-only:@max-4xl:*:gap-0",
+                "hover-only:group-hover/row:opacity-100 hover-only:focus-within:opacity-100 hover-only:has-aria-expanded:opacity-100",
+              )}
+            >
+              <EntryRowActions entry={entry} isPending={isPending} onPatch={applyRowPatch} />
+            </div>
+            <TodayDetail entry={entry} folder={folder} today={today} />
+          </>
         )}
-        <TodayDetail entry={entry} folder={folder} today={today} />
+        {selection === undefined ? (
+          <div className="relative z-10 -ml-1 shrink-0 md:hidden">
+            <EntryRowActionsSheet entry={entry} isPending={isPending} onPatch={applyRowPatch} />
+          </div>
+        ) : null}
       </div>
     </li>
   );
@@ -188,40 +203,43 @@ function formatNearDeadline(deadline: string, today: string): string {
     : `${formatWeekdayShort(deadline)} ${Number(deadline.slice(8, 10))}`;
 }
 
-type TodayDetailProps = Pick<TodayRowProps, "entry" | "folder" | "today">;
+interface TodayDetailProps extends Pick<TodayRowProps, "entry" | "folder" | "today"> {
+  className?: string;
+}
 
 /** What matters about an Entry in its folder. Phones leave out what the bullet already says. */
-function TodayDetail({ entry, folder, today }: Readonly<TodayDetailProps>) {
+function TodayDetail({ entry, folder, today, className }: Readonly<TodayDetailProps>) {
   const { status, deadline } = entry;
-  const daysOverdue = computeOverdueSignals({ ...entry, today }).daysOverdue ?? 0;
+  const overdue = computeOverdueSignals({ ...entry, today });
+  const hasLateness = overdue.isStale || (overdue.daysOverdue ?? 0) > 0;
   const time = folder === "fixed" && entry.date === today ? entry.time : null;
   const urgentDeadline = isDeadlineUrgent({ status, deadline, today }) ? deadline : null;
-  const isAlone = daysOverdue === 0 && time === null;
+  const isAlone = !hasLateness && time === null;
 
   if (isAlone && urgentDeadline === null) {
     return <TodayContext entry={entry} />;
   }
   return (
-    <div className="flex items-center gap-2 whitespace-nowrap text-sm font-bold md:gap-3">
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-bold leading-4 md:flex-nowrap md:gap-3 md:whitespace-nowrap md:text-sm",
+        className,
+      )}
+    >
       {status === "waiting" ? (
         <span className="font-medium text-muted-foreground max-md:hidden">Waiting</span>
       ) : null}
-      {daysOverdue > 0 ? (
-        <span>
-          {daysOverdue} {daysOverdue === 1 ? "day" : "days"}
-          <span className="max-md:sr-only"> overdue</span>
-        </span>
+      {hasLateness ? (
+        <OverdueLabel entry={{ isStale: overdue.isStale, daysOverdue: overdue.daysOverdue }} />
       ) : null}
       {time === null ? null : <span>{time}</span>}
       {urgentDeadline === null ? null : (
-        <span className={cn("flex items-center", urgentDeadline < today && "text-destructive")}>
-          {/* Beside another detail, a bare day would not say that it is the Deadline. */}
-          {isAlone ? null : (
-            <AlertTriangle aria-hidden="true" className="mr-1 size-3.5 md:hidden" />
-          )}
-          <span className="whitespace-pre max-md:sr-only">Deadline </span>
-          {formatNearDeadline(urgentDeadline, today)}
-        </span>
+        <DeadlineLabel
+          entry={entry}
+          today={today}
+          prefix="Deadline "
+          formatDate={formatNearDeadline}
+        />
       )}
     </div>
   );

@@ -2,6 +2,7 @@ import { RotateCcw, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { getApiErrorMessage } from "@/core/api/http";
 import { useBatchUpdateEntriesMutation } from "./queries";
 import type { EntryUndoPair, UndoAction } from "./undo-model";
 import { createEntryUndoAction } from "./undo-model";
@@ -90,7 +91,7 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
       });
       dismissUndo();
     } catch (error: unknown) {
-      setErrorMessage(error instanceof Error ? error.message : "Could not undo change.");
+      setErrorMessage(getApiErrorMessage(error, "Could not undo this change. Please try again."));
     }
   }
 
@@ -98,7 +99,7 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
     <UndoContext.Provider value={undo}>
       {children}
 
-      <div className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 right-20 z-50 md:bottom-6 md:left-1/2 md:right-auto md:w-full md:max-w-md md:-translate-x-1/2">
+      <div className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 right-20 z-50 md:bottom-[calc(1.5rem+env(safe-area-inset-bottom)+var(--bulk-bar-offset,0px))] md:left-52 md:right-0 md:flex md:justify-center md:px-6 xl:right-[var(--detail-panel-offset,0px)]">
         {action !== null ? (
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- hover and focus only pause the timer
           <div
@@ -115,11 +116,9 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
                 setFocused(false);
               }
             }}
-            className="pointer-events-auto flex items-center justify-between gap-3 rounded-lg border surface-sheet px-4 py-2.5 text-sm shadow-lg"
+            className="pointer-events-auto flex items-center justify-between gap-3 rounded-lg border surface-sheet px-4 py-2.5 text-sm shadow-lg md:w-full md:max-w-md"
           >
-            <p className="min-w-0 flex-1 truncate">
-              {errorMessage !== null ? `Could not undo: ${errorMessage}` : action.message}
-            </p>
+            <p className="min-w-0 flex-1 truncate">{errorMessage ?? action.message}</p>
 
             <div className="flex shrink-0 items-center gap-1">
               {errorMessage !== null ? (

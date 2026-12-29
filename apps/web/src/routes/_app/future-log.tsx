@@ -12,10 +12,12 @@ import { LoadMoreButton } from "@/features/entries/load-more-button";
 import { useFutureLogEntriesQuery } from "@/features/entries/queries";
 import { QuickCapture } from "@/features/entries/quick-capture";
 import { useOpenEntry } from "@/features/entries/use-open-entry";
-import { ViewFilters } from "@/features/entries/view-filters";
+import { ClearFiltersButton, ViewFilters } from "@/features/entries/view-filters";
 import type { ViewFilterSearch } from "@/features/entries/view-search";
 import { validateViewFilterSearch } from "@/features/entries/view-search";
 import { ListLoadError } from "@/features/entries/view-status";
+import { focusFirstToolbarControl } from "@/features/entries/toolbar-fit";
+import { ViewToolbar } from "@/features/entries/view-toolbar";
 
 export interface FutureLogSearch extends ViewFilterSearch {
   /** The month to scroll to (`YYYY-MM`). */
@@ -49,13 +51,22 @@ function FutureLogPage() {
   const navigate = Route.useNavigate();
   const [addingMonth, setAddingMonth] = useState<string | null>(null);
   const { openEntryId, openEntry } = useOpenEntry();
+  const toolbarRef = useRef<HTMLDivElement>(null);
 
   const query = useFutureLogEntriesQuery({ today, includeClosed, areaId, tagId });
   const { data, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const activeFilterCount =
+    [areaId, tagId].filter((id) => id !== undefined).length + (includeClosed ? 1 : 0);
   const hasActiveFilters = areaId !== undefined || tagId !== undefined;
+  const isFilteredEmpty = data?.length === 0 && !query.isPlaceholderData && hasActiveFilters;
 
   function updateSearch(patch: Readonly<ViewFilterSearch>) {
     void navigate({ search: (prev) => ({ ...prev, ...patch }) });
+  }
+
+  function clearFiltersAndFocus() {
+    updateSearch({ areaId: undefined, tagId: undefined });
+    focusFirstToolbarControl(toolbarRef.current);
   }
 
   const { entriesByMonth, yearGroups } = useMemo(() => {
@@ -104,43 +115,51 @@ function FutureLogPage() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 px-3 pt-1 *:min-w-0 md:pt-4 lg:px-6">
-        <nav
-          aria-label="Jump to year"
-          className="surface-sheet flex flex-wrap items-center gap-0.5 rounded-md border p-0.5 max-md:w-full"
-        >
-          {yearGroups.map(({ year }) => (
-            <Button
-              key={year}
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="min-h-10 flex-1 rounded-sm md:h-7 md:min-h-7"
-              disabled={!hasLoaded}
-              onClick={() => jumpToYear(year)}
+      <div className="border-b px-3 pb-2.5 pt-2 md:px-6 md:py-3">
+        <ViewToolbar
+          containerRef={toolbarRef}
+          left={
+            <nav
+              aria-label="Jump to year"
+              className="surface-sheet inline-flex items-center gap-0.5 rounded-md border p-0.5"
             >
-              {year}
-            </Button>
-          ))}
-        </nav>
+              {yearGroups.map(({ year }) => (
+                <Button
+                  key={year}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-10 rounded-sm px-2.5 md:h-7 md:min-h-7"
+                  disabled={!hasLoaded}
+                  onClick={() => jumpToYear(year)}
+                >
+                  {year}
+                </Button>
+              ))}
+            </nav>
+          }
+          filters={
+            <div className="flex flex-wrap items-center gap-2 max-md:w-full">
+              <ViewFilters
+                areaId={areaId ?? ""}
+                tagId={tagId ?? ""}
+                onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
+                onTagChange={(next) => updateSearch({ tagId: next || undefined })}
+                showClear={!isFilteredEmpty}
+              />
 
-        <div className="max-md:w-full">
-          <ViewFilters
-            areaId={areaId ?? ""}
-            tagId={tagId ?? ""}
-            onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
-            onTagChange={(next) => updateSearch({ tagId: next || undefined })}
-          />
-        </div>
-
-        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm max-md:w-full md:min-h-8 lg:ml-auto">
-          <input
-            type="checkbox"
-            checked={includeClosed}
-            onChange={(event) => setIncludeClosed(event.target.checked)}
-          />
-          <span>Show Done &amp; Dropped</span>
-        </label>
+              <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 whitespace-nowrap text-sm max-md:w-full md:min-h-8">
+                <input
+                  type="checkbox"
+                  checked={includeClosed}
+                  onChange={(event) => setIncludeClosed(event.target.checked)}
+                />
+                <span>Show Done &amp; Dropped</span>
+              </label>
+            </div>
+          }
+          activeFilterCount={activeFilterCount}
+        />
       </div>
 
       <ListLoadError
@@ -153,17 +172,22 @@ function FutureLogPage() {
       {isLoading ? <FutureLogSkeleton /> : null}
 
       {data !== undefined ? (
-        <div className="px-3 pb-8 lg:px-6">
+        <div className="px-3 pb-8 md:px-6">
           {data.length === 0 && !query.isPlaceholderData ? (
-            <div className="px-1 pt-6 text-sm text-muted-foreground">
-              <p className="font-bold text-foreground">
-                {hasActiveFilters ? "No entries match your filters." : "Nothing planned yet."}
-              </p>
-              <p>
-                {hasActiveFilters
-                  ? "Clear the filters to see the rest of Future Log."
-                  : "Add an entry to any month below."}
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 px-1 pt-6 text-sm text-muted-foreground">
+              <div>
+                <p className="font-bold text-foreground">
+                  {hasActiveFilters ? "No entries match your filters." : "Nothing planned yet."}
+                </p>
+                <p>
+                  {hasActiveFilters
+                    ? "Clear the filters to see the rest of Future Log."
+                    : "Add an entry to any month below."}
+                </p>
+              </div>
+              {hasActiveFilters ? (
+                <ClearFiltersButton variant="outline" onClick={clearFiltersAndFocus} />
+              ) : null}
             </div>
           ) : null}
 
@@ -177,7 +201,7 @@ function FutureLogPage() {
 
               return (
                 <div key={year} id={`future-log-year-${year}`} data-year={year}>
-                  <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-3 mt-4 flex items-baseline gap-2.5 bg-background px-4 py-2 md:top-[calc(3.5rem+env(safe-area-inset-top))] lg:-mx-6 lg:px-7">
+                  <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-3 mt-4 flex items-baseline gap-2.5 bg-background px-4 py-2 md:-mx-6 md:top-[calc(3.5rem+env(safe-area-inset-top))] md:px-6">
                     <h2 className="text-lg font-extrabold">{year}</h2>
                     {yearCount > 0 ? (
                       <p className="text-xs text-muted-foreground">
@@ -344,7 +368,7 @@ function FutureLogMonth({
               <QuickCapture
                 defaultDate={month}
                 filter={filter}
-                placeholder={`Add an entry for ${heading}...`}
+                placeholder={`Add an entry for ${heading}…`}
                 autoFocus
               />
               <div className="flex justify-end">
@@ -375,6 +399,7 @@ function FutureLogMonth({
                   <EntryRow
                     entry={entry}
                     selected={entry.id === openEntryId}
+                    omitMonthDate={month}
                     onSelect={(selected) => onOpenEntry(selected.id)}
                   />
                 </li>
@@ -415,7 +440,7 @@ function ariaCurrentValue({
 /** The outline of one year, so that the first months do not move the page much. */
 function FutureLogSkeleton() {
   return (
-    <div className="px-3 lg:px-6">
+    <div className="px-3 md:px-6">
       <output className="sr-only">Loading Future Log</output>
       <div className="@container">
         <div className="px-1 pb-2 pt-6">
