@@ -1,11 +1,10 @@
 import { getTodayFolder, TODAY_FOLDERS } from "@housekeeping/domain/entry";
 import { useNavigate } from "@tanstack/react-router";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
 import { BulkActions } from "./bulk-actions";
-import { formatFullDayHeading } from "./dates";
 import { DayMonthStrip } from "./day-month-strip";
 import { LoadMoreButton } from "./load-more-button";
 import { useDoneTodayQuery, useEntriesQuery } from "./queries";
@@ -15,7 +14,7 @@ import { TodayFolderSection } from "./today-folder";
 import { useBulkSelection } from "./use-bulk-selection";
 import { useLocalToday } from "./use-local-today";
 import { useOpenEntry } from "./use-open-entry";
-import { ViewFilters } from "./view-filters";
+import { FiltersToggle, ViewFilters } from "./view-filters";
 import type { ViewFilterSearch } from "./view-search";
 import { ListLoadError } from "./view-status";
 
@@ -36,9 +35,11 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
   const rows = [...entries, ...doneEntries];
 
   const { selectAll, bulkActions, ...rowSelection } = useBulkSelection(rows);
-  const hasActiveFilters = areaId !== undefined || tagId !== undefined;
+  const activeFilterCount = [areaId, tagId].filter((id) => id !== undefined).length;
+  const hasActiveFilters = activeFilterCount > 0;
   const hasError = todayQuery.error !== null || doneQuery.error !== null;
   const doneRef = useRef<HTMLDivElement>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const folderProps = {
     today,
@@ -51,24 +52,36 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
     void navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }) });
   }
 
+  const viewFilters = (
+    <ViewFilters
+      areaId={areaId ?? ""}
+      tagId={tagId ?? ""}
+      onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
+      onTagChange={(next) => updateSearch({ tagId: next || undefined })}
+    />
+  );
+
   return (
     <div>
-      <div className="space-y-4 border-b px-4 pb-4 md:px-6 md:pt-4">
-        <p className="text-sm text-muted-foreground">{formatFullDayHeading(today)}</p>
+      <div className="space-y-2.5 border-b px-3 pb-2.5 md:space-y-3 md:px-6 md:py-3">
         <DayMonthStrip today={today} />
         <QuickCapture
           defaultDate={today}
           filter={{ areaId, tagId }}
           placeholder="Add a task for today..."
+          filterControls={
+            isDesktop ? (
+              viewFilters
+            ) : (
+              <FiltersToggle
+                isOpen={filtersOpen}
+                activeCount={activeFilterCount}
+                onToggle={() => setFiltersOpen((open) => !open)}
+              />
+            )
+          }
         />
-        <div className="flex flex-wrap items-center gap-2 *:min-w-0">
-          <ViewFilters
-            areaId={areaId ?? ""}
-            tagId={tagId ?? ""}
-            onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
-            onTagChange={(next) => updateSearch({ tagId: next || undefined })}
-          />
-        </div>
+        {!isDesktop && filtersOpen ? viewFilters : null}
       </div>
 
       <ListLoadError

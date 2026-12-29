@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { EntryResults } from "@/features/entries/entry-results";
 import type { AllStatusFilter } from "@/features/entries/queries";
 import { useAllEntriesInfiniteQuery } from "@/features/entries/queries";
 import { useOpenEntry } from "@/features/entries/use-open-entry";
-import { ViewFilters } from "@/features/entries/view-filters";
+import { FILTER_SELECT_CLASS, FiltersToggle, ViewFilters } from "@/features/entries/view-filters";
 import type { AllEntriesSearch } from "@/features/entries/view-search";
 import { MAX_SEARCH_LENGTH, validateAllEntriesSearch } from "@/features/entries/view-search";
 import { ListEmpty, ListLoadError, ListSkeleton } from "@/features/entries/view-status";
@@ -99,7 +99,7 @@ function AllPage() {
             type: value === "task" || value === "event" || value === "note" ? value : undefined,
           });
         }}
-        className="h-10 w-auto md:h-8"
+        className={FILTER_SELECT_CLASS}
       >
         <option value="">All types</option>
         <option value="task">Task</option>
@@ -132,8 +132,8 @@ function AllPage() {
 
   return (
     <div>
-      <div className="space-y-4 border-b px-4 pb-4 md:px-6 md:pt-4">
-        <p className="text-sm text-muted-foreground">Search and browse every entry.</p>
+      <div className="space-y-4 border-b px-3 pb-4 md:px-6 md:pt-4">
+        <p className="text-sm text-muted-foreground max-md:px-1">Search and browse every entry.</p>
 
         <div className="relative">
           <Search
@@ -197,20 +197,11 @@ function AllPage() {
           ) : (
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  aria-expanded={filtersOpen}
-                  onClick={() => setFiltersOpen((open) => !open)}
-                  className={cn(
-                    "min-h-10 gap-1.5",
-                    (filtersOpen || secondaryFilterCount > 0) && "tint border-primary/45 font-bold",
-                  )}
-                >
-                  <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-                  Filters{secondaryFilterCount > 0 ? ` (${secondaryFilterCount})` : ""}
-                </Button>
+                <FiltersToggle
+                  isOpen={filtersOpen}
+                  activeCount={secondaryFilterCount}
+                  onToggle={() => setFiltersOpen((open) => !open)}
+                />
                 {clearButton}
               </div>
               {filtersOpen ? (

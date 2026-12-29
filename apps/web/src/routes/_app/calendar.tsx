@@ -32,6 +32,7 @@ import { useOpenEntry } from "@/features/entries/use-open-entry";
 import { ViewFilters } from "@/features/entries/view-filters";
 import type { ViewFilterSearch } from "@/features/entries/view-search";
 import { validateViewFilterSearch } from "@/features/entries/view-search";
+import { ListLoadError } from "@/features/entries/view-status";
 
 const CALENDAR_MODES = { week: "Week", month: "Month" } as const;
 
@@ -134,9 +135,9 @@ function CalendarPage() {
           "h-[calc(100dvh-5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-128",
       )}
     >
-      <div className="space-y-3 border-b px-4 pb-3 pt-2 md:px-6 md:pt-4">
+      <div className="space-y-3 border-b px-3 pb-3 pt-2 md:px-6 md:pt-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-base font-extrabold md:text-lg">
+          <h2 className="mr-auto text-base font-extrabold max-md:pl-1 md:text-lg">
             {mode === "week" ? formatDayRangeHeading(start, end) : formatMonthHeading(month)}
           </h2>
 
@@ -208,23 +209,16 @@ function CalendarPage() {
         />
       </div>
 
-      {error ? (
-        <CalendarAlertBanner
-          message="Could not load Calendar entries."
-          actionLabel="Retry"
-          disabled={isFetching}
-          onAction={() => void refetch()}
-          className="mt-3"
-        />
-      ) : null}
+      <ListLoadError
+        isShown={error !== null}
+        message="Could not load Calendar entries."
+        isFetching={isFetching}
+        onRetry={() => void refetch()}
+        className="mt-3 md:mx-6"
+      />
 
       {moveError !== null ? (
-        <CalendarAlertBanner
-          message={moveError}
-          actionLabel="Dismiss"
-          onAction={dismissMoveError}
-          className="mt-2"
-        />
+        <MoveErrorBanner message={moveError} onDismiss={dismissMoveError} />
       ) : null}
 
       {isLoading ? <CalendarSkeleton mode={mode} /> : null}
@@ -272,21 +266,12 @@ function CalendarPage() {
 
 const SKELETON_WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
-function CalendarAlertBanner({
+function MoveErrorBanner({
   message,
-  actionLabel,
-  disabled = false,
-  onAction,
-  className,
-}: Readonly<{
-  message: string;
-  actionLabel: string;
-  disabled?: boolean;
-  onAction: () => void;
-  className?: string;
-}>) {
+  onDismiss,
+}: Readonly<{ message: string; onDismiss: () => void }>) {
   return (
-    <div className={cn("mx-3 md:mx-6", className)}>
+    <div className="mx-3 mt-2 md:mx-6">
       <Alert className="flex flex-wrap items-center justify-between gap-3">
         <span className="flex min-w-0 items-center gap-2 break-words">
           <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
@@ -297,10 +282,9 @@ function CalendarAlertBanner({
           variant="outline"
           size="sm"
           className="min-h-9 shrink-0 text-foreground md:min-h-8"
-          disabled={disabled}
-          onClick={onAction}
+          onClick={onDismiss}
         >
-          {actionLabel}
+          Dismiss
         </Button>
       </Alert>
     </div>

@@ -37,9 +37,9 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
         aria-current={selected ? "true" : undefined}
         aria-description={describeEntryKind(entry)}
         onClick={() => onSelect(entry)}
-        className="min-w-0 flex-1 rounded-sm text-left md:flex md:items-center md:gap-4"
+        className="min-w-0 flex-1 rounded-sm text-left @3xl:flex @3xl:items-center @3xl:gap-4"
       >
-        <div className="min-w-0 md:flex-1">
+        <div className="min-w-0 @3xl:flex-1">
           <span
             className={cn(
               // The line height keeps the tone marks of a hidden third Thai line out of view.
@@ -52,7 +52,7 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
           </span>
         </div>
 
-        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground md:mt-0 md:max-w-[55%] md:justify-end">
+        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground @3xl:mt-0 @3xl:max-w-[55%] @3xl:justify-end">
           {entry.status === "open" || entry.status === "done" ? null : (
             <span className="inline-flex items-center gap-1">
               {StatusIcon === null ? null : <StatusIcon className="size-3" />}

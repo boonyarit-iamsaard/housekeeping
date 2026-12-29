@@ -12,7 +12,7 @@ test("someday and dropped bullets render as BuJo SVGs, dropped reopens, and old 
     { title: "Let go task", status: "dropped" },
   ]);
 
-  // No old EntryTypeIcon (aria-label="Event" / "Note") inside the list views.
+  // The bullet says the type, so no separate icon (aria-label="Event" / "Note") inside the list views.
   for (const path of ["/inbox", "/waiting", "/someday", "/stale", "/all"]) {
     await page.goto(path);
     const list = page.getByRole("table").or(page.getByRole("list", { name: /entries$/i }));

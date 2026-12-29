@@ -108,7 +108,8 @@ export function CalendarEntryButton({
 
       <span
         className={cn(
-          variant === "card" && "basis-full wrap-anywhere",
+          variant === "card" &&
+            "basis-full wrap-anywhere @max-4xl:hyphens-auto @max-4xl:[hyphenate-limit-chars:10_4_3]",
           (variant === "list" || variant === "cell") && "truncate",
           // A narrow cell gives the title its own lines, below the icon and time.
           variant === "cell" &&

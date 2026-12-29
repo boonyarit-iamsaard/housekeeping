@@ -6,7 +6,6 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
@@ -26,6 +25,7 @@
   --color-folder-planned: var(--folder-planned);
   --color-folder-done: var(--folder-done);
   --color-folder-foreground: var(--folder-foreground);
+  --color-scrim: rgb(0 0 0 / 40%);
   /* Nunito has no Thai letters, so Thai falls through to Anuphan. */
   --font-sans: "Nunito Variable", "Anuphan Variable", ui-sans-serif, system-ui, sans-serif;
   /* The default 16px line cuts the tops of stacked Thai marks where text is truncated. */
@@ -42,7 +42,6 @@
   --background: #f6f4fa;
   --foreground: #29233a;
   --card: #fcfcfe;
-  --card-foreground: #29233a;
   --muted: #edebf2;
   --muted-foreground: #625e70;
   --border: #edebf2;
@@ -71,7 +70,6 @@
     --background: #272238;
     --foreground: #f3f2f0;
     --card: #211d30;
-    --card-foreground: #f3f2f0;
     --muted: #403a55;
     --muted-foreground: #c2c0c4;
     --border: #47425a;
@@ -108,6 +106,7 @@
     /* Fixed elements and dialogs repeat px-safe, as this padding does not reach them. */
     @apply bg-background text-foreground font-sans antialiased tabular-nums px-safe;
     margin: 0;
+    /* Colors what the browser draws itself, such as the time picker. */
     accent-color: var(--primary);
     caret-color: var(--primary);
   }
@@ -123,6 +122,27 @@
 
   button:not(:disabled) {
     cursor: pointer;
+  }
+
+  /* High contrast mode drops the fills this is drawn with, so the browser's own box stays there. */
+  @media (forced-colors: none) {
+    input[type="checkbox"] {
+      @apply surface-sheet grid size-4 shrink-0 appearance-none place-content-center rounded border border-input disabled:opacity-50;
+
+      &:is(:checked, :indeterminate) {
+        @apply border-primary bg-primary;
+      }
+
+      &:is(:checked, :indeterminate)::before {
+        content: "";
+        @apply size-2.5 bg-primary-foreground;
+        clip-path: polygon(14% 44%, 0 58%, 40% 96%, 100% 22%, 86% 8%, 40% 68%);
+      }
+
+      &:indeterminate::before {
+        clip-path: inset(40% 0);
+      }
+    }
   }
 }
 

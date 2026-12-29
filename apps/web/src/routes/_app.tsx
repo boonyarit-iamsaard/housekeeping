@@ -18,9 +18,11 @@ import type { NavBadgeCounts, NavItemSpec, ResolvedNavBadge } from "@/core/ui/na
 import { getMoreSheetBadge, getNavBadge, NAV_ITEMS, NAV_SECTIONS } from "@/core/ui/navigation";
 import { DESKTOP_QUERY } from "@/core/ui/use-media-query";
 import { CaptureDialog } from "@/features/entries/capture-dialog";
+import { formatFullDayHeading } from "@/features/entries/dates";
 import { EntryDetailHost } from "@/features/entries/entry-detail-host";
 import { useEntryCountsQuery } from "@/features/entries/queries";
 import { UndoProvider } from "@/features/entries/undo-context";
+import { useLocalToday } from "@/features/entries/use-local-today";
 import { useOpenEntry } from "@/features/entries/use-open-entry";
 
 export interface AppSearch {
@@ -124,6 +126,20 @@ function NavRowContent({
   );
 }
 
+/** The date below Today's heading on phones, and the end of that heading on wider screens. */
+function TodayDate() {
+  const today = useLocalToday();
+
+  return (
+    <p className="truncate text-sm text-muted-foreground md:text-xl md:font-extrabold md:leading-tight md:tracking-tight md:text-foreground">
+      <span aria-hidden="true" className="max-md:hidden">
+        ,&nbsp;
+      </span>
+      {formatFullDayHeading(today)}
+    </p>
+  );
+}
+
 function AppLayout() {
   const { session, queryClient } = Route.useRouteContext();
   const navigate = useNavigate();
@@ -215,14 +231,17 @@ function AppLayout() {
 
         {/* Main content area */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="z-20 flex items-center justify-between bg-background px-4 pb-2 pt-safe-5 md:sticky md:top-0 md:h-[calc(3.5rem+env(safe-area-inset-top))] md:border-b md:px-6 md:pb-0 md:pt-safe-0">
-            <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-tight md:text-xl">
-              {currentItem?.label}
-            </h1>
+          <header className="z-20 flex items-center justify-between gap-4 bg-background px-4 pb-2 pt-safe-5 md:sticky md:top-0 md:h-[calc(3.5rem+env(safe-area-inset-top))] md:border-b md:px-6 md:pb-0 md:pt-safe-0">
+            <div className="min-w-0 md:flex md:items-baseline">
+              <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-tight md:text-xl">
+                {currentItem?.label}
+              </h1>
+              {currentItem?.to === "/today" ? <TodayDate /> : null}
+            </div>
             <Button
               type="button"
               size="sm"
-              className="hidden md:inline-flex"
+              className="hidden shrink-0 md:inline-flex"
               onClick={() => setCaptureOpen(true)}
             >
               <Plus className="size-4" />

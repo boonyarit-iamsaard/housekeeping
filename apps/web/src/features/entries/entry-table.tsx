@@ -196,7 +196,6 @@ function EntryTableRow({
             checked={checked}
             disabled={checkDisabled}
             onChange={onToggleChecked}
-            className="size-4"
           />
         </label>
       </td>

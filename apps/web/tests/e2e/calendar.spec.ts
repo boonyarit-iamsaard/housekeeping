@@ -249,8 +249,12 @@ test("calendar loads all pages and shows error with Retry when a page fails", as
   ]);
 
   let failSecondPage = true;
+  const retry = Promise.withResolvers<void>();
   await page.route(/\/v1\/entries\?.*view=calendar/, async (route) => {
     const url = new URL(route.request().url());
+    if (!failSecondPage) {
+      await retry.promise;
+    }
     if (url.searchParams.has("cursor") && failSecondPage) {
       await route.abort();
       return;
@@ -265,8 +269,13 @@ test("calendar loads all pages and shows error with Retry when a page fails", as
   await expect(page.locator(`[data-calendar-day="${day}"]`)).toHaveCount(0);
 
   failSecondPage = false;
-  await alert.getByRole("button", { name: "Retry" }).click();
+  await alert.getByRole("button", { name: "Retry" }).press("Enter");
+  // Retry is disabled or gone while Calendar loads, so the focus waits where the error was.
+  await expect(alert.getByRole("button", { name: "Retry", disabled: false })).toHaveCount(0);
+  await expect(page.locator(":focus")).toHaveCount(1);
+  retry.resolve();
   await expect(alert).toHaveCount(0);
+  await expect(page.locator(":focus")).toHaveCount(1);
   await expect(
     page.locator(`[data-calendar-day="${day}"]`).getByRole("button", { name: "Paged one" }),
   ).toBeVisible();

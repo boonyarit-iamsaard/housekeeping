@@ -130,8 +130,6 @@ function FutureLogPage() {
             tagId={tagId ?? ""}
             onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
             onTagChange={(next) => updateSearch({ tagId: next || undefined })}
-            // A long Area or Tag name must not push the toolbar onto more lines.
-            selectClassName="max-md:flex-1 max-md:basis-32 md:max-w-40"
           />
         </div>
 
@@ -140,7 +138,6 @@ function FutureLogPage() {
             type="checkbox"
             checked={includeClosed}
             onChange={(event) => setIncludeClosed(event.target.checked)}
-            className="size-4 accent-primary"
           />
           <span>Show Done &amp; Dropped</span>
         </label>
