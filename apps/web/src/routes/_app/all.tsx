@@ -3,8 +3,8 @@ import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
-import { cn } from "@/core/ui/cn";
 import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
 import { EntryResults } from "@/features/entries/entry-results";
 import type { AllStatusFilter } from "@/features/entries/queries";
@@ -164,29 +164,12 @@ function AllPage() {
         </div>
 
         <div className="space-y-2.5 md:flex md:flex-wrap md:items-center md:gap-2 md:space-y-0">
-          <fieldset aria-label="Status filter" className="flex min-w-0 flex-wrap gap-1.5">
-            {STATUS_PRESETS.map((preset) => {
-              const isActive = (status ?? "all") === preset.value;
-              return (
-                <Button
-                  key={preset.value}
-                  type="button"
-                  size="sm"
-                  variant={isActive ? "ghost" : "outline"}
-                  aria-pressed={isActive}
-                  onClick={() =>
-                    updateSearch({ status: preset.value === "all" ? undefined : preset.value })
-                  }
-                  className={cn(
-                    "min-h-10 rounded-full px-3.5 md:min-h-8 md:px-3",
-                    isActive && "tint border border-primary/45 font-bold hover:opacity-95",
-                  )}
-                >
-                  {preset.label}
-                </Button>
-              );
-            })}
-          </fieldset>
+          <SegmentedControl
+            label="Status filter"
+            options={STATUS_PRESETS}
+            value={status ?? "all"}
+            onChange={(next) => updateSearch({ status: next === "all" ? undefined : next })}
+          />
 
           {isDesktop ? (
             <>
