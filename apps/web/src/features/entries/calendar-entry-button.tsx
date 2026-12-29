@@ -19,27 +19,27 @@ export interface CalendarEntryButtonProps {
 function renderEntryLeadingIcon({
   entry,
   isDeadline,
+  isUrgent,
   closed,
   variant,
 }: Readonly<{
   entry: Entry;
   isDeadline: boolean;
+  isUrgent: boolean;
   closed: boolean;
   variant: CalendarEntryVariant;
 }>) {
-  if (isDeadline) {
-    return (
-      <AlertTriangle
-        className={cn("size-3.5 shrink-0", closed ? "text-muted-foreground" : "text-destructive")}
-        aria-label="Deadline"
-      />
-    );
+  if (isDeadline && isUrgent) {
+    return <AlertTriangle className="size-3.5 shrink-0 text-destructive" aria-label="Deadline" />;
   }
   return (
     <EntryBulletIcon
       type={entry.type}
       status={entry.status}
-      className={variant === "list" ? "size-4.5 shrink-0" : "size-3.5 shrink-0"}
+      className={cn(
+        variant === "list" ? "size-4.5 shrink-0" : "size-3.5 shrink-0",
+        closed && "text-muted-foreground",
+      )}
     />
   );
 }
@@ -109,10 +109,12 @@ export function CalendarEntryButton({
       className={cn(
         VARIANT_CLASS[variant],
         getSurfaceClass({ kind, variant, selected }),
-        isDeadline && !closed && (isUrgent ? "font-semibold text-destructive" : "text-foreground"),
+        isDeadline &&
+          !closed &&
+          (isUrgent ? "font-semibold text-destructive" : "text-muted-foreground"),
       )}
     >
-      {renderEntryLeadingIcon({ entry, isDeadline, closed, variant })}
+      {renderEntryLeadingIcon({ entry, isDeadline, isUrgent, closed, variant })}
 
       {isDate && entry.time !== null ? (
         <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-bold text-muted-foreground">

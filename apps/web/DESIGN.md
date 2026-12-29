@@ -21,32 +21,32 @@ and dark follow the system setting. There is no theme picker.
 
 Text meets 4.5:1 contrast. Control borders and focus rings meet 3:1.
 
-| Role                        | Token                    | Light     | Dark      |
-| --------------------------- | ------------------------ | --------- | --------- |
-| Page                        | `background`             | `#f6f4fa` | `#272238` |
-| Navigation, raised cells    | `card`                   | `#fcfcfe` | `#211d30` |
-| Detail panel                | `surface-detail`         | `#fcfcfe` | `#312b46` |
-| Sheet, field                | `surface-sheet`          | `#ffffff` | `#342e49` |
-| Text                        | `foreground`             | `#29233a` | `#f3f2f0` |
-| Muted text                  | `muted-foreground`       | `#625e70` | `#c2c0c4` |
-| Muted fill, hover           | `muted`                  | `#edebf2` | `#403a55` |
-| Line between entries        | `border`                 | `#edebf2` | `#47425a` |
-| Control border              | `input`                  | `#8a7fa3` | `#9d98a8` |
-| Primary, focus ring         | `primary`, `ring`        | `#5b4a86` | `#e5dcf7` |
-| Text on primary             | `primary-foreground`     | `#ffffff` | `#29233a` |
-| Active navigation, chip     | `secondary`              | `#e5dcf7` | `#e5dcf7` |
-| Text on active navigation   | `secondary-foreground`   | `#29233a` | `#29233a` |
-| Selected entry              | `selected`               | `#ebe4f9` | `#4a435f` |
-| Overdue, error, delete      | `destructive`            | `#b3263e` | `#ffa3ad` |
-| Text on destructive         | `destructive-foreground` | `#ffffff` | `#29233a` |
-| Icon fill                   | `icon-fill`              | `#cfbdf2` | `#5d5080` |
-| Icon fill, active           | `icon-fill-active`       | `#cfbdf2` | `#c3aeee` |
-| Overdue folder, Stale count | `folder-overdue`         | `#f9d3d8` | `#9e6169` |
-| Fixed folder                | `folder-fixed`           | `#f8e9c2` | `#7e714e` |
-| Planned folder              | `folder-planned`         | `#ddd2f4` | `#7a67a2` |
-| Done today folder           | `folder-done`            | `#e4e1ea` | `#4c4757` |
-| Text on a folder tab        | `folder-foreground`      | `#29233a` | `#ffffff` |
-| Behind a sheet or dialog    | `scrim`                  | 40% black | 40% black |
+| Role                           | Token                    | Light     | Dark      |
+| ------------------------------ | ------------------------ | --------- | --------- |
+| Page                           | `background`             | `#f6f4fa` | `#272238` |
+| Navigation, raised cells       | `card`                   | `#fcfcfe` | `#211d30` |
+| Detail panel                   | `surface-detail`         | `#fcfcfe` | `#312b46` |
+| Sheet, field                   | `surface-sheet`          | `#ffffff` | `#342e49` |
+| Text                           | `foreground`             | `#29233a` | `#f3f2f0` |
+| Muted text                     | `muted-foreground`       | `#625e70` | `#c2c0c4` |
+| Muted fill, hover              | `muted`                  | `#edebf2` | `#403a55` |
+| Line between entries           | `border`                 | `#edebf2` | `#47425a` |
+| Control border                 | `input`                  | `#8a7fa3` | `#9d98a8` |
+| Primary, focus ring            | `primary`, `ring`        | `#5b4a86` | `#e5dcf7` |
+| Text on primary                | `primary-foreground`     | `#ffffff` | `#29233a` |
+| Active navigation, chip        | `secondary`              | `#e5dcf7` | `#e5dcf7` |
+| Text on active navigation      | `secondary-foreground`   | `#29233a` | `#29233a` |
+| Selected entry                 | `selected`               | `#ebe4f9` | `#4a435f` |
+| Urgent deadline, error, delete | `destructive`            | `#b3263e` | `#ffa3ad` |
+| Text on destructive            | `destructive-foreground` | `#ffffff` | `#29233a` |
+| Icon fill                      | `icon-fill`              | `#cfbdf2` | `#5d5080` |
+| Icon fill, active              | `icon-fill-active`       | `#cfbdf2` | `#c3aeee` |
+| Overdue folder, Stale count    | `folder-overdue`         | `#f9d3d8` | `#9e6169` |
+| Fixed folder                   | `folder-fixed`           | `#f8e9c2` | `#7e714e` |
+| Planned folder                 | `folder-planned`         | `#ddd2f4` | `#7a67a2` |
+| Done today folder              | `folder-done`            | `#e4e1ea` | `#4c4757` |
+| Text on a folder tab           | `folder-foreground`      | `#29233a` | `#ffffff` |
+| Behind a sheet or dialog       | `scrim`                  | 40% black | 40% black |
 
 The folder tokens color every folder. The Stale count shares the overdue one in light;
 in dark it uses `destructive`.
@@ -63,8 +63,8 @@ themes. The images in `public/icons` are drawn from `public/favicon.svg`; change
 - **Folder tab text, dark.** White, because `foreground` reaches only 4.3:1 on the tabs.
   White reaches 4.8:1.
 - **Destructive, muted fill.** The pictures gave no value, so these were chosen to fit.
-- **Stale count, dark.** Was `#f9d3d8`. It uses `destructive`, so late things share one red
-  and no extra token is needed.
+- **Stale count, dark.** Was `#f9d3d8`. It uses `destructive` in the navigation badge so
+  the count stays legible without an extra token.
 - **Start of Today's folders.** The pictures start the first folder at 203px on phones and
   176px on desktop. The app starts it about 65px and 110px lower, because it also has the
   date chip, the filters and, on desktop, the bulk actions bar. The chip and the filters
@@ -202,12 +202,14 @@ Chips and counts are fully round.
   from the others, so its loading line, its error and its "Load more done entries" button stay
   with it, below the rest.
 - **Today rows.** A bullet, a one-line title and the detail that matters in that folder:
-  days overdue, time, urgent Deadline, or else Waiting, Note, or the Area and Tags. Bold
-  details are pressing; muted ones are context, and phones leave them out. On phones a
-  warning icon marks a Deadline that shares the row with another detail. Rows are 38px high
-  with a mouse and at least 44px on touch. An open entry has the `selected` fill and a bold
-  title; a checked one has the fill alone. In Done today, titles are muted and struck
-  through, and the detail is a muted Done.
+  lateness (`5d overdue` for 1–7 days, or the `Stale (59d)` pill beyond 7 days), time,
+  urgent Deadline, or else Waiting, Note, or the Area and Tags. Lateness and urgent
+  Deadlines share the same parts as every other list: assistive technology hears lateness
+  in full words, and red with a warning triangle marks every urgent Deadline on both
+  phones and desktop. Muted details are context, and phones leave them out. Rows are 38px
+  high with a mouse and at least 44px on touch. An open entry has the `selected` fill and
+  a bold title; a checked one has the fill alone. In Done today, titles are muted and
+  struck through, and the detail is a muted Done.
 - **Areas.** The add box has quick capture's shape and its button waits for a name. Below it,
   one `folder-planned` folder holds every Area, with the count in its tab. Rows are 44px high
   with a mouse and 52px on touch, and names wrap. Rename (`pencil`) and Delete (`trash`) are
@@ -251,10 +253,17 @@ Chips and counts are fully round.
   divider before `Set date` and exact `Done`, `Waiting`, `Someday`, `Dropped`, and
   `Set date` labels, on one line; their icons show from a 600px bar. Closed entries use
   `muted-foreground` and strikethrough rather than opacity. An open entry has the
-  `selected` fill and a bold title; a checked one has the fill alone. Stale age renders
-  as a soft `folder-overdue` pill (`Stale (Nd)`) so it stays distinct from red urgent
-  `Deadline`s. Loading reserves the `BulkActions` height on desktop with a sheet-shaped
-  skeleton (`role="status"`). Empty states show a bold heading and a muted hint. Errors
+  `selected` fill and a bold title; a checked one has the fill alone. Every phone list and
+  Future Log share one single-line details bar in this order: lateness, Deadline, Date and
+  Time, Status, Area, Tags. The end truncates first, and each screen omits what it already
+  says (such as Status on Inbox, Waiting, Someday and Stale, or a month-precision Date under
+  its own month in Future Log). It sits under the Title on phone lists and narrow Future
+  Log, and at the right in at most 40% of the row on wide Future Log. Lateness reads
+  `5d overdue` for 1–7 days and renders as a soft `folder-overdue` pill (`Stale (59d)`)
+  beyond 7 days, with full words provided to assistive technology. Red and the warning
+  triangle mark an urgent Deadline only; other Deadlines are plain muted text. Loading
+  reserves the `BulkActions` height on desktop with a sheet-shaped skeleton
+  (`role="status"`). Empty states show a bold heading and a muted hint. Errors
   use an inline `Alert` (`role="alert"`) with a leading warning icon that names what
   could not load, never raw server text, with `Retry`. Today, Areas, and Calendar use
   the same one. After `Retry` the focus stays where the error was. Pagination errors
@@ -286,5 +295,5 @@ Chips and counts are fully round.
 - **Do** use the tokens above. Don't write a color value in a component.
 - **Do** say in words or with an icon anything that color says.
 - **Do** compare screenshots with Thai titles when changing type or row height.
-- **Don't** add a decorative color. Lilac marks the current place and actions, red marks
-  what is late or destructive.
+- **Don't** add a decorative color. Lilac marks the current place and actions; red and the
+  warning triangle mark urgent Deadlines, errors and destructive actions.

@@ -80,6 +80,12 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   expect(orderedTexts[2]).toContain("First of month review");
   expect(orderedTexts[3]).toContain("Mid-month dentist");
 
+  // Month-precision entries omit the redundant month date under their own month heading.
+  const monthLabel = new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric" }).format(
+    new Date(Number(targetMonth.slice(0, 4)), Number(targetMonth.slice(5, 7)) - 1, 1),
+  );
+  await expect(targetSection.locator("ul > li").nth(0)).not.toContainText(monthLabel);
+
   // Capture an entry in a future year beyond the 12-month horizon via global capture + detail edit.
   await page.getByRole("button", { name: "New entry" }).click();
   const captureDialog = page.getByRole("dialog", { name: "Capture entry" });

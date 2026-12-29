@@ -50,7 +50,9 @@ test("Today sorts Entries into folders with counts, details and bullets", async 
       "Pantry idea",
     ]);
 
-    await expect(row(page, "Fix hinge")).toContainText("9 days overdue");
+    await expect(row(page, "Fix hinge")).toContainText("Stale (9d)");
+    await expect(row(page, "Fix hinge")).toContainText("Stale, 9 days overdue");
+    await expect(row(page, "Send receipts")).toContainText("1d overdue");
     await expect(row(page, "Send receipts")).toContainText("1 day overdue");
     await expect(row(page, "Send receipts")).toContainText("Deadline Thu 30");
     await expect(row(page, "Design review")).toContainText("10:30");
@@ -233,6 +235,7 @@ test("folders and the quick-add date move to the new day past midnight", async (
   await title.fill("Half typed");
 
   await page.clock.fastForward("05:00");
+  await expect(row(page, "Evening chore")).toContainText("1d overdue");
   await expect(row(page, "Evening chore")).toContainText("1 day overdue");
   await expect(folderTitles(page, "Overdue")).toHaveText(["Evening chore"]);
   await expect(folderTitles(page, "Fixed")).toHaveText(["Early train"]);

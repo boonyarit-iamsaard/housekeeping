@@ -375,6 +375,7 @@ function FutureLogMonth({
                   <EntryRow
                     entry={entry}
                     selected={entry.id === openEntryId}
+                    omitMonthDate={month}
                     onSelect={(selected) => onOpenEntry(selected.id)}
                   />
                 </li>

@@ -103,6 +103,10 @@ test("every sortable view offers its columns, and All keeps its own order", asyn
 
   const oldRow = page.getByRole("row").filter({ hasText: "Old" });
   await expect(oldRow.getByText("Stale (10d)")).toBeVisible();
+  await expect(oldRow).toContainText("Stale, 10 days overdue");
+
+  const bravoRow = page.getByRole("row").filter({ hasText: "Bravo" });
+  await expect(bravoRow.locator("td").last().locator("svg")).toHaveCount(1);
 
   await page.goto("/all?sort=title&direction=asc");
   await expect(titlesIn(page, "All entries")).toHaveText(["Loose", "Old", "Alpha", "Bravo"]);
