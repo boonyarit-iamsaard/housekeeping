@@ -37,7 +37,7 @@ describe("shutDown", () => {
     expect(order).toEqual(["server.close", "closeDatabase"]);
     const sweepsBeforeResolve = closeIdleConnections.mock.calls.length;
     await vi.advanceTimersByTimeAsync(300);
-    expect(closeIdleConnections.mock.calls.length).toBe(sweepsBeforeResolve);
+    expect(closeIdleConnections).toHaveBeenCalledTimes(sweepsBeforeResolve);
   });
 
   it("rejects without closing the database if server.close reports an error", async () => {

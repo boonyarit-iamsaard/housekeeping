@@ -151,15 +151,16 @@ async function main(): Promise<void> {
       }),
     );
 
-    console.log(
-      `Regenerated:\n${changed.map((path) => `  ${formatDisplayPath(path)}`).join("\n")}`,
-    );
+    const changedLines = changed.map((path) => `  ${formatDisplayPath(path)}`);
+    console.log(["Regenerated:", ...changedLines].join("\n"));
   } finally {
     await rm(tempRoot, { recursive: true, force: true });
   }
 }
 
-main().catch((error: unknown) => {
+try {
+  await main();
+} catch (error) {
   console.error(error);
   process.exit(1);
-});
+}

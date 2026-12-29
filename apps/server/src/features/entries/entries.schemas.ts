@@ -271,179 +271,169 @@ const instantQuerySchema = z.iso
   .refine((value) => !value.startsWith("0000"), { error: "Invalid ISO datetime" })
   .transform((value) => new Date(value));
 
-export const listEntriesQuerySchema = z
-  .object({
-    view: listEntriesViewSchema.default("all"),
-    today: isoDateStringSchema.optional(),
-    start: isoDateStringSchema.optional(),
-    end: isoDateStringSchema.optional(),
-    includeClosed: booleanQuerySchema.optional(),
-    status: statusFilterQuerySchema.optional(),
-    type: entryTypeSchema.optional(),
-    areaId: z.uuid().optional(),
-    tagId: z.uuid().optional(),
-    q: z.string().max(200).optional(),
-    closedFrom: instantQuerySchema
-      .describe("Only Entries closed at or after this instant, latest closed first")
-      .optional(),
-    closedBefore: instantQuerySchema
-      .describe("Only Entries closed before this instant, latest closed first")
-      .optional(),
-    sort: entrySortColumnSchema.optional(),
-    direction: sortDirectionSchema.optional(),
-    cursor: cursorQuerySchema.optional(),
-    limit: z.coerce.number().int().min(1).max(500).optional(),
-  })
-  .superRefine((query, ctx) => {
-    if (
-      (query.view === "today" || query.view === "stale" || query.view === "future-log") &&
-      query.today === undefined
-    ) {
+const listEntriesQueryFields = z.object({
+  view: listEntriesViewSchema.default("all"),
+  today: isoDateStringSchema.optional(),
+  start: isoDateStringSchema.optional(),
+  end: isoDateStringSchema.optional(),
+  includeClosed: booleanQuerySchema.optional(),
+  status: statusFilterQuerySchema.optional(),
+  type: entryTypeSchema.optional(),
+  areaId: z.uuid().optional(),
+  tagId: z.uuid().optional(),
+  q: z.string().max(200).optional(),
+  closedFrom: instantQuerySchema
+    .describe("Only Entries closed at or after this instant, latest closed first")
+    .optional(),
+  closedBefore: instantQuerySchema
+    .describe("Only Entries closed before this instant, latest closed first")
+    .optional(),
+  sort: entrySortColumnSchema.optional(),
+  direction: sortDirectionSchema.optional(),
+  cursor: cursorQuerySchema.optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+});
+
+type ListEntriesQueryFields = Readonly<z.infer<typeof listEntriesQueryFields>>;
+
+function checkTodayRequired(query: ListEntriesQueryFields, ctx: z.RefinementCtx): void {
+  const needsToday =
+    query.view === "today" || query.view === "stale" || query.view === "future-log";
+  if (needsToday && query.today === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["today"],
+      message: `today query parameter is required for the ${query.view} view`,
+      params: { code: "required" },
+    });
+  }
+}
+
+function checkCalendarBounds(query: ListEntriesQueryFields, ctx: z.RefinementCtx): void {
+  const isCalendar = query.view === "calendar";
+  for (const field of ["start", "end"] as const) {
+    if (isCalendar && query[field] === undefined) {
       ctx.addIssue({
         code: "custom",
-        path: ["today"],
-        message: `today query parameter is required for the ${query.view} view`,
+        path: [field],
+        message: `${field} query parameter is required for the calendar view`,
         params: { code: "required" },
       });
-    }
-    if (query.view === "calendar") {
-      if (query.start === undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["start"],
-          message: "start query parameter is required for the calendar view",
-          params: { code: "required" },
-        });
-      }
-      if (query.end === undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["end"],
-          message: "end query parameter is required for the calendar view",
-          params: { code: "required" },
-        });
-      }
-      if (query.start !== undefined && query.end !== undefined) {
-        if (query.end < query.start) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["end"],
-            message: "end must be on or after start",
-            params: { code: "invalid-date-range" },
-          });
-        } else if (diffCalendarDays(query.end, query.start) + 1 > CALENDAR_MAX_RANGE_DAYS) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["end"],
-            message: `Calendar range must be at most ${CALENDAR_MAX_RANGE_DAYS} days`,
-            params: { code: "range-too-large" },
-          });
-        }
-      }
-    } else {
-      if (query.start !== undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["start"],
-          message: "start query parameter is only supported on the calendar view",
-          params: { code: "unsupported-for-view" },
-        });
-      }
-      if (query.end !== undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["end"],
-          message: "end query parameter is only supported on the calendar view",
-          params: { code: "unsupported-for-view" },
-        });
-      }
-    }
-    if (query.view !== "all") {
-      if (query.q !== undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["q"],
-          message: "q query parameter is only supported on the all view",
-          params: { code: "unsupported-for-view" },
-        });
-      }
-      if (query.status !== undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["status"],
-          message: "status query parameter is only supported on the all view",
-          params: { code: "unsupported-for-view" },
-        });
-      }
-      if (query.type !== undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["type"],
-          message: "type query parameter is only supported on the all view",
-          params: { code: "unsupported-for-view" },
-        });
-      }
-      for (const field of ["closedFrom", "closedBefore"] as const) {
-        if (query[field] !== undefined) {
-          ctx.addIssue({
-            code: "custom",
-            path: [field],
-            message: `${field} query parameter is only supported on the all view`,
-            params: { code: "unsupported-for-view" },
-          });
-        }
-      }
-    }
-    if (
-      query.closedFrom !== undefined &&
-      query.closedBefore !== undefined &&
-      query.closedBefore <= query.closedFrom
-    ) {
+    } else if (!isCalendar && query[field] !== undefined) {
       ctx.addIssue({
         code: "custom",
-        path: ["closedBefore"],
-        message: "closedBefore must be after closedFrom",
-        params: { code: "invalid-date-range" },
-      });
-    }
-    if (query.sort !== undefined && !sortableViews.has(query.view)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["sort"],
-        message: `sort query parameter is not supported on the ${query.view} view`,
+        path: [field],
+        message: `${field} query parameter is only supported on the calendar view`,
         params: { code: "unsupported-for-view" },
       });
     }
-    if ((query.sort === undefined) !== (query.direction === undefined)) {
+  }
+}
+
+function checkCalendarRange(query: ListEntriesQueryFields, ctx: z.RefinementCtx): void {
+  if (query.view !== "calendar" || query.start === undefined || query.end === undefined) {
+    return;
+  }
+  if (query.end < query.start) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["end"],
+      message: "end must be on or after start",
+      params: { code: "invalid-date-range" },
+    });
+  } else if (diffCalendarDays(query.end, query.start) + 1 > CALENDAR_MAX_RANGE_DAYS) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["end"],
+      message: `Calendar range must be at most ${CALENDAR_MAX_RANGE_DAYS} days`,
+      params: { code: "range-too-large" },
+    });
+  }
+}
+
+function checkAllViewFilters(query: ListEntriesQueryFields, ctx: z.RefinementCtx): void {
+  if (query.view === "all") {
+    return;
+  }
+  for (const field of ["q", "status", "type", "closedFrom", "closedBefore"] as const) {
+    if (query[field] !== undefined) {
       ctx.addIssue({
         code: "custom",
-        path: [query.sort === undefined ? "sort" : "direction"],
-        message: "sort and direction query parameters must be used together",
-        params: { code: "required" },
+        path: [field],
+        message: `${field} query parameter is only supported on the all view`,
+        params: { code: "unsupported-for-view" },
       });
     }
-    if (
-      query.cursor !== undefined &&
-      (query.cursor.view !== query.view ||
-        query.cursor.sort?.column !== query.sort ||
-        query.cursor.sort?.direction !== query.direction)
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["cursor"],
-        message: "cursor was issued for a different view, sort or direction",
-        params: { code: "invalid-cursor" },
-      });
-    }
-    if (query.view === "all" && query.limit !== undefined && query.limit > 100) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["limit"],
-        message: "limit must be at most 100 on the all view",
-        params: { code: "max-limit" },
-      });
-    }
-  });
+  }
+}
+
+function checkClosedRange(query: ListEntriesQueryFields, ctx: z.RefinementCtx): void {
+  if (
+    query.closedFrom !== undefined &&
+    query.closedBefore !== undefined &&
+    query.closedBefore <= query.closedFrom
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["closedBefore"],
+      message: "closedBefore must be after closedFrom",
+      params: { code: "invalid-date-range" },
+    });
+  }
+}
+
+function checkSort(query: ListEntriesQueryFields, ctx: z.RefinementCtx): void {
+  if (query.sort !== undefined && !sortableViews.has(query.view)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["sort"],
+      message: `sort query parameter is not supported on the ${query.view} view`,
+      params: { code: "unsupported-for-view" },
+    });
+  }
+  if ((query.sort === undefined) !== (query.direction === undefined)) {
+    ctx.addIssue({
+      code: "custom",
+      path: [query.sort === undefined ? "sort" : "direction"],
+      message: "sort and direction query parameters must be used together",
+      params: { code: "required" },
+    });
+  }
+}
+
+function checkPaging(query: ListEntriesQueryFields, ctx: z.RefinementCtx): void {
+  if (
+    query.cursor !== undefined &&
+    (query.cursor.view !== query.view ||
+      query.cursor.sort?.column !== query.sort ||
+      query.cursor.sort?.direction !== query.direction)
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["cursor"],
+      message: "cursor was issued for a different view, sort or direction",
+      params: { code: "invalid-cursor" },
+    });
+  }
+  if (query.view === "all" && query.limit !== undefined && query.limit > 100) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["limit"],
+      message: "limit must be at most 100 on the all view",
+      params: { code: "max-limit" },
+    });
+  }
+}
+
+export const listEntriesQuerySchema = listEntriesQueryFields.superRefine((query, ctx) => {
+  checkTodayRequired(query, ctx);
+  checkCalendarBounds(query, ctx);
+  checkCalendarRange(query, ctx);
+  checkAllViewFilters(query, ctx);
+  checkClosedRange(query, ctx);
+  checkSort(query, ctx);
+  checkPaging(query, ctx);
+});
 
 export const getEntryCountsQuerySchema = z.object({
   today: isoDateStringSchema,

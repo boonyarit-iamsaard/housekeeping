@@ -43,6 +43,7 @@ function ModalDialog({
   }, []);
 
   return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- the backdrop click is a shortcut; Escape closes too
     <dialog
       ref={dialogRef}
       aria-label={ariaLabel}

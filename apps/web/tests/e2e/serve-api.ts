@@ -92,7 +92,9 @@ async function main(): Promise<void> {
   apiServer.once("exit", stopOnApiExit);
 }
 
-main().catch((error: unknown) => {
+try {
+  await main();
+} catch (error) {
   console.error(error);
   process.exit(1);
-});
+}

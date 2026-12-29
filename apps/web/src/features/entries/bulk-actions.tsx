@@ -32,8 +32,9 @@ export function BulkActions({
   onClear,
   selectAll,
 }: Readonly<BulkActionsProps>) {
-  const barRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLFieldSetElement>(null);
   const hasSelection = selected.length > 0;
+  const limitNote = isFull ? ", the most you can change at once" : "";
 
   // The used control is disabled or removed, so keyboard focus waits on the bar itself.
   function keepFocus() {
@@ -46,14 +47,13 @@ export function BulkActions({
   }
 
   return (
-    <div
+    <fieldset
       ref={barRef}
-      role="group"
       aria-label="Bulk actions"
       aria-busy={isPending}
       tabIndex={-1}
       // Above the rows' controls, below the page header.
-      className="@container sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-15 border-b bg-background px-6 py-2 outline-none"
+      className="@container sticky min-w-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-15 border-b bg-background px-6 py-2 outline-none"
     >
       <div className="flex min-h-8 flex-wrap items-center gap-1">
         {selectAll === undefined ? null : (
@@ -65,7 +65,7 @@ export function BulkActions({
           className={hasSelection ? "mr-1 text-sm font-medium" : "text-xs text-muted-foreground"}
         >
           {hasSelection
-            ? `${selected.length} selected${isFull ? ", the most you can change at once" : ""}`
+            ? `${selected.length} selected${limitNote}`
             : "Select entries to change them together."}
         </p>
 
@@ -140,6 +140,6 @@ export function BulkActions({
           ) : null}
         </Alert>
       ) : null}
-    </div>
+    </fieldset>
   );
 }

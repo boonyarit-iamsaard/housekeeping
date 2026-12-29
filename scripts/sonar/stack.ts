@@ -13,7 +13,6 @@ const PROJECT_LABEL = "com.docker.compose.project";
 // Resolved from this file, so the scan works from any working directory.
 const COMPOSE_FILE = fileURLToPath(new URL("../../docker-compose.sonar.yaml", import.meta.url));
 const REPOSITORY = fileURLToPath(new URL("../..", import.meta.url));
-const SERVER_IMAGE = "sonarqube:community";
 
 type ResourceKind = "container" | "volume" | "network";
 
@@ -95,7 +94,7 @@ export function removeScanProject(project: string): void {
 
 export function removeServerImage(): void {
   try {
-    docker(["image", "rm", SERVER_IMAGE]);
+    docker(["image", "rm", docker(["compose", "-f", COMPOSE_FILE, "config", "--images"])]);
   } catch {
     // The image was never pulled or another container still uses it.
   }

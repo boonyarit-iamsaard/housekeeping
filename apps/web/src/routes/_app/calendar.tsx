@@ -142,10 +142,9 @@ function CalendarPage() {
           </h2>
 
           {isDesktop ? (
-            <div
-              role="group"
+            <fieldset
               aria-label="Calendar range"
-              className="surface-sheet inline-flex items-center gap-0.5 rounded-md border p-0.5"
+              className="surface-sheet min-w-0 inline-flex items-center gap-0.5 rounded-md border p-0.5"
             >
               {(["week", "month"] as const).map((option) => (
                 <Button
@@ -165,7 +164,7 @@ function CalendarPage() {
                   {CALENDAR_MODES[option]}
                 </Button>
               ))}
-            </div>
+            </fieldset>
           ) : null}
 
           <div className="surface-sheet inline-flex items-center gap-0.5 rounded-md border p-0.5">
@@ -294,8 +293,8 @@ function MoveErrorBanner({
 function CalendarSkeleton({ mode }: Readonly<{ mode: CalendarMode }>) {
   if (mode === "week") {
     return (
-      <div role="status" className="@container min-h-0 flex-1 px-3 py-3 md:px-6">
-        <span className="sr-only">Loading calendar</span>
+      <div className="@container min-h-0 flex-1 px-3 py-3 md:px-6">
+        <output className="sr-only">Loading calendar</output>
         <div className="surface-sheet flex h-full flex-col rounded-xl border @4xl:flex-row">
           <div className="space-y-3 rounded-t-xl border-b bg-card p-3 @4xl:w-52 @4xl:rounded-l-xl @4xl:rounded-tr-none @4xl:border-b-0 @4xl:border-r">
             <div className="h-3 w-28 rounded-full bg-muted" />
@@ -325,8 +324,8 @@ function CalendarSkeleton({ mode }: Readonly<{ mode: CalendarMode }>) {
   }
 
   return (
-    <div role="status" className="flex flex-1 flex-col px-3 py-3 md:px-6">
-      <span className="sr-only">Loading calendar</span>
+    <div className="flex flex-1 flex-col px-3 py-3 md:px-6">
+      <output className="sr-only">Loading calendar</output>
       <div className="surface-sheet mb-3 hidden h-12 items-center gap-3 rounded-xl border px-4 md:flex">
         <div className="h-3 w-14 rounded-full bg-muted" />
         <div className="h-6 w-28 rounded-md bg-muted" />

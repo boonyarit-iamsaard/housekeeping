@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setInterval } from "node:timers/promises";
 import { Pool } from "pg";
 import { testDatabaseUrl } from "./url.ts";
 
@@ -6,16 +7,14 @@ import { testDatabaseUrl } from "./url.ts";
 // backends exit. A forced drop that terminates a backend still shutting down
 // makes its client raise an error nothing listens for, so wait them out first.
 async function waitForNoBackends(admin: Pool, name: string): Promise<void> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
+  for await (const startedAt of setInterval(50, Date.now())) {
     const result = await admin.query<{ count: number }>(
       "SELECT count(*)::int AS count FROM pg_stat_activity WHERE datname = $1",
       [name],
     );
-    if (result.rows[0]?.count === 0 || Date.now() > deadline) {
+    if (result.rows[0]?.count === 0 || Date.now() - startedAt > 10_000) {
       return;
     }
-    await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
 

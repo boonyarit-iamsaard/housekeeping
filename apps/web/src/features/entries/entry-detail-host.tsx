@@ -46,8 +46,7 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
     setSession(null);
   } else if (entry !== undefined && entry.id === entryId) {
     const shouldResetSession =
-      session === null ||
-      session.baseline.id !== entry.id ||
+      session?.baseline.id !== entry.id ||
       (session.baseline.updatedAt !== entry.updatedAt &&
         !isEntryDetailDraftDirty(session.baseline, session.draft));
     if (shouldResetSession) {

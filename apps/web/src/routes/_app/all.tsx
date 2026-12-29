@@ -83,8 +83,7 @@ function AllPage() {
   const { data, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } = query;
 
   const entries = data?.pages.flatMap((page) => page.items) ?? [];
-  const secondaryFilterCount =
-    (type !== undefined ? 1 : 0) + (areaId !== undefined ? 1 : 0) + (tagId !== undefined ? 1 : 0);
+  const secondaryFilterCount = [type, areaId, tagId].filter((value) => value !== undefined).length;
   const hasFilters =
     searchInput.trim().length > 0 || status !== undefined || secondaryFilterCount > 0;
 
@@ -165,7 +164,7 @@ function AllPage() {
         </div>
 
         <div className="space-y-2.5 md:flex md:flex-wrap md:items-center md:gap-2 md:space-y-0">
-          <div role="group" aria-label="Status filter" className="flex flex-wrap gap-1.5">
+          <fieldset aria-label="Status filter" className="flex min-w-0 flex-wrap gap-1.5">
             {STATUS_PRESETS.map((preset) => {
               const isActive = (status ?? "all") === preset.value;
               return (
@@ -187,7 +186,7 @@ function AllPage() {
                 </Button>
               );
             })}
-          </div>
+          </fieldset>
 
           {isDesktop ? (
             <>
