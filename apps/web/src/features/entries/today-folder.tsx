@@ -148,23 +148,27 @@ function TodayRow({ entry, folder, today, selection, isOpen, onOpen }: Readonly<
         <EntryBullet entry={entry} isPending={isPending} onPatch={applyRowPatch} />
       </div>
 
-      {/* The button's overlay makes the whole row open the Entry. */}
-      <button
-        type="button"
-        data-entry-trigger={entry.id}
-        aria-current={isOpen ? "true" : undefined}
-        aria-description={describeEntryKind(entry)}
-        onClick={onOpen}
-        className={cn(
-          "min-w-0 flex-1 truncate rounded-sm py-1 text-left text-base/7 after:absolute after:inset-0 md:basis-52 hover-only:basis-0",
-          isOpen ? "font-bold" : "font-medium",
-          folder === "done" && "text-muted-foreground line-through",
-        )}
-      >
-        {entry.title}
-      </button>
+      <div className="flex min-w-0 flex-1 flex-col py-1 md:contents">
+        {/* The button's overlay makes the whole row open the Entry. */}
+        <button
+          type="button"
+          data-entry-trigger={entry.id}
+          aria-current={isOpen ? "true" : undefined}
+          aria-description={describeEntryKind(entry)}
+          onClick={onOpen}
+          className={cn(
+            "min-w-0 flex-1 truncate rounded-sm text-left text-base/7 after:absolute after:inset-0 md:basis-52 md:py-1 hover-only:basis-0",
+            isOpen ? "font-bold" : "font-medium",
+            folder === "done" && "text-muted-foreground line-through",
+          )}
+        >
+          {entry.title}
+        </button>
 
-      <div className="relative ml-auto flex shrink-0 items-center gap-2 bg-inherit pl-3">
+        <TodayDetail entry={entry} folder={folder} today={today} className="pb-0.5 md:hidden" />
+      </div>
+
+      <div className="relative ml-auto flex shrink-0 items-center bg-inherit pl-1 md:gap-2 md:pl-3">
         {selection === undefined ? null : (
           <div
             className={cn(
@@ -178,7 +182,7 @@ function TodayRow({ entry, folder, today, selection, isOpen, onOpen }: Readonly<
             <EntryRowActions entry={entry} isPending={isPending} onPatch={applyRowPatch} />
           </div>
         )}
-        <TodayDetail entry={entry} folder={folder} today={today} />
+        <TodayDetail entry={entry} folder={folder} today={today} className="max-md:hidden" />
         {selection === undefined ? (
           <div className="relative z-10 -ml-1 shrink-0 md:hidden">
             <EntryRowActionsSheet entry={entry} isPending={isPending} onPatch={applyRowPatch} />
@@ -195,10 +199,12 @@ function formatNearDeadline(deadline: string, today: string): string {
     : `${formatWeekdayShort(deadline)} ${Number(deadline.slice(8, 10))}`;
 }
 
-type TodayDetailProps = Pick<TodayRowProps, "entry" | "folder" | "today">;
+interface TodayDetailProps extends Pick<TodayRowProps, "entry" | "folder" | "today"> {
+  className?: string;
+}
 
 /** What matters about an Entry in its folder. Phones leave out what the bullet already says. */
-function TodayDetail({ entry, folder, today }: Readonly<TodayDetailProps>) {
+function TodayDetail({ entry, folder, today, className }: Readonly<TodayDetailProps>) {
   const { status, deadline } = entry;
   const overdue = computeOverdueSignals({ ...entry, today });
   const hasLateness = overdue.isStale || (overdue.daysOverdue ?? 0) > 0;
@@ -210,7 +216,12 @@ function TodayDetail({ entry, folder, today }: Readonly<TodayDetailProps>) {
     return <TodayContext entry={entry} />;
   }
   return (
-    <div className="flex items-center gap-2 whitespace-nowrap text-sm font-bold md:gap-3">
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-bold leading-4 md:flex-nowrap md:gap-3 md:whitespace-nowrap md:text-sm",
+        className,
+      )}
+    >
       {status === "waiting" ? (
         <span className="font-medium text-muted-foreground max-md:hidden">Waiting</span>
       ) : null}

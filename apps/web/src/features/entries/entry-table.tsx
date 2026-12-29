@@ -174,7 +174,8 @@ function EntryTitleColumnHeader({
           aria-label="Sort entries"
           value={formatSortOptionValue(sort)}
           onChange={(event) => onSortChange(parseSortOptionValue(event.target.value))}
-          className="h-7.5 w-auto max-w-44 rounded-sm py-0 pl-2 pr-7 text-xs font-medium text-foreground"
+          className="h-7.5 w-auto max-w-44"
+          selectClassName="rounded-sm py-0 pl-2 pr-7 text-xs font-medium text-foreground md:text-xs"
         >
           {sortOptions.map((option) => (
             <option key={option.value} value={option.value}>

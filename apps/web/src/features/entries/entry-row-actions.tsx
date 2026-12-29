@@ -7,7 +7,7 @@ import { getRowStatusActions } from "./entry-row-actions-model";
 import { QuickDatePopover } from "./quick-date-popover";
 import type { EntryRowPatch } from "./use-entry-row-patch";
 
-export interface EntryRowActionProps {
+export interface EntryRowActionsProps {
   entry: Entry;
   isPending: boolean;
   onPatch: (patch: Readonly<EntryRowPatch>) => Promise<void>;
@@ -19,7 +19,7 @@ const ACTION_ICONS: Record<RowActionStatus, typeof Hourglass> = {
   dropped: Ban,
 };
 
-export function EntryRowActions({ entry, isPending, onPatch }: Readonly<EntryRowActionProps>) {
+export function EntryRowActions({ entry, isPending, onPatch }: Readonly<EntryRowActionsProps>) {
   const actions = getRowStatusActions(entry);
 
   return (

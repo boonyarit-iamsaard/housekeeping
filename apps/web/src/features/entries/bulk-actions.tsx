@@ -53,11 +53,15 @@ export function BulkActions({
     }
 
     const root = document.documentElement;
-    const updateOffset = () => {
-      const height = bar.getBoundingClientRect().height;
+    function updateOffset() {
+      const currentBar = barRef.current;
+      if (currentBar === null) {
+        return;
+      }
+      const height = currentBar.getBoundingClientRect().height;
       // Bar height plus a 12px gap so the undo message stacks cleanly above it.
       root.style.setProperty("--bulk-bar-offset", `${Math.ceil(height + 12)}px`);
-    };
+    }
     updateOffset();
     const observer = new ResizeObserver(updateOffset);
     observer.observe(bar);

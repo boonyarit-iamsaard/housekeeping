@@ -2,7 +2,7 @@ import { isClosedEntryStatus } from "@housekeeping/domain/entry";
 import type { ReactNode } from "react";
 import type { EntryStatus, EntryType } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
-import type { EntryRowActionProps } from "./entry-row-actions";
+import type { EntryRowActionsProps } from "./entry-row-actions";
 
 const TYPE_SHAPES = {
   task: <circle cx="10" cy="10" r="4" fill="currentColor" stroke="none" />,
@@ -50,7 +50,7 @@ export function EntryBulletIcon({
 }
 
 /** Shows what an Entry is, and marks it Done or reopens it. */
-export function EntryBullet({ entry, isPending, onPatch }: Readonly<EntryRowActionProps>) {
+export function EntryBullet({ entry, isPending, onPatch }: Readonly<EntryRowActionsProps>) {
   const isClosed = isClosedEntryStatus(entry.status);
   return (
     <button

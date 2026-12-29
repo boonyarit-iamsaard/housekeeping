@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { MonthGrid } from "@/components/ui/month-grid";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { Entry } from "@/core/api/generated/types.gen";
+import { getApiErrorMessage } from "@/core/api/http";
 import { cn } from "@/core/ui/cn";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
 import type { EntryDateDraft } from "./date-draft";
@@ -139,9 +140,9 @@ export function EntryRowActionsSheet({
       await onPatch(patch);
       actedAtRef.current = Date.now();
       closeSheet();
-    } catch {
+    } catch (error: unknown) {
       pendingFallbackRef.current = null;
-      setErrorMessage("Could not update entry. Please try again.");
+      setErrorMessage(getApiErrorMessage(error, "Could not update entry. Please try again."));
     } finally {
       setIsSaving(false);
     }

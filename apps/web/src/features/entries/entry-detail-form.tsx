@@ -306,12 +306,13 @@ export function EntryDetailForm({
         <div className="mt-4 divide-y border-y">
           {/* Date */}
           <div className="space-y-2 py-3">
-            <Label className="block text-xs font-semibold text-muted-foreground">Date</Label>
+            <span className="block text-sm font-medium text-muted-foreground">Date</span>
             <SegmentedControl
               label="Date precision"
               options={DATE_PRECISION_OPTIONS}
               value={draft.dateDraft.precision}
               disabled={isBusy}
+              size="detail"
               onChange={handleDateModeChange}
             />
 

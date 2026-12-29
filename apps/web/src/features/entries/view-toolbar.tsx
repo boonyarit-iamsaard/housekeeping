@@ -106,7 +106,13 @@ export function ViewToolbar({
 
   return (
     <div ref={rootRef} className={cn("min-w-0 space-y-2.5", className)}>
-      <div ref={lineRef} className="flex min-w-0 items-center justify-between gap-2">
+      <div
+        ref={lineRef}
+        className={cn(
+          "flex min-w-0 justify-between gap-2",
+          isCollapsed ? "items-start" : "items-center",
+        )}
+      >
         <div
           ref={leftRef}
           className={cn(

@@ -14,9 +14,15 @@ export interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
   disabled?: boolean;
   fullWidth?: boolean;
-  size?: "sm" | "default";
+  size?: "sm" | "default" | "detail";
   className?: string;
 }
+
+const OPTION_SIZE_CLASS = {
+  sm: "h-10 px-2.5 hover-only:h-7",
+  default: "h-10 px-3 md:h-8 md:px-2.5",
+  detail: "h-10 px-3 md:h-7.5 md:px-2.5",
+} as const satisfies Record<NonNullable<SegmentedControlProps<string>["size"]>, string>;
 
 export function SegmentedControl<T extends string>({
   label,
@@ -51,7 +57,7 @@ export function SegmentedControl<T extends string>({
             className={cn(
               "rounded-sm border font-bold",
               fullWidth && "flex-1",
-              size === "sm" ? "h-10 px-2.5 hover-only:h-7" : "h-10 px-3 md:h-8 md:px-2.5",
+              OPTION_SIZE_CLASS[size],
               isSelected
                 ? "tint border-primary/45 hover:bg-secondary hover:opacity-95 dark:hover:bg-selected"
                 : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
