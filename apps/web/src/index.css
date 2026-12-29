@@ -106,6 +106,8 @@
     /* Fixed elements and dialogs repeat px-safe, as this padding does not reach them. */
     @apply bg-background text-foreground font-sans antialiased tabular-nums px-safe;
     margin: 0;
+    /* Colors what the browser draws itself, such as the time picker. */
+    accent-color: var(--primary);
     caret-color: var(--primary);
   }
 

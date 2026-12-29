@@ -51,6 +51,9 @@ Text meets 4.5:1 contrast. Control borders and focus rings meet 3:1.
 The folder tokens color every folder. The Stale count shares the overdue one in light;
 in dark it uses `destructive`.
 
+The tab icon and the installed app's icon are a white house on the light `primary`, in both
+themes. The images in `public/icons` are drawn from `public/favicon.svg`; change them together.
+
 ### Changed from the approved pictures
 
 - **Control border.** Light was `#a99fc0`, at most 2.5:1. Dark was `#7d7985`, 2.2:1 on a

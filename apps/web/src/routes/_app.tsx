@@ -128,12 +128,14 @@ function NavRowContent({
 
 /** The date below Today's heading on phones, and the end of that heading on wider screens. */
 function TodayDate() {
+  const today = useLocalToday();
+
   return (
     <p className="truncate text-sm text-muted-foreground md:text-xl md:font-extrabold md:leading-tight md:tracking-tight md:text-foreground">
       <span aria-hidden="true" className="max-md:hidden">
         ,&nbsp;
       </span>
-      {formatFullDayHeading(useLocalToday())}
+      {formatFullDayHeading(today)}
     </p>
   );
 }

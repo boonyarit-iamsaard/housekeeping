@@ -313,7 +313,7 @@ export function CalendarMonthView({
       <section aria-label="Selected day" className="px-3 pb-4 md:hidden">
         {/* Beside the headings, clear of the floating capture button on the right. */}
         <div className="flex items-center gap-1 pt-1">
-          <h3 className="text-base font-extrabold">{formatFullDayHeading(selectedDay)}</h3>
+          <h3 className="pl-1 text-base font-extrabold">{formatFullDayHeading(selectedDay)}</h3>
           <CalendarAddButton date={selectedDay} onAdd={onAddEntry} className="size-11" />
         </div>
         <div className="pt-1">
@@ -327,7 +327,7 @@ export function CalendarMonthView({
 
         <section aria-label="Any day" className="mt-5 border-t pt-4">
           <div className="flex items-center gap-1">
-            <h3 className="text-sm font-extrabold">Any day</h3>
+            <h3 className="pl-1 text-sm font-extrabold">Any day</h3>
             <CalendarAddButton date={month} onAdd={onAddEntry} className="size-11" />
           </div>
           <AnyDayEntryList

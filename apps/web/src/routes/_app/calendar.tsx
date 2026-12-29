@@ -136,7 +136,7 @@ function CalendarPage() {
     >
       <div className="space-y-3 border-b px-3 pb-3 pt-2 md:px-6 md:pt-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-base font-extrabold md:text-lg">
+          <h2 className="mr-auto text-base font-extrabold max-md:pl-1 md:text-lg">
             {mode === "week" ? formatDayRangeHeading(start, end) : formatMonthHeading(month)}
           </h2>
 

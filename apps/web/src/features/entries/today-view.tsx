@@ -35,7 +35,8 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
   const rows = [...entries, ...doneEntries];
 
   const { selectAll, bulkActions, ...rowSelection } = useBulkSelection(rows);
-  const hasActiveFilters = areaId !== undefined || tagId !== undefined;
+  const activeFilterCount = [areaId, tagId].filter((id) => id !== undefined).length;
+  const hasActiveFilters = activeFilterCount > 0;
   const hasError = todayQuery.error !== null || doneQuery.error !== null;
   const doneRef = useRef<HTMLDivElement>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -74,7 +75,7 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
             ) : (
               <FiltersToggle
                 isOpen={filtersOpen}
-                activeCount={[areaId, tagId].filter((id) => id !== undefined).length}
+                activeCount={activeFilterCount}
                 onToggle={() => setFiltersOpen((open) => !open)}
               />
             )
