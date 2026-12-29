@@ -207,7 +207,7 @@ export function CalendarMonthView({
               bucket.fixed.some(
                 (item) => !item.isDeadline || isClosedEntryStatus(item.entry.status),
               );
-            const dayLabel = `${formatFullDayHeading(date)}, ${allAppearances.length} entries`;
+            const dayLabel = `${formatFullDayHeading(date)}, ${allAppearances.length} ${allAppearances.length === 1 ? "entry" : "entries"}`;
 
             return (
               <div

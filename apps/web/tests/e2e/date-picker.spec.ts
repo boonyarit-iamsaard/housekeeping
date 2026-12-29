@@ -177,7 +177,7 @@ test("the re-date menu saves presets at once and a picked day or month on Apply"
   await expect(row.getByText("Nov 2027")).toBeVisible();
 
   await reDate.click();
-  await options.getByRole("menuitem", { name: "Tomorrow" }).click();
+  await options.getByRole("button", { name: "Tomorrow" }).click();
   await expect(options).toBeHidden();
   await expect(row.getByText("Apr 30")).toBeVisible();
 });

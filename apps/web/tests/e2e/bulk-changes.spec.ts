@@ -40,7 +40,7 @@ test("a mixed-status bulk change works by keyboard, and one Undo restores each e
     "Waiting",
     "Someday",
     "Dropped",
-    "Set date",
+    "Re-date",
     "",
   ]);
 
@@ -97,17 +97,15 @@ test("a bulk Date change takes a day or a month, and Undo brings back Date and T
   const list = page.getByRole("group", { name: "Today entries" });
   const bar = bulkActions(page);
   const toast = page.getByRole("status");
-  const setDate = bar.getByRole("button", { name: "Set date of selected entries" });
+  const setDate = bar.getByRole("button", { name: "Re-date selected entries" });
 
   await page.getByRole("checkbox", { name: "Select all loaded entries" }).check();
   await expect(bar).toContainText("2 selected");
   await setDate.click();
-  await expect(bar.getByRole("menuitem")).toHaveText([
-    "Today",
-    "Tomorrow",
-    "Next week",
-    "Next month",
-  ]);
+  const dateOptions = bar.getByRole("group", { name: "Date options" });
+  for (const label of ["Today", "Tomorrow", "Next week", "Next month"]) {
+    await expect(dateOptions.getByRole("button", { name: label })).toBeVisible();
+  }
   await expect(bar.getByLabel("Custom time")).toHaveCount(0);
   await pickDate(bar.getByLabel("Custom date"), addCalendarDays(today, -1));
   await bar.getByRole("button", { name: "Apply" }).click();

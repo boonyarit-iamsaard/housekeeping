@@ -165,7 +165,7 @@ for (const { label, width, height, role } of [
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
 
-    await options.getByRole("menuitem", { name: "Tomorrow" }).click();
+    await options.getByRole("button", { name: "Tomorrow" }).click();
     await expect(detail).toHaveCount(0);
     await expect(page.getByRole("status")).toContainText('Updated date for "Pay electricity bill"');
   });

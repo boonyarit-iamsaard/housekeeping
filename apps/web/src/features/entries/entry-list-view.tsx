@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useReportPageHeadingCount } from "@/core/ui/page-heading-count";
 import { EntryResults } from "./entry-results";
 import type { EntryView } from "./queries";
 import { useEntriesQuery } from "./queries";
@@ -60,6 +61,9 @@ export function EntryListView({
     isFetchingNextPage,
     fetchNextPage,
   } = query;
+  useReportPageHeadingCount(
+    !isLoading && error === null ? { count: entries.length, hasMore: hasNextPage } : null,
+  );
 
   const hasActiveFilters = areaId !== undefined || tagId !== undefined;
 

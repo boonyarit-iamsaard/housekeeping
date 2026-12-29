@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
+import { useReportPageHeadingCount } from "@/core/ui/page-heading-count";
 import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
 import { EntryResults } from "@/features/entries/entry-results";
 import type { AllStatusFilter } from "@/features/entries/queries";
@@ -83,6 +84,9 @@ function AllPage() {
   const { data, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } = query;
 
   const entries = data?.pages.flatMap((page) => page.items) ?? [];
+  useReportPageHeadingCount(
+    !isLoading && error === null ? { count: entries.length, hasMore: hasNextPage } : null,
+  );
   const secondaryFilterCount = [type, areaId, tagId].filter((value) => value !== undefined).length;
   const hasFilters =
     searchInput.trim().length > 0 || status !== undefined || secondaryFilterCount > 0;
@@ -145,7 +149,7 @@ function AllPage() {
             value={searchInput}
             maxLength={MAX_SEARCH_LENGTH}
             onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Search title and body..."
+            placeholder="Search title and body…"
             className="h-11 rounded-lg pl-9 pr-10 md:h-10"
           />
           {searchInput.length > 0 ? (

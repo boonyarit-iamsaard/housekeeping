@@ -67,7 +67,7 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
         <QuickCapture
           defaultDate={today}
           filter={{ areaId, tagId }}
-          placeholder="Add a task for today..."
+          placeholder="Add a task for today…"
           filterControls={
             isDesktop ? (
               viewFilters
@@ -151,7 +151,7 @@ function DoneToday({ query, entries, folderProps }: Readonly<DoneTodayProps>) {
       )}
       {query.isLoading ? (
         <output className="block py-2 text-sm text-muted-foreground">
-          Loading what you finished today...
+          Loading what you finished today…
         </output>
       ) : null}
       {query.error === null ? null : (

@@ -197,9 +197,14 @@ test("row actions appear on hover and on keyboard focus", async ({ page }) => {
     await expect(page.getByRole("button", { name: "Re-date Water plants" })).toBeFocused();
     await expect(actions).toHaveCSS("opacity", "1");
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("menuitem", { name: "Tomorrow" })).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: "Date options" }).getByRole("button", { name: "Tomorrow" }),
+    ).toBeVisible();
   }
-  await page.getByRole("menuitem", { name: "Tomorrow" }).click();
+  await page
+    .getByRole("group", { name: "Date options" })
+    .getByRole("button", { name: "Tomorrow" })
+    .click();
   await expect(page.getByRole("status")).toContainText('Updated date for "Water plants"');
 });
 
@@ -222,8 +227,8 @@ test("the date menu of a low row stays inside the window", async ({ page }) => {
     const apply = menu.getByRole("button", { name: "Apply" });
     await apply.scrollIntoViewIfNeeded();
     await expect(apply).toBeInViewport({ ratio: 1 });
-    await menu.getByRole("menuitem", { name: "Today" }).scrollIntoViewIfNeeded();
-    await expect(menu.getByRole("menuitem", { name: "Today" })).toBeInViewport({ ratio: 1 });
+    await menu.getByRole("button", { name: "Today" }).scrollIntoViewIfNeeded();
+    await expect(menu.getByRole("button", { name: "Today" })).toBeInViewport({ ratio: 1 });
   }
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByRole("status")).toContainText("Updated date");

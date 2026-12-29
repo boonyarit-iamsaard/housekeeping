@@ -19,13 +19,13 @@ test("areas management: Personal protected, create/duplicate/rename, and delete 
 
   // Create custom Area "Health".
   await page.getByLabel("New area name").fill("Health");
-  await page.getByRole("button", { name: "Add area" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   const healthRow = page.getByRole("listitem").filter({ hasText: "Health" });
   await expect(healthRow).toBeVisible();
 
   // Case-insensitive duplicate shows an error alert.
   await page.getByLabel("New area name").fill("health");
-  await page.getByRole("button", { name: "Add area" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("already exists");
 
   // Rename "Health" to "Fitness".
@@ -75,9 +75,9 @@ test("areas keep the keyboard in place through add, rename, and delete", async (
 
   // Nothing to add yet.
   const newName = page.getByLabel("New area name");
-  await expect(page.getByRole("button", { name: "Add area" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Add", exact: true })).toBeDisabled();
   await newName.fill("Garden");
-  await page.getByRole("button", { name: "Add area" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText("Garden", { exact: true })).toBeVisible();
   await expect(newName).toBeFocused();
   await expect(newName).toHaveValue("");
@@ -206,7 +206,7 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
   await openView(mainNav, "Inbox");
 
-  await page.getByPlaceholder("Capture a fleeting thought...").fill("Buy groceries");
+  await page.getByPlaceholder("Capture a fleeting thought…").fill("Buy groceries");
   await page.getByLabel("Entry title").press("Enter");
   await expect(page.getByText("Buy groceries")).toBeVisible();
 

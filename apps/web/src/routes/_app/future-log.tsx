@@ -344,7 +344,7 @@ function FutureLogMonth({
               <QuickCapture
                 defaultDate={month}
                 filter={filter}
-                placeholder={`Add an entry for ${heading}...`}
+                placeholder={`Add an entry for ${heading}…`}
                 autoFocus
               />
               <div className="flex justify-end">

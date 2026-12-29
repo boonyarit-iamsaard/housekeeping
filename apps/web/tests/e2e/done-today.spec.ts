@@ -136,7 +136,7 @@ test("the rest of Today works when Done today cannot load", async ({ page }) => 
     { title: "Water plants", date: localToday() },
   ]);
   await expect(folderTitles(page, "Planned")).toHaveText(["Water plants"]);
-  const loading = page.getByText("Loading what you finished today...");
+  const loading = page.getByText("Loading what you finished today…");
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("Could not load what you finished today.");
 

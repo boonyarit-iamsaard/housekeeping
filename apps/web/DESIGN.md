@@ -258,8 +258,8 @@ Chips and counts are fully round.
   below `1024px`, `24px` from `1024px` up). Outer containers never use `overflow-hidden`
   so focus rings and 44px bullet hit areas are not clipped; first and last rows carry the
   rounded corners instead. Desktop keeps the sticky `BulkActions` bar (`border-b`) with a
-  divider before `Set date` and exact `Done`, `Waiting`, `Someday`, `Dropped`, and
-  `Set date` labels, on one line; their icons show from a 600px bar. Closed entries use
+  divider before `Re-date` and exact `Done`, `Waiting`, `Someday`, `Dropped`, and
+  `Re-date` labels, on one line; their icons show from a 600px bar. Closed entries use
   `muted-foreground` and strikethrough rather than opacity. An open entry has the
   `selected` fill and a bold title; a checked one has the fill alone. Stale age renders
   as a soft `folder-overdue` pill (`Stale (Nd)`) so it stays distinct from red urgent
@@ -288,7 +288,16 @@ Chips and counts are fully round.
 - **Navigation.** The current view has a lilac box, dark bold text and the active icon
   fill, in the sidebar, bottom bar and More sheet. More is marked when the current view is
   inside it. Inbox and Stale show their counts in round badges. In dark, the
-  Inbox badge swaps its colors on the lilac box, where it would vanish.
+  Inbox badge swaps its colors on the lilac box, where it would vanish. On phones, the More
+  button's accessible name includes its badge count (such as `More, 2 Stale`). A skip link
+  (`Skip to main content`) is the first focus stop and moves focus to `<main>`. Each page
+  sets its own browser tab title as `<Page> · Housekeeping`. Inbox, Waiting, Someday, Stale,
+  and All show their loaded entry count beside the heading, with a plus sign while more
+  entries can be loaded.
+- **Copy and actions.** Every confirmation puts `Cancel` before the primary or destructive
+  action, Areas included. `New entry` opens capture on both desktop and phones, `Add`
+  submits every add box, and `Re-date` replaces `Set date` everywhere. Counts use correct
+  plurals, and unfinished placeholders and pending labels use `…` instead of `...`.
 - **Motion.** Color changes fade and sheets rise over 220ms. With reduced motion on,
   nothing animates.
 

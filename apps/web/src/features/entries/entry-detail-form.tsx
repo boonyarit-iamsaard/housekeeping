@@ -189,16 +189,6 @@ export function EntryDetailForm({
         >
           <Button
             type="button"
-            variant="destructive"
-            size="sm"
-            onClick={handleDelete}
-            disabled={isBusy}
-            className={layout === "phone" ? "h-10 flex-1" : undefined}
-          >
-            {deleteMutation.isPending ? "Deleting…" : "Confirm delete"}
-          </Button>
-          <Button
-            type="button"
             variant="ghost"
             size="sm"
             disabled={isBusy}
@@ -206,6 +196,16 @@ export function EntryDetailForm({
             className={layout === "phone" ? "h-10 px-4" : undefined}
           >
             Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            onClick={handleDelete}
+            disabled={isBusy}
+            className={layout === "phone" ? "h-10 flex-1" : undefined}
+          >
+            {deleteMutation.isPending ? "Deleting…" : "Confirm delete"}
           </Button>
         </div>
       );
@@ -335,7 +335,7 @@ export function EntryDetailForm({
               disabled={isBusy}
               value={draft.body}
               onChange={(event) => onChangeDraft((prev) => ({ ...prev, body: event.target.value }))}
-              placeholder="Optional Markdown details..."
+              placeholder="Optional Markdown details…"
               className="w-full rounded-md surface-sheet border border-input px-3 py-2 text-base leading-relaxed placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
             />
           </div>

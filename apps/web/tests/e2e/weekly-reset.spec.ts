@@ -106,7 +106,10 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeVisible();
   await expect(page.getByText("14:30")).toBeVisible();
   await page.getByRole("button", { name: "Re-date Cleared chip inbox note" }).click();
-  await page.getByRole("menuitem", { name: "Clear (Inbox)" }).click();
+  await page
+    .getByRole("group", { name: "Date options" })
+    .getByRole("button", { name: "Clear (Inbox)" })
+    .click();
   await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeHidden();
 
   await openView(mainNav, "Inbox");

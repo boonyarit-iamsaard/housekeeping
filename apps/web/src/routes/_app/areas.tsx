@@ -79,7 +79,7 @@ function AreasPage() {
               setNewName(event.target.value);
               setCreateError(null);
             }}
-            placeholder="Add an area..."
+            placeholder="Add an area…"
             maxLength={100}
             className="border-0 bg-transparent px-2.5 outline-none"
           />
@@ -94,7 +94,7 @@ function AreasPage() {
             ) : (
               <>
                 <Plus className="size-4" />
-                Add area
+                Add
               </>
             )}
           </Button>
@@ -324,15 +324,6 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
           />
           <div className="flex gap-2">
             <Button
-              type="submit"
-              size="sm"
-              focusableWhenDisabled
-              disabled={isPending}
-              className={ROW_BUTTON}
-            >
-              {isPending ? "Saving…" : "Save"}
-            </Button>
-            <Button
               type="button"
               variant="ghost"
               size="sm"
@@ -341,6 +332,15 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
               className={ROW_BUTTON}
             >
               Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              focusableWhenDisabled
+              disabled={isPending}
+              className={ROW_BUTTON}
+            >
+              {isPending ? "Saving…" : "Save"}
             </Button>
           </div>
         </form>
@@ -357,17 +357,6 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
           <div className="flex shrink-0 gap-2">
             <Button
               type="button"
-              variant="destructive"
-              size="sm"
-              focusableWhenDisabled
-              disabled={isPending}
-              onClick={handleConfirmDelete}
-              className={ROW_BUTTON}
-            >
-              {isPending ? "Deleting…" : "Confirm delete"}
-            </Button>
-            <Button
-              type="button"
               variant="ghost"
               size="sm"
               autoFocus
@@ -377,6 +366,17 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
               className={ROW_BUTTON}
             >
               Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              focusableWhenDisabled
+              disabled={isPending}
+              onClick={handleConfirmDelete}
+              className={ROW_BUTTON}
+            >
+              {isPending ? "Deleting…" : "Confirm delete"}
             </Button>
           </div>
         </div>

@@ -193,9 +193,9 @@ test("stacked Escape dismisses only the topmost overlay across Future Log, detai
 
   // Open QuickDatePopover on top of inline month capture; Escape closes only the popover.
   await targetSection.getByRole("button", { name: "Re-date Stacked escape entry" }).click();
-  await expect(targetSection.getByRole("menu")).toBeVisible();
+  await expect(targetSection.getByRole("group", { name: "Date options" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(targetSection.getByRole("menu")).toBeHidden();
+  await expect(targetSection.getByRole("group", { name: "Date options" })).toBeHidden();
   await expect(targetSection.getByRole("button", { name: "Cancel" })).toBeVisible();
 
   // Next Escape closes the inline month capture itself.
