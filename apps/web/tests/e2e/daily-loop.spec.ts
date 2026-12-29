@@ -10,14 +10,16 @@ test("desktop daily loop: capture, Inbox badge, quick re-date, detail edit, Done
 
   // Inline capture in Today pre-fills today's date chip.
   const todayInput = page.getByLabel("Entry title");
-  await expect(page.getByRole("button", { name: "Clear default date" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Don't add to / })).toBeVisible();
   await todayInput.fill("Water plants");
   await todayInput.press("Enter");
   await expect(page.getByText("Water plants")).toBeVisible();
 
-  // Global capture defaults to Inbox and updates the live Inbox badge.
+  // Global capture on Today pre-fills Today; removing the date chip routes the entry to Inbox.
   await page.getByRole("button", { name: "New entry" }).click();
-  const dialog = page.getByRole("dialog", { name: "Capture entry" });
+  const dialog = page.getByRole("dialog", { name: "Add to Today" });
+  await dialog.getByRole("button", { name: /^Don't add to / }).click();
+  await expect(dialog.getByText("Adds to Inbox", { exact: true })).toBeVisible();
   await dialog.getByLabel("Entry title").fill("Read architecture notes");
   await dialog.getByLabel("Entry title").press("Enter");
   await expect(dialog).toBeHidden();
@@ -68,9 +70,11 @@ test("mobile daily loop: bottom bar badge, FAB capture, and detail bottom sheet"
   await page.setViewportSize({ width: 390, height: 844 });
   await signUpToToday(page, { prefix: "daily", name: "Daily Owner" });
 
-  // Floating + button captures to Inbox and updates the mobile bottom bar badge.
+  // Floating + button on Today pre-fills Today; removing its chip captures to Inbox.
   await page.getByRole("button", { name: "Capture entry" }).click();
-  const dialog = page.getByRole("dialog", { name: "Capture entry" });
+  const dialog = page.getByRole("dialog", { name: "Add to Today" });
+  await dialog.getByRole("button", { name: /^Don't add to / }).click();
+  await expect(dialog.getByText("Adds to Inbox", { exact: true })).toBeVisible();
   await dialog.getByLabel("Entry title").fill("Mobile inbox idea");
   await dialog.getByLabel("Entry title").press("Enter");
   await expect(dialog).toBeHidden();

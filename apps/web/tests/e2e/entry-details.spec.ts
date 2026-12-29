@@ -222,7 +222,8 @@ test("open entry lives in the page address, survives refresh, loads off-list ent
   await expect(page.getByText("Today task")).toBeVisible();
 
   await page.getByRole("button", { name: "New entry" }).click();
-  const capture = page.getByRole("dialog", { name: "Capture entry" });
+  const capture = page.getByRole("dialog", { name: "Add to Today" });
+  await capture.getByRole("button", { name: /^Don't add to / }).click();
   await capture.getByLabel("Entry title").fill("Inbox secret");
   await capture.getByLabel("Entry title").press("Enter");
   await expect(capture).toBeHidden();

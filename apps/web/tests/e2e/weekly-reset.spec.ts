@@ -47,7 +47,7 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   await expect(page.getByLabel("Entry title")).toHaveCount(0);
 
   await page.getByRole("button", { name: "New entry" }).click();
-  const captureDialog = page.getByRole("dialog", { name: "Capture entry" });
+  const captureDialog = page.getByRole("dialog", { name: "Add to Inbox" });
   await captureDialog.getByLabel("Entry title").fill("Global capture from stale");
   await captureDialog.getByLabel("Entry title").press("Enter");
   await expect(captureDialog).toBeHidden();
@@ -69,13 +69,13 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
 
   // Waiting view: clearable Waiting default chip.
   await openView(mainNav, "Waiting");
-  await expect(page.getByRole("button", { name: "Clear default status" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Don't add to Waiting" })).toBeVisible();
   await page.getByLabel("Entry title").fill("Await landlord reply");
   await page.getByLabel("Entry title").press("Enter");
   await expect(page.getByText("Await landlord reply")).toBeVisible();
 
   // Clearing the Waiting chip routes the next capture to Inbox.
-  await page.getByRole("button", { name: "Clear default status" }).click();
+  await page.getByRole("button", { name: "Don't add to Waiting" }).click();
   await page.getByLabel("Entry title").fill("Cleared chip inbox note");
   await page.getByLabel("Entry title").press("Enter");
   await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeHidden();
@@ -83,7 +83,7 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
 
   // Someday view: clearable Someday default chip.
   await openView(mainNav, "Someday");
-  await expect(page.getByRole("button", { name: "Clear default status" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Don't add to Someday" })).toBeVisible();
   await page.getByLabel("Entry title").fill("Learn woodworking");
   await page.getByLabel("Entry title").press("Enter");
   await expect(page.getByText("Learn woodworking")).toBeVisible();
