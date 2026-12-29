@@ -53,11 +53,7 @@ export function EntryTable({
       <BulkActions {...bulkActions} />
       <div className="@container mx-3 mt-3 lg:mx-6">
         <div className="surface-sheet rounded-xl border">
-          {/* The scroll margin keeps a focused control clear of the sticky bulk actions. */}
-          <table
-            aria-label={label}
-            className="w-full table-fixed text-left text-sm [&_:is(button,input)]:scroll-mt-14"
-          >
+          <table aria-label={label} className="w-full table-fixed text-left text-sm">
             <thead className="border-b text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="w-10 rounded-tl-xl @4xl:w-12">

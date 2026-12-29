@@ -66,9 +66,8 @@ themes. The images in `public/icons` are drawn from `public/favicon.svg`; change
 - **Stale count, dark.** Was `#f9d3d8`. It uses `destructive`, so late things share one red
   and no extra token is needed.
 - **Start of Today's folders.** The pictures start the first folder at 203px on phones and
-  176px on desktop. The app starts it about 65px and 110px lower, because it also has the
-  date chip, the filters and, on desktop, the bulk actions bar. The chip and the filters
-  share one line to keep that small.
+  176px on desktop. The app starts it about 65px lower, because it also has the date chip
+  and the filters. The chip and the filters share one line to keep that small.
 
 ## Typography
 
@@ -118,7 +117,8 @@ the selection checkboxes, so they never move the bullets.
 ## Elevation & Depth
 
 Surfaces differ by color, not shadow. Only things that float have a shadow: sheets,
-dialogs, popovers, the undo message and the phone's add button. `surface-detail` and
+dialogs, popovers, the bulk actions bar, the undo message and the phone's add button.
+`surface-detail` and
 `surface-sheet` also redefine `background` for everything inside them, so rows and sticky
 bars match the surface they sit on.
 
@@ -247,14 +247,19 @@ Chips and counts are fully round.
   raised `surface-sheet` container (`rounded-xl`, `border`, inset `12px` on phones and
   below `1024px`, `24px` from `1024px` up). Outer containers never use `overflow-hidden`
   so focus rings and 44px bullet hit areas are not clipped; first and last rows carry the
-  rounded corners instead. Desktop keeps the sticky `BulkActions` bar (`border-b`) with a
-  divider before `Set date` and exact `Done`, `Waiting`, `Someday`, `Dropped`, and
-  `Set date` labels, on one line; their icons show from a 600px bar. Closed entries use
-  `muted-foreground` and strikethrough rather than opacity. An open entry has the
-  `selected` fill and a bold title; a checked one has the fill alone. Stale age renders
-  as a soft `folder-overdue` pill (`Stale (Nd)`) so it stays distinct from red urgent
-  `Deadline`s. Loading reserves the `BulkActions` height on desktop with a sheet-shaped
-  skeleton (`role="status"`). Empty states show a bold heading and a muted hint. Errors
+  rounded corners instead. While at least one entry is selected on desktop, `BulkActions`
+  floats at the bottom of the window over the list column (`surface-sheet`, `rounded-xl`,
+  `border`, shadow, `sheet-enter`), with a divider before `Set date` and exact `Done`,
+  `Waiting`, `Someday`, `Dropped`, and `Set date` labels, on one line; their icons show from
+  a 600px bar. On Today it holds select-all; tables keep theirs in the header. With nothing
+  selected, no bar shows and no space is reserved for it, including in loading skeletons.
+  The undo message stacks above the bar, and the list and `scroll-padding-block` keep
+  bottom clearance while the bar is open so the last rows and focused controls stay clear
+  of it. Closed entries use `muted-foreground` and strikethrough rather than opacity. An
+  open entry has the `selected` fill and a bold title; a checked one has the fill alone.
+  Stale age renders as a soft `folder-overdue` pill (`Stale (Nd)`) so it stays distinct from
+  red urgent `Deadline`s. Loading shows a sheet-shaped skeleton (`role="status"`). Empty
+  states show a bold heading and a muted hint. Errors
   use an inline `Alert` (`role="alert"`) with a leading warning icon that names what
   could not load, never raw server text, with `Retry`. Today, Areas, and Calendar use
   the same one. After `Retry` the focus stays where the error was. Pagination errors

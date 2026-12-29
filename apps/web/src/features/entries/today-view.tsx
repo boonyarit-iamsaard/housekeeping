@@ -100,7 +100,7 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
           {isDesktop && rows.length > 0 ? (
             <BulkActions {...bulkActions} selectAll={<SelectAllCheckbox {...selectAll} />} />
           ) : null}
-          <div className="@container space-y-3 px-3 py-3 md:px-6 [&_:is(button,input)]:scroll-mt-14">
+          <div className="@container space-y-3 px-3 py-3 md:px-6">
             {TODAY_FOLDERS.map((folder) => {
               const folderEntries = entries.filter(
                 (entry) => getTodayFolder({ ...entry, today }) === folder,
@@ -203,8 +203,6 @@ function TodaySkeleton() {
   return (
     <div>
       <output className="sr-only">Loading today's entries</output>
-      {/* The room that the bulk actions bar will take. */}
-      <div className="h-12.25 border-b max-md:hidden" />
       <div className="px-3 py-3 md:px-6">
         <div className="h-6.5 w-1/3 rounded-t-lg bg-muted md:w-1/4" />
         <div className="rounded-xl rounded-tl-none bg-muted p-1.25">

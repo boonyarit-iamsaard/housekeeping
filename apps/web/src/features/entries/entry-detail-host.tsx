@@ -225,6 +225,7 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
       {isDocked && entryId !== undefined ? (
         <aside
           aria-label="Entry details"
+          data-entry-detail-docked=""
           className="sticky top-0 flex h-dvh w-96 shrink-0 flex-col overflow-hidden border-l surface-detail"
         >
           {renderContent()}

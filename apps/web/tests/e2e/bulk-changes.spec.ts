@@ -29,11 +29,12 @@ test("a mixed-status bulk change works by keyboard, and one Undo restores each e
   await page.goto("/all");
 
   const bar = bulkActions(page);
-  await expect(bar.getByRole("button")).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
   for (const title of ["Call bank", "Await parcel", "Loose idea"]) {
     await selectBox(page, title).focus();
     await page.keyboard.press("Space");
   }
+  await expect(bar).toBeVisible();
   await expect(bar.locator("[aria-live]")).toHaveText("3 selected");
   await expect(bar.getByRole("button")).toHaveText([
     "Done",
@@ -99,6 +100,8 @@ test("a bulk Date change takes a day or a month, and Undo brings back Date and T
   const toast = page.getByRole("status");
   const setDate = bar.getByRole("button", { name: "Set date of selected entries" });
 
+  await expect(bar).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Select Call bank" }).check();
   await page.getByRole("checkbox", { name: "Select all loaded entries" }).check();
   await expect(bar).toContainText("2 selected");
   await setDate.click();
@@ -115,6 +118,7 @@ test("a bulk Date change takes a day or a month, and Undo brings back Date and T
   await expect(toast).toContainText('Updated date for "Dentist"');
   await expect(list.getByText("1 day overdue")).toHaveCount(2);
 
+  await page.getByRole("checkbox", { name: "Select Dentist" }).check();
   await page.getByRole("checkbox", { name: "Select all loaded entries" }).check();
   await setDate.click();
   await bar.getByRole("button", { name: "Month", exact: true }).click();
@@ -209,7 +213,7 @@ test("a new filter, sort or view clears the selection, and phones and Future Log
 
   for (const path of ["today", "waiting", "someday", "stale"]) {
     await page.goto(`/${path}`);
-    await expect(page.getByRole("checkbox")).toHaveCount(path === "today" ? 2 : 0);
+    await expect(page.getByRole("checkbox")).toHaveCount(path === "today" ? 1 : 0);
   }
   await page.goto("/future-log");
   await expect(page.getByText("Second", { exact: true })).toBeVisible();
@@ -253,4 +257,47 @@ test("selection covers loaded rows only and stops at 500", async ({ page }) => {
     timeout: 15_000,
   });
   await expect(rows).toHaveText(["Entry 502", "Entry 2"]);
+});
+
+test("the undo message stacks above the floating bulk bar and last rows scroll clear", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await signUpToToday(page, { prefix: "bulk-stack", name: "Bulk Stack Owner" });
+  await seedEntries(
+    page,
+    Array.from({ length: 24 }, (_, index) => ({ title: `Row ${index + 1}` })),
+  );
+  await page.goto("/inbox");
+
+  const bar = bulkActions(page);
+  await expect(bar).toHaveCount(0);
+
+  // Trigger an undo message, then select another row so both float at once.
+  const firstRow = row(page, "Row 24");
+  await firstRow.hover();
+  await firstRow.getByRole("button", { name: "Mark Row 24 done" }).click();
+  const toast = page.getByRole("status");
+  await expect(toast).toContainText('Marked "Row 24" done');
+
+  await selectBox(page, "Row 23").check();
+  await expect(bar).toBeVisible();
+
+  const barBox = await bar.boundingBox();
+  const toastBox = await toast.boundingBox();
+  if (barBox === null || toastBox === null) {
+    throw new Error("Both floating bars should be visible");
+  }
+  expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(barBox.y);
+
+  // The last row can be scrolled completely above the floating bar.
+  const lastRow = row(page, "Row 1");
+  await lastRow.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const lastRowBox = await lastRow.boundingBox();
+  const barBoxAfterScroll = await bar.boundingBox();
+  if (lastRowBox === null || barBoxAfterScroll === null) {
+    throw new Error("Last row and bulk bar should be visible");
+  }
+  expect(lastRowBox.y + lastRowBox.height).toBeLessThanOrEqual(barBoxAfterScroll.y);
 });
