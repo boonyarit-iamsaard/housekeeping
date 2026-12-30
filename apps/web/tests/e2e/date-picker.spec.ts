@@ -6,9 +6,9 @@ function picker(page: Page) {
   return page.getByRole("dialog", { name: /^Choose a/ });
 }
 
-for (const { layout, width, role } of [
-  { layout: "docked pane", width: 1280, role: "complementary" },
-  { layout: "phone sheet", width: 390, role: "dialog" },
+for (const { layout, width } of [
+  { layout: "desktop drawer", width: 1280 },
+  { layout: "phone sheet", width: 390 },
 ] as const) {
   test(`a day, a month, and a Deadline are picked and saved in the ${layout}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -17,7 +17,7 @@ for (const { layout, width, role } of [
     await seedEntries(page, [{ title: "Renew visa" }]);
     await page.goto("/inbox");
     const entry = page.getByText("Renew visa", { exact: true });
-    const detail = page.getByRole(role, { name: "Entry details" });
+    const detail = page.getByRole("dialog", { name: "Entry details" });
     const date = detail.getByRole("button", { name: /^Date:/ });
     const deadline = detail.getByRole("button", { name: /^Deadline:/ });
 
@@ -83,10 +83,7 @@ for (const { layout, width, role } of [
   });
 }
 
-for (const { width, role } of [
-  { width: 1280, role: "complementary" },
-  { width: 390, role: "dialog" },
-] as const) {
+for (const width of [1280, 390] as const) {
   test(`Escape, an outside press, and the keyboard act on the picker alone at ${width}px`, async ({
     page,
   }) => {
@@ -96,7 +93,7 @@ for (const { width, role } of [
     await seedEntries(page, [{ title: "Water plants", date: "2026-04-29" }]);
     await page.goto("/all");
     await page.getByText("Water plants", { exact: true }).click();
-    const detail = page.getByRole(role, { name: "Entry details" });
+    const detail = page.getByRole("dialog", { name: "Entry details" });
     const date = detail.getByRole("button", { name: /^Date:/ });
     await detail.getByLabel("Title").fill("Water the plants");
 
@@ -199,9 +196,9 @@ test("Calendar Month and Year dropdowns isolate Escape and outside clicks and le
   await page.goto("/all");
   await expect(page.locator("select")).toHaveCount(0);
 
-  // 1. Desktop DatePicker popover inside docked Entry details.
+  // 1. Desktop DatePicker popover inside Entry details drawer.
   await page.getByText("Book dentist", { exact: true }).click();
-  const detail = page.getByRole("complementary", { name: "Entry details" });
+  const detail = page.getByRole("dialog", { name: "Entry details" });
   await detail.getByRole("button", { name: /^Date:/ }).click();
   const datePopover = picker(page);
   await expect(datePopover).toBeVisible();

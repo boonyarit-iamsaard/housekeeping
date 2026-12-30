@@ -171,23 +171,6 @@ test("filters live in the address, and invalid values fall back to defaults", as
   await expect(allTitles).toHaveText(["Milk", "Report 2026"]);
 });
 
-test("sorting behind open details keeps an unsaved edit", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await signUpToToday(page, { prefix: "table", name: "Table Owner" });
-  await seedEntries(page, [{ title: "First" }, { title: "Second" }]);
-  await page.goto("/inbox");
-
-  await page.getByText("First").click();
-  const docked = page.getByRole("complementary", { name: "Entry details" });
-  await docked.getByLabel("Title").fill("First, edited");
-  await chooseOption(page.getByLabel("Sort entries"), "Title (A–Z)");
-  await expect(titlesIn(page, "Inbox entries")).toHaveText(["First", "Second"]);
-  await expect(docked.getByLabel("Title")).toHaveValue("First, edited");
-
-  await page.getByText("Second").click();
-  await expect(page.getByRole("dialog", { name: "Unsaved changes" })).toBeVisible();
-});
-
 test("row actions appear on hover and on keyboard focus", async ({ page }) => {
   await signUpToToday(page, { prefix: "table", name: "Table Owner" });
   await seedEntries(page, [
@@ -374,17 +357,16 @@ test("narrow tables show details under Title and a Sort select beside select-all
   await expect(page.getByLabel("Sort entries")).toHaveCount(0);
   await expect(page.getByText("Recently updated first.")).toBeVisible();
 
-  // Desktop (1280px) with Entry details docked: container drops below 896px.
+  // Desktop (1280px) with Entry details open in the modal drawer: the table keeps its full width.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/inbox");
   await expect(page.getByRole("columnheader", { name: "Area" })).toBeVisible();
   await expect(page.getByLabel("Sort entries")).toBeHidden();
 
   await page.getByText("Alpha").click();
-  await expect(page.getByRole("complementary", { name: "Entry details" })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Area" })).toBeHidden();
-  await expect(page.getByLabel("Sort entries")).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: "Alpha" })).toContainText("Deadline Dec 1");
+  await expect(page.getByRole("dialog", { name: "Entry details" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Area" })).toBeVisible();
+  await expect(page.getByLabel("Sort entries")).toBeHidden();
 
   // Phones have no sorting controls.
   await page.setViewportSize({ width: 390, height: 844 });

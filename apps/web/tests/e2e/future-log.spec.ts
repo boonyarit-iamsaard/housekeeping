@@ -63,7 +63,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await targetSection.getByLabel("Entry title").press("Enter");
   await expect(targetSection.getByText("First of month review")).toBeVisible();
   await targetSection.getByText("First of month review").click();
-  let detail = page.getByRole("complementary", { name: "Entry details" });
+  let detail = page.getByRole("dialog", { name: "Entry details" });
   await detail.getByRole("button", { name: "Day", exact: true }).click();
   await chooseDate(detail.getByRole("button", { name: /^Date:/ }), `${targetMonth}-01`);
   await detail.getByRole("button", { name: "Save" }).click();
@@ -73,7 +73,7 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
   await targetSection.getByLabel("Entry title").press("Enter");
   await expect(targetSection.getByText("Mid-month dentist")).toBeVisible();
   await targetSection.getByText("Mid-month dentist").click();
-  detail = page.getByRole("complementary", { name: "Entry details" });
+  detail = page.getByRole("dialog", { name: "Entry details" });
   await detail.getByRole("button", { name: "Day", exact: true }).click();
   await chooseDate(detail.getByRole("button", { name: /^Date:/ }), `${targetMonth}-15`);
   await detail.getByRole("button", { name: "Save" }).click();
@@ -102,13 +102,16 @@ test("future log: 12-month horizon, inline month capture, ordering, year jump, a
 
   await openView(mainNav, "Inbox");
   await page.getByText("Sabbatical planning").click();
-  detail = page.getByRole("complementary", { name: "Entry details" });
+  detail = page.getByRole("dialog", { name: "Entry details" });
   await detail.getByRole("button", { name: "Month", exact: true }).click();
   await chooseDate(detail.getByRole("button", { name: /^Date:/ }), futureYearMonth);
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(
     page.getByRole("table", { name: "Inbox entries" }).getByText("Sabbatical planning"),
   ).toBeHidden();
+  await expect(detail.getByLabel("Title")).toHaveValue("Cleared future chip note");
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
 
   // Return to Future Log and jump to the future year section.
   await openView(mainNav, "Future Log");
@@ -200,7 +203,7 @@ test("stacked Escape dismisses only the topmost overlay across Future Log, detai
 
   // Open Entry detail sheet on top of inline month capture; Escape closes only the detail sheet.
   await targetSection.getByText("Stacked escape entry").click();
-  const detail = page.getByRole("complementary", { name: "Entry details" });
+  const detail = page.getByRole("dialog", { name: "Entry details" });
   await expect(detail).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(detail).toBeHidden();

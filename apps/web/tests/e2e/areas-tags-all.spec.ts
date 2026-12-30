@@ -44,7 +44,7 @@ test("areas management: Personal protected, create/duplicate/rename, and delete 
     await expect(page.getByText(title)).toBeVisible();
 
     await page.getByText(title).click();
-    const detail = page.getByRole("complementary", { name: "Entry details" });
+    const detail = page.getByRole("dialog", { name: "Entry details" });
     await chooseOption(detail.getByLabel("Area"), "Fitness");
     await detail.getByRole("button", { name: "Save" }).click();
     await expect(detail).toBeHidden();
@@ -238,7 +238,7 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
 
   // Create inline tag "errands" on first entry.
   await page.getByText("Buy groceries").click();
-  let detail = page.getByRole("complementary", { name: "Entry details" });
+  let detail = page.getByRole("dialog", { name: "Entry details" });
   await detail.getByLabel("Add tag").fill("errands");
   await detail.getByLabel("Add tag").press("Enter");
   await expect(detail.getByRole("button", { name: "Remove tag errands" })).toBeVisible();
@@ -250,7 +250,7 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
 
   // Assign second entry to Work, reuse "errands" via autocomplete, and add new tag "urgent".
   await page.getByText("Send quarterly report").click();
-  detail = page.getByRole("complementary", { name: "Entry details" });
+  detail = page.getByRole("dialog", { name: "Entry details" });
   await chooseOption(detail.getByLabel("Area"), "Work");
   await detail.getByLabel("Add tag").click();
   await detail.getByRole("option", { name: "#errands" }).click();

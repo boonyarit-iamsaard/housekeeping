@@ -19,9 +19,7 @@ async function createStaleEntry(page: Page, title: string) {
   await expect(page.getByText(title)).toBeVisible();
 
   await page.getByText(title).click();
-  const detail = page
-    .getByRole("complementary", { name: "Entry details" })
-    .or(page.getByRole("dialog", { name: "Entry details" }));
+  const detail = page.getByRole("dialog", { name: "Entry details" });
   await expect(detail).toBeVisible();
   await chooseDate(detail.getByRole("button", { name: /^Date:/ }), tenDaysAgo);
   await detail.getByRole("button", { name: "Save" }).click();
@@ -238,9 +236,7 @@ test("date and time precision transitions match between quick date popover and d
 
   // EntryDetailSheet: month -> day preserves the chosen non-current month as YYYY-MM-01.
   await page.getByText("Plan quarterly review", { exact: true }).click();
-  const detail = page
-    .getByRole("complementary", { name: "Entry details" })
-    .or(page.getByRole("dialog", { name: "Entry details" }));
+  const detail = page.getByRole("dialog", { name: "Entry details" });
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate(nextMonth));
   await detail.getByRole("button", { name: "Day", exact: true }).click();
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(
@@ -285,7 +281,7 @@ test("desktop review opens the next entry on removal, keeps Undo, replaces histo
   await table.getByRole("button", { name: /^Title/ }).click();
   await expect(table.locator("tbody tr").first()).toContainText("Review alpha");
 
-  const detail = page.getByRole("complementary", { name: "Entry details" });
+  const detail = page.getByRole("dialog", { name: "Entry details" });
 
   // Typo fix keeps the entry in Inbox, so details closes as usual.
   await table.getByText("Review alpha", { exact: true }).click();

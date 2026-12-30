@@ -144,7 +144,7 @@ export function CalendarWeekView({
 
   return (
     <div className="@container min-h-0 flex-1 px-3 py-3 md:px-6">
-      {/* The month lists sit beside the days, or above them when docked details take the width. */}
+      {/* The month lists sit beside the days, or above them when the board is narrow. */}
       <div className="surface-sheet flex h-full flex-col rounded-xl border @4xl:flex-row">
         <div className="flex max-h-44 shrink-0 gap-4 overflow-y-auto rounded-t-xl border-b bg-card p-3 @4xl:max-h-none @4xl:w-52 @4xl:flex-col @4xl:rounded-l-xl @4xl:rounded-tr-none @4xl:border-b-0 @4xl:border-r">
           {[...organized.byMonth].map(([month, entries]) => {

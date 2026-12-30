@@ -41,7 +41,7 @@ test("desktop daily loop: capture, Inbox badge, quick re-date, detail edit, Done
   await openView(mainNav, "Today");
   await page.getByText("Read architecture notes", { exact: true }).click();
 
-  const detail = page.getByRole("complementary", { name: "Entry details" });
+  const detail = page.getByRole("dialog", { name: "Entry details" });
   await expect(detail).toBeVisible();
   await detail.getByLabel("Title").fill("Read BuJo notes");
   await detail.getByLabel("Body").fill("Key ideas for v1.");
@@ -99,7 +99,7 @@ test("detail sheet reflects live query updates for the selected entry", async ({
   await expect(page.getByText("Original title")).toBeVisible();
 
   await page.getByText("Original title").click();
-  const detail = page.getByRole("complementary", { name: "Entry details" });
+  const detail = page.getByRole("dialog", { name: "Entry details" });
   await expect(detail.getByLabel("Title")).toHaveValue("Original title");
 
   await page.evaluate(async (apiOrigin) => {

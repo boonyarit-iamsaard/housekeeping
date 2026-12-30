@@ -85,7 +85,7 @@ export function BulkActions({
   return (
     <div ref={anchorRef} tabIndex={-1} className="outline-none">
       {hasSelection ? (
-        <div className="pointer-events-none fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-0 right-0 z-20 flex justify-center px-6 md:left-52 xl:right-[var(--detail-panel-offset,0px)]">
+        <div className="pointer-events-none fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-0 right-0 z-20 flex justify-center px-6 md:left-52">
           <fieldset
             ref={barRef}
             aria-label="Bulk actions"
