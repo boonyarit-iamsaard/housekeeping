@@ -143,6 +143,198 @@ function DayAppearanceSections({
   );
 }
 
+interface CalendarDayCellEntriesProps {
+  date: string;
+  visibleFixed: readonly CalendarDayAppearance<Entry>[];
+  visiblePlanned: readonly CalendarDayAppearance<Entry>[];
+  hiddenCount: number;
+  today: string;
+  openEntryId: string | undefined;
+  onOpenEntry: (id: string) => void;
+  onExpandDay: (date: string) => void;
+}
+
+function CalendarDayCellEntries({
+  date,
+  visibleFixed,
+  visiblePlanned,
+  hiddenCount,
+  today,
+  openEntryId,
+  onOpenEntry,
+  onExpandDay,
+}: Readonly<CalendarDayCellEntriesProps>) {
+  return (
+    <div className="@container hidden space-y-1 pt-1 md:block">
+      {visibleFixed.length > 0 ? (
+        <ul aria-label={`${date} Fixed`} className="space-y-0.5">
+          {visibleFixed.map((item) => (
+            <li key={`${item.entry.id}-${item.isDeadline ? "deadline" : "date"}`}>
+              <CalendarEntryButton
+                appearance={item}
+                today={today}
+                selected={item.entry.id === openEntryId}
+                variant="cell"
+                onSelect={() => onOpenEntry(item.entry.id)}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {visibleFixed.length > 0 && visiblePlanned.length > 0 ? (
+        <div className="border-t border-dashed border-border" />
+      ) : null}
+
+      {visiblePlanned.length > 0 ? (
+        <ul aria-label={`${date} Planned`} className="space-y-0.5">
+          {visiblePlanned.map((item) => (
+            <li key={`${item.entry.id}-planned`}>
+              <CalendarEntryButton
+                appearance={item}
+                today={today}
+                selected={item.entry.id === openEntryId}
+                variant="cell"
+                onSelect={() => onOpenEntry(item.entry.id)}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {hiddenCount > 0 ? (
+        <button
+          type="button"
+          onClick={() => onExpandDay(date)}
+          className="w-full rounded px-1.5 py-0.5 text-left text-xs font-bold text-primary hover:bg-muted"
+        >
+          +{hiddenCount} more
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+interface CalendarDayCellProps {
+  date: string;
+  index: number;
+  dayCount: number;
+  month: string;
+  today: string;
+  selectedDay: string;
+  isDesktop: boolean;
+  bucket: CalendarDayBucket<Entry>;
+  openEntryId: string | undefined;
+  onSelectDay: (day: string) => void;
+  onAddEntry: (date: string) => void;
+  onOpenEntry: (id: string) => void;
+  onExpandDay: (date: string) => void;
+}
+
+function CalendarDayCell({
+  date,
+  index,
+  dayCount,
+  month,
+  today,
+  selectedDay,
+  isDesktop,
+  bucket,
+  openEntryId,
+  onSelectDay,
+  onAddEntry,
+  onOpenEntry,
+  onExpandDay,
+}: Readonly<CalendarDayCellProps>) {
+  const allAppearances: CalendarDayAppearance<Entry>[] = [...bucket.fixed, ...bucket.planned];
+  const visibleAppearances = allAppearances.slice(0, MAX_CELL_ENTRIES);
+  const visibleFixed = visibleAppearances.filter((item) => item.kind === "fixed");
+  const visiblePlanned = visibleAppearances.filter((item) => item.kind === "planned");
+  const hiddenCount = Math.max(0, allAppearances.length - MAX_CELL_ENTRIES);
+  const outside = !date.startsWith(month);
+  const isToday = date === today;
+  const isSelected = date === selectedDay;
+  const isLastRow = index >= dayCount - 7;
+  const activeDeadlineCount = bucket.fixed.filter(
+    (item) => item.isDeadline && !isClosedEntryStatus(item.entry.status),
+  ).length;
+  const hasActiveDeadline = activeDeadlineCount > 0;
+  const hasOtherEntry =
+    bucket.planned.length > 0 ||
+    bucket.fixed.some((item) => !item.isDeadline || isClosedEntryStatus(item.entry.status));
+  const dayLabel = formatCalendarDayLabel({
+    dateHeading: formatFullDayHeading(date),
+    entryCount: allAppearances.length,
+    activeDeadlineCount,
+  });
+  const dayNumberClassName = cn("flex items-center justify-center rounded-full font-bold", {
+    "size-6 text-xs": isDesktop,
+    "size-8 text-sm": !isDesktop,
+    "text-muted-foreground": outside && !isToday && !isSelected,
+    tint: isSelected && !isToday,
+    "bg-primary text-primary-foreground": isToday,
+  });
+
+  return (
+    <div
+      data-calendar-day={date}
+      className={cn(
+        "group relative min-w-0 md:min-h-28 md:border-b md:border-r md:p-1 lg:p-1.5 md:nth-[7n]:border-r-0",
+        {
+          "md:border-b-0": isLastRow,
+          "md:rounded-bl-xl": index === dayCount - 7,
+          "md:rounded-br-xl": index === dayCount - 1,
+          "md:bg-muted/50 md:dark:bg-card": outside,
+        },
+      )}
+    >
+      {/* Interactive button on phone; static header on desktop so there are no dead focus stops. */}
+      {isDesktop ? (
+        <div
+          aria-label={dayLabel}
+          aria-current={isToday ? "date" : undefined}
+          className="flex flex-col items-start gap-0.5"
+        >
+          <span className={dayNumberClassName}>{Number(date.slice(8))}</span>
+        </div>
+      ) : (
+        <button
+          type="button"
+          aria-label={dayLabel}
+          aria-pressed={isSelected}
+          aria-current={isToday ? "date" : undefined}
+          onClick={() => onSelectDay(date)}
+          className="flex h-12 w-full flex-col items-center justify-center gap-0.5"
+        >
+          <span className={dayNumberClassName}>{Number(date.slice(8))}</span>
+          <span className="flex h-1.5 items-center gap-0.5">
+            {hasActiveDeadline ? <span className="size-1.5 rounded-full bg-destructive" /> : null}
+            {hasOtherEntry ? <span className="size-1.5 rounded-full bg-primary" /> : null}
+          </span>
+        </button>
+      )}
+
+      {/* Shown on hover or focus so busy months stay calm; touch screens always see it. */}
+      <CalendarAddButton
+        date={date}
+        onAdd={onAddEntry}
+        className="absolute right-1 top-1 hidden opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 md:inline-flex"
+      />
+
+      <CalendarDayCellEntries
+        date={date}
+        visibleFixed={visibleFixed}
+        visiblePlanned={visiblePlanned}
+        hiddenCount={hiddenCount}
+        today={today}
+        openEntryId={openEntryId}
+        onOpenEntry={onOpenEntry}
+        onExpandDay={onExpandDay}
+      />
+    </div>
+  );
+}
+
 export function CalendarMonthView({
   month,
   today,
@@ -191,151 +383,24 @@ export function CalendarMonthView({
         </div>
 
         <div className="grid grid-cols-7 md:flex-1 lg:auto-rows-fr">
-          {gridDays.map((date, index) => {
-            const bucket = byDay.get(date) ?? { fixed: [], planned: [] };
-            const allAppearances: CalendarDayAppearance<Entry>[] = [
-              ...bucket.fixed,
-              ...bucket.planned,
-            ];
-            const visibleAppearances = allAppearances.slice(0, MAX_CELL_ENTRIES);
-            const visibleFixed = visibleAppearances.filter((item) => item.kind === "fixed");
-            const visiblePlanned = visibleAppearances.filter((item) => item.kind === "planned");
-            const hiddenCount = Math.max(0, allAppearances.length - MAX_CELL_ENTRIES);
-            const outside = !date.startsWith(month);
-            const isToday = date === today;
-            const isSelected = date === selectedDay;
-            const isLastRow = index >= gridDays.length - 7;
-            const activeDeadlineCount = bucket.fixed.filter(
-              (item) => item.isDeadline && !isClosedEntryStatus(item.entry.status),
-            ).length;
-            const hasActiveDeadline = activeDeadlineCount > 0;
-            const hasOtherEntry =
-              bucket.planned.length > 0 ||
-              bucket.fixed.some(
-                (item) => !item.isDeadline || isClosedEntryStatus(item.entry.status),
-              );
-            const dayLabel = formatCalendarDayLabel({
-              dateHeading: formatFullDayHeading(date),
-              entryCount: allAppearances.length,
-              activeDeadlineCount,
-            });
-
-            return (
-              <div
-                key={date}
-                data-calendar-day={date}
-                className={cn(
-                  "group relative min-w-0 md:min-h-28 md:border-b md:border-r md:p-1 lg:p-1.5 md:[&:nth-child(7n)]:border-r-0",
-                  isLastRow && "md:border-b-0",
-                  isLastRow && index === gridDays.length - 7 && "md:rounded-bl-xl",
-                  isLastRow && index === gridDays.length - 1 && "md:rounded-br-xl",
-                  outside && "md:bg-muted/50 md:dark:bg-card",
-                )}
-              >
-                {/* Interactive button on phone; static header on desktop so there are no dead focus stops. */}
-                {isDesktop ? (
-                  <div
-                    aria-label={dayLabel}
-                    aria-current={isToday ? "date" : undefined}
-                    className="flex flex-col items-start gap-0.5"
-                  >
-                    <span
-                      className={cn(
-                        "flex size-6 items-center justify-center rounded-full text-xs font-bold",
-                        outside && !isToday && !isSelected && "text-muted-foreground",
-                        isSelected && !isToday && "tint",
-                        isToday && "bg-primary text-primary-foreground",
-                      )}
-                    >
-                      {Number(date.slice(8))}
-                    </span>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    aria-label={dayLabel}
-                    aria-pressed={isSelected}
-                    aria-current={isToday ? "date" : undefined}
-                    onClick={() => onSelectDay(date)}
-                    className="flex h-12 w-full flex-col items-center justify-center gap-0.5"
-                  >
-                    <span
-                      className={cn(
-                        "flex size-8 items-center justify-center rounded-full text-sm font-bold",
-                        outside && !isToday && !isSelected && "text-muted-foreground",
-                        isSelected && !isToday && "tint",
-                        isToday && "bg-primary text-primary-foreground",
-                      )}
-                    >
-                      {Number(date.slice(8))}
-                    </span>
-                    <span className="flex h-1.5 items-center gap-0.5">
-                      {hasActiveDeadline ? (
-                        <span className="size-1.5 rounded-full bg-destructive" />
-                      ) : null}
-                      {hasOtherEntry ? <span className="size-1.5 rounded-full bg-primary" /> : null}
-                    </span>
-                  </button>
-                )}
-
-                {/* Shown on hover or focus so busy months stay calm; touch screens always see it. */}
-                <CalendarAddButton
-                  date={date}
-                  onAdd={onAddEntry}
-                  className="absolute right-1 top-1 hidden opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 md:inline-flex"
-                />
-
-                {/* Desktop cell entries (Fixed separated from Planned) */}
-                <div className="@container hidden space-y-1 pt-1 md:block">
-                  {visibleFixed.length > 0 ? (
-                    <ul aria-label={`${date} Fixed`} className="space-y-0.5">
-                      {visibleFixed.map((item) => (
-                        <li key={`${item.entry.id}-${item.isDeadline ? "deadline" : "date"}`}>
-                          <CalendarEntryButton
-                            appearance={item}
-                            today={today}
-                            selected={item.entry.id === openEntryId}
-                            variant="cell"
-                            onSelect={() => onOpenEntry(item.entry.id)}
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-
-                  {visibleFixed.length > 0 && visiblePlanned.length > 0 ? (
-                    <div className="border-t border-dashed border-border" />
-                  ) : null}
-
-                  {visiblePlanned.length > 0 ? (
-                    <ul aria-label={`${date} Planned`} className="space-y-0.5">
-                      {visiblePlanned.map((item) => (
-                        <li key={`${item.entry.id}-planned`}>
-                          <CalendarEntryButton
-                            appearance={item}
-                            today={today}
-                            selected={item.entry.id === openEntryId}
-                            variant="cell"
-                            onSelect={() => onOpenEntry(item.entry.id)}
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-
-                  {hiddenCount > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setExpandedDay(date)}
-                      className="w-full rounded px-1.5 py-0.5 text-left text-xs font-bold text-primary hover:bg-muted"
-                    >
-                      +{hiddenCount} more
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            );
-          })}
+          {gridDays.map((date, index) => (
+            <CalendarDayCell
+              key={date}
+              date={date}
+              index={index}
+              dayCount={gridDays.length}
+              month={month}
+              today={today}
+              selectedDay={selectedDay}
+              isDesktop={isDesktop}
+              bucket={byDay.get(date) ?? { fixed: [], planned: [] }}
+              openEntryId={openEntryId}
+              onSelectDay={onSelectDay}
+              onAddEntry={onAddEntry}
+              onOpenEntry={onOpenEntry}
+              onExpandDay={setExpandedDay}
+            />
+          ))}
         </div>
 
         <ul

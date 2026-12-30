@@ -16,7 +16,7 @@ import { useLocalToday } from "./use-local-today";
 import { useOpenEntry } from "./use-open-entry";
 import { ClearFiltersButton, ViewFilters } from "./view-filters";
 import type { ViewFilterSearch } from "./view-search";
-import { ListEmpty, ListLoadError } from "./view-status";
+import { FilteredListEmpty, ListLoadError } from "./view-status";
 import { focusFirstToolbarControl } from "./toolbar-fit";
 import { ViewToolbar } from "./view-toolbar";
 
@@ -98,20 +98,12 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
       />
       {todayQuery.isLoading ? <TodaySkeleton /> : null}
       {isEmpty ? (
-        <ListEmpty
-          heading={
-            hasActiveFilters ? "No entries match your filters." : "Nothing planned for today."
-          }
-          hint={
-            hasActiveFilters
-              ? "Clear the filters to see the rest of today."
-              : "Add an entry above, or give one from the Inbox today's date."
-          }
-          action={
-            hasActiveFilters ? (
-              <ClearFiltersButton variant="outline" onClick={clearFiltersAndFocus} />
-            ) : undefined
-          }
+        <FilteredListEmpty
+          isFiltered={hasActiveFilters}
+          emptyHeading="Nothing planned for today."
+          emptyHint="Add an entry above, or give one from the Inbox today's date."
+          filteredHint="Clear the filters to see the rest of today."
+          filteredAction={<ClearFiltersButton variant="outline" onClick={clearFiltersAndFocus} />}
         />
       ) : null}
       {!todayQuery.isLoading &&

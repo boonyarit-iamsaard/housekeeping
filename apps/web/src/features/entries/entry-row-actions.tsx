@@ -36,6 +36,10 @@ export function EntryRowActions({ entry, isPending, onPatch }: Readonly<EntryRow
       {actions.map((action) => {
         const Icon = ACTION_ICONS[action.status];
         const isDestructive = action.status === "dropped";
+        const hoverTone = isDestructive ? "hover:text-destructive" : "hover:text-foreground";
+        const stateClassName = action.active
+          ? "border-primary/45 tint"
+          : cn("border-transparent text-muted-foreground hover:bg-muted", hoverTone);
         return (
           <button
             key={action.status}
@@ -47,12 +51,7 @@ export function EntryRowActions({ entry, isPending, onPatch }: Readonly<EntryRow
             onClick={() => onPatch({ status: action.nextStatus })}
             className={cn(
               "flex size-11 items-center justify-center rounded-md border transition-colors hover-only:size-8 disabled:opacity-50",
-              action.active
-                ? "border-primary/45 tint"
-                : cn(
-                    "border-transparent text-muted-foreground hover:bg-muted",
-                    isDestructive ? "hover:text-destructive" : "hover:text-foreground",
-                  ),
+              stateClassName,
             )}
           >
             <Icon className="size-4" />

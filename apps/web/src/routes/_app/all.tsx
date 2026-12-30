@@ -24,7 +24,7 @@ import {
 } from "@/features/entries/view-filters";
 import type { AllEntriesSearch } from "@/features/entries/view-search";
 import { MAX_SEARCH_LENGTH, validateAllEntriesSearch } from "@/features/entries/view-search";
-import { ListEmpty, ListLoadError, ListSkeleton } from "@/features/entries/view-status";
+import { FilteredListEmpty, ListLoadError, ListSkeleton } from "@/features/entries/view-status";
 import { focusFirstToolbarControl } from "@/features/entries/toolbar-fit";
 import { ViewToolbar } from "@/features/entries/view-toolbar";
 
@@ -216,18 +216,12 @@ function AllPage() {
       {isLoading ? <ListSkeleton label="All entries" /> : null}
 
       {isEmpty ? (
-        <ListEmpty
-          heading={hasFilters ? "No entries match your filters." : "No entries yet."}
-          hint={
-            hasFilters
-              ? "Clear the search or filters to see every entry."
-              : "Add your first entry with New entry."
-          }
-          action={
-            hasFilters ? (
-              <ClearFiltersButton variant="outline" onClick={clearAllFilters} />
-            ) : undefined
-          }
+        <FilteredListEmpty
+          isFiltered={hasFilters}
+          emptyHeading="No entries yet."
+          emptyHint="Add your first entry with New entry."
+          filteredHint="Clear the search or filters to see every entry."
+          filteredAction={<ClearFiltersButton variant="outline" onClick={clearAllFilters} />}
         />
       ) : null}
 
