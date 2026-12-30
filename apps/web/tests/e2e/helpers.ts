@@ -83,8 +83,11 @@ export async function seedEntries(page: Page, entries: readonly SeedPayload[]) {
 export async function pickDate(scope: Locator, date: string): Promise<void> {
   const [year = "", month = "", day] = date.split("-");
   if (day !== undefined) {
-    await scope.getByLabel("Choose the Year").selectOption(year);
-    await scope.getByLabel("Choose the Month").selectOption(String(Number(month) - 1));
+    const monthLabel = new Intl.DateTimeFormat("en-US", { month: "long" }).format(
+      new Date(Date.UTC(Number(year), Number(month) - 1, 1)),
+    );
+    await chooseOption(scope.getByRole("combobox", { name: "Choose the Year" }), year);
+    await chooseOption(scope.getByRole("combobox", { name: "Choose the Month" }), monthLabel);
     await scope.locator(`[data-day="${date}"]`).getByRole("button").click();
     return;
   }
