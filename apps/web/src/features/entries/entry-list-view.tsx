@@ -15,7 +15,7 @@ import { ClearFiltersButton, ViewFilters } from "./view-filters";
 import { useReviewQueue } from "./use-review-queue";
 import type { EntryListSearch } from "./view-search";
 import { toEntrySort } from "./view-search";
-import { ListEmpty, ListLoadError, ListSkeleton } from "./view-status";
+import { FilteredListEmpty, ListLoadError, ListSkeleton } from "./view-status";
 import { focusFirstToolbarControl } from "./toolbar-fit";
 import { ViewToolbar } from "./view-toolbar";
 
@@ -161,14 +161,12 @@ export function EntryListView({
       />
       {isLoading ? <ListSkeleton label={listAriaLabel} /> : null}
       {isEmpty ? (
-        <ListEmpty
-          heading={hasActiveFilters ? "No entries match your filters." : emptyMessage}
-          hint={hasActiveFilters ? "Clear the filters to see the rest of this view." : emptyHint}
-          action={
-            hasActiveFilters ? (
-              <ClearFiltersButton variant="outline" onClick={clearFiltersAndFocus} />
-            ) : undefined
-          }
+        <FilteredListEmpty
+          isFiltered={hasActiveFilters}
+          emptyHeading={emptyMessage}
+          emptyHint={emptyHint}
+          filteredHint="Clear the filters to see the rest of this view."
+          filteredAction={<ClearFiltersButton variant="outline" onClick={clearFiltersAndFocus} />}
         />
       ) : null}
       {!isLoading && entries.length > 0 ? (

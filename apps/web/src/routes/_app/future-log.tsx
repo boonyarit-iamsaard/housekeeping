@@ -174,21 +174,7 @@ function FutureLogPage() {
       {data !== undefined ? (
         <div className="px-3 pb-8 md:px-6">
           {data.length === 0 && !query.isPlaceholderData ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-1 pt-6 text-sm text-muted-foreground">
-              <div>
-                <p className="font-bold text-foreground">
-                  {hasActiveFilters ? "No entries match your filters." : "Nothing planned yet."}
-                </p>
-                <p>
-                  {hasActiveFilters
-                    ? "Clear the filters to see the rest of Future Log."
-                    : "Add an entry to any month below."}
-                </p>
-              </div>
-              {hasActiveFilters ? (
-                <ClearFiltersButton variant="outline" onClick={clearFiltersAndFocus} />
-              ) : null}
-            </div>
+            <FutureLogEmpty hasActiveFilters={hasActiveFilters} onClear={clearFiltersAndFocus} />
           ) : null}
 
           <div className="@container">
@@ -262,6 +248,29 @@ function formatEntryCount({
   isPartial,
 }: Readonly<{ count: number; isPartial: boolean }>): string {
   return `${count}${isPartial ? "+" : ""} ${count === 1 && !isPartial ? "entry" : "entries"}`;
+}
+
+interface FutureLogEmptyProps {
+  hasActiveFilters: boolean;
+  onClear: () => void;
+}
+
+function FutureLogEmpty({ hasActiveFilters, onClear }: Readonly<FutureLogEmptyProps>) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 px-1 pt-6 text-sm text-muted-foreground">
+      <div>
+        <p className="font-bold text-foreground">
+          {hasActiveFilters ? "No entries match your filters." : "Nothing planned yet."}
+        </p>
+        <p>
+          {hasActiveFilters
+            ? "Clear the filters to see the rest of Future Log."
+            : "Add an entry to any month below."}
+        </p>
+      </div>
+      {hasActiveFilters ? <ClearFiltersButton variant="outline" onClick={onClear} /> : null}
+    </div>
+  );
 }
 
 interface FutureLogMonthProps {

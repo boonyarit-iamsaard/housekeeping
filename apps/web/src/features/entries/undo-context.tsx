@@ -142,73 +142,21 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
     return { statusText, alertText: "" };
   }, [action, errorMessage]);
 
-  const dismissButton = (
-    <button
-      type="button"
-      aria-label="Dismiss"
-      onClick={dismissUndo}
-      className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:size-7"
-    >
-      <X className="size-4" />
-    </button>
-  );
-
   const message =
-    action !== null ? (
-      // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- hover and focus only pause the timer
-      <div
+    action === null ? null : (
+      <UndoBanner
         key={action.id}
-        ref={resumeTimerOnRemoval}
-        role={errorMessage === null ? "status" : "alert"}
-        aria-live="off"
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onFocusCapture={() => setFocused(true)}
-        onBlurCapture={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) {
-            setFocused(false);
-          }
-        }}
-        className={cn(
-          "pointer-events-auto flex items-center justify-between gap-3 rounded-lg border surface-sheet py-1 pl-4 pr-1 text-sm",
-          slot === null && "shadow-lg md:w-full md:max-w-md md:py-2.5 md:pr-4",
-          errorMessage !== null &&
-            "border-destructive/35 bg-[color-mix(in_oklab,var(--destructive)_10%,var(--background))] pl-3 text-destructive",
-        )}
-      >
-        {errorMessage === null ? (
-          <p className="flex min-w-0 flex-1 flex-wrap gap-x-1 md:flex-nowrap">
-            <span className="truncate">{action.message} </span>
-            {action.outcome === undefined ? null : (
-              <span className="shrink-0">{action.outcome}</span>
-            )}
-          </p>
-        ) : (
-          <p className="flex min-w-0 flex-1 items-start gap-2">
-            <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            <span className="text-pretty">{errorMessage}</span>
-          </p>
-        )}
-
-        <div className="flex shrink-0 items-center gap-1">
-          {/* Inside details, Undo keeps this X apart from the one that closes them. */}
-          {slot === null ? null : dismissButton}
-          <Button
-            type="button"
-            size="sm"
-            variant={errorMessage !== null ? "outline" : "secondary"}
-            disabled={batchMutation.isPending}
-            focusableWhenDisabled
-            className={cn("h-11 md:h-8", errorMessage !== null && "text-foreground")}
-            onClick={handleExecuteUndo}
-          >
-            <RotateCcw className="size-3.5" />
-            {errorMessage !== null ? "Retry" : "Undo"}
-          </Button>
-          {slot === null ? dismissButton : null}
-        </div>
-      </div>
-    ) : null;
+        action={action}
+        errorMessage={errorMessage}
+        inSlot={slot !== null}
+        isPending={batchMutation.isPending}
+        resumeTimerOnRemoval={resumeTimerOnRemoval}
+        onHoverChange={setHovered}
+        onFocusChange={setFocused}
+        onDismiss={dismissUndo}
+        onUndo={handleExecuteUndo}
+      />
+    );
 
   return (
     <UndoContext.Provider value={undo}>
@@ -223,6 +171,97 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
         </div>
       </UndoAnnouncementContext.Provider>
     </UndoContext.Provider>
+  );
+}
+
+interface UndoBannerProps {
+  action: Readonly<UndoAction>;
+  errorMessage: string | null;
+  inSlot: boolean;
+  isPending: boolean;
+  resumeTimerOnRemoval: () => () => void;
+  onHoverChange: (hovered: boolean) => void;
+  onFocusChange: (focused: boolean) => void;
+  onDismiss: () => void;
+  onUndo: () => Promise<void>;
+}
+
+function UndoBanner({
+  action,
+  errorMessage,
+  inSlot,
+  isPending,
+  resumeTimerOnRemoval,
+  onHoverChange,
+  onFocusChange,
+  onDismiss,
+  onUndo,
+}: Readonly<UndoBannerProps>) {
+  const hasError = errorMessage !== null;
+  const dismissButton = (
+    <button
+      type="button"
+      aria-label="Dismiss"
+      onClick={onDismiss}
+      className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:size-7"
+    >
+      <X className="size-4" />
+    </button>
+  );
+
+  return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- hover and focus only pause the timer
+    <div
+      ref={resumeTimerOnRemoval}
+      role={hasError ? "alert" : "status"}
+      aria-live="off"
+      onMouseEnter={() => onHoverChange(true)}
+      onMouseLeave={() => onHoverChange(false)}
+      onFocusCapture={() => onFocusChange(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          onFocusChange(false);
+        }
+      }}
+      className={cn(
+        "pointer-events-auto flex items-center justify-between gap-3 rounded-lg border surface-sheet py-1 pl-4 pr-1 text-sm",
+        {
+          "shadow-lg md:w-full md:max-w-md md:py-2.5 md:pr-4": !inSlot,
+          "border-destructive/35 bg-[color-mix(in_oklab,var(--destructive)_10%,var(--background))] pl-3 text-destructive":
+            hasError,
+        },
+      )}
+    >
+      {hasError ? (
+        <p className="flex min-w-0 flex-1 items-start gap-2">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <span className="text-pretty">{errorMessage}</span>
+        </p>
+      ) : (
+        <p className="flex min-w-0 flex-1 flex-wrap gap-x-1 md:flex-nowrap">
+          <span className="truncate">{action.message} </span>
+          {action.outcome === undefined ? null : <span className="shrink-0">{action.outcome}</span>}
+        </p>
+      )}
+
+      <div className="flex shrink-0 items-center gap-1">
+        {/* Inside details, Undo keeps this X apart from the one that closes them. */}
+        {inSlot ? dismissButton : null}
+        <Button
+          type="button"
+          size="sm"
+          variant={hasError ? "outline" : "secondary"}
+          disabled={isPending}
+          focusableWhenDisabled
+          className={cn("h-11 md:h-8", { "text-foreground": hasError })}
+          onClick={onUndo}
+        >
+          <RotateCcw className="size-3.5" />
+          {hasError ? "Retry" : "Undo"}
+        </Button>
+        {inSlot ? null : dismissButton}
+      </div>
+    </div>
   );
 }
 

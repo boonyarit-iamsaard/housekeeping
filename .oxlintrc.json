@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "oxc", "react", "import", "unicorn", "node", "jsx-a11y"],
+  "jsPlugins": ["eslint-plugin-sonarjs"],
   "ignorePatterns": [
     "dist/**",
     "coverage/**",
@@ -57,6 +58,8 @@
     "unicorn/prefer-export-from": "error",
     "unicorn/prefer-string-raw": "error",
     "unicorn/prefer-top-level-await": "error",
+    "sonarjs/cognitive-complexity": ["error", 15],
+    "sonarjs/no-nested-conditional": "error",
     // Focus moves only into what the user just opened.
     "jsx-a11y/no-autofocus": "off",
     // Does not know that aria-description is a global attribute.
@@ -79,7 +82,8 @@
       "rules": {
         "no-await-in-loop": "off",
         "unicorn/consistent-function-scoping": "off",
-        "unicorn/prefer-string-raw": "off"
+        "unicorn/prefer-string-raw": "off",
+        "sonarjs/cognitive-complexity": "off"
       }
     },
     {
