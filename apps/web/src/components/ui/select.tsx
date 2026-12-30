@@ -1,36 +1,10 @@
 import { Select as BaseSelect } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { use } from "react";
+import { use, useState } from "react";
 import { cn } from "@/core/ui/cn";
+import { useEscapeLayer } from "@/core/ui/escape-stack";
 import { ModalContainerContext } from "@/core/ui/modal-container";
-
-export interface NativeSelectProps extends ComponentProps<"select"> {
-  selectClassName?: string;
-}
-
-/**
- * Legacy native `<select>` wrapper kept temporarily for Entry details until #164 migrates it.
- * `className` sizes the box; `selectClassName` styles the `<select>` inside it.
- */
-export function NativeSelect({
-  className,
-  selectClassName,
-  ...props
-}: Readonly<NativeSelectProps>) {
-  return (
-    <div className={cn("relative h-9 w-full max-w-full", className)}>
-      <select
-        className={cn(
-          "h-full w-full appearance-none rounded-md surface-sheet border border-input pl-2.5 pr-8 text-base md:text-sm",
-          selectClassName,
-        )}
-        {...props}
-      />
-      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-    </div>
-  );
-}
 
 export type SelectProps<
   Value = string,
@@ -38,26 +12,61 @@ export type SelectProps<
 > = BaseSelect.Root.Props<Value, Multiple>;
 
 /** Modal, so a press outside closes only the select popup and never what lies under it. */
-export function Select<Value = string, Multiple extends boolean | undefined = false>(
-  props: Readonly<SelectProps<Value, Multiple>>,
-) {
-  return <BaseSelect.Root modal {...props} />;
+export function Select<Value = string, Multiple extends boolean | undefined = false>({
+  open: controlledOpen,
+  defaultOpen = false,
+  onOpenChange,
+  ...props
+}: Readonly<SelectProps<Value, Multiple>>) {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const isOpen = controlledOpen ?? uncontrolledOpen;
+
+  // Register on the shared Escape stack while open so Escape closes only the
+  // Select popup without also closing Entry details or ModalOverlay beneath it.
+  useEscapeLayer(isOpen, () => {});
+
+  return (
+    <BaseSelect.Root
+      modal
+      open={controlledOpen}
+      defaultOpen={defaultOpen}
+      onOpenChange={(nextOpen, eventDetails) => {
+        if (controlledOpen === undefined) {
+          setUncontrolledOpen(nextOpen);
+        }
+        onOpenChange?.(nextOpen, eventDetails);
+      }}
+      {...props}
+    />
+  );
 }
 
-export interface SelectTriggerProps extends ComponentProps<typeof BaseSelect.Trigger> {}
+export interface SelectTriggerProps extends ComponentProps<typeof BaseSelect.Trigger> {
+  variant?: "default" | "ghost";
+}
 
-export function SelectTrigger({ className, children, ...props }: Readonly<SelectTriggerProps>) {
+export function SelectTrigger({
+  variant = "default",
+  className,
+  children,
+  ...props
+}: Readonly<SelectTriggerProps>) {
   return (
     <BaseSelect.Trigger
       className={cn(
-        "flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-md surface-sheet border border-input px-2.5 text-base text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
+        variant === "ghost"
+          ? "inline-flex items-center gap-1 rounded-sm border border-transparent bg-transparent py-1 pl-1.5 pr-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          : "flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-md surface-sheet border border-input px-2.5 text-base text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
         className,
       )}
       {...props}
     >
       {children}
       <BaseSelect.Icon className="shrink-0 text-muted-foreground">
-        <ChevronDown className="size-4" aria-hidden="true" />
+        <ChevronDown
+          className={variant === "ghost" ? "size-3 opacity-70" : "size-4"}
+          aria-hidden="true"
+        />
       </BaseSelect.Icon>
     </BaseSelect.Trigger>
   );
@@ -87,6 +96,7 @@ export function SelectContent({
 
   return (
     <BaseSelect.Portal container={container}>
+      <BaseSelect.Backdrop className="fixed inset-0 z-40" />
       <BaseSelect.Positioner
         align={align}
         alignItemWithTrigger={false}

@@ -45,7 +45,7 @@ test("areas management: Personal protected, create/duplicate/rename, and delete 
 
     await page.getByText(title).click();
     const detail = page.getByRole("complementary", { name: "Entry details" });
-    await detail.getByLabel("Area").selectOption({ label: "Fitness" });
+    await chooseOption(detail.getByLabel("Area"), "Fitness");
     await detail.getByRole("button", { name: "Save" }).click();
     await expect(detail).toBeHidden();
   }
@@ -251,7 +251,7 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
   // Assign second entry to Work, reuse "errands" via autocomplete, and add new tag "urgent".
   await page.getByText("Send quarterly report").click();
   detail = page.getByRole("complementary", { name: "Entry details" });
-  await detail.getByLabel("Area").selectOption({ label: "Work" });
+  await chooseOption(detail.getByLabel("Area"), "Work");
   await detail.getByLabel("Add tag").click();
   await detail.getByRole("option", { name: "#errands" }).click();
   await detail.getByLabel("Add tag").fill("urgent");

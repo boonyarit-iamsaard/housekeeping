@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { localToday, openView, seedEntries, signUpToToday } from "./helpers.ts";
+import { chooseOption, localToday, openView, seedEntries, signUpToToday } from "./helpers.ts";
 
 test("detail layouts adapt across 1280px docked, 768px overlay, and 390px sheet while preserving unsaved edits", async ({
   page,
@@ -365,7 +365,7 @@ test("saving unsaved edits keeps a status changed from the row or in bulk", asyn
   // From the row.
   await page.getByText("Call bank").click();
   await expect(docked.getByLabel("Status", { exact: true })).toHaveCount(0);
-  await expect(docked.getByLabel("Type", { exact: true })).toHaveValue("task");
+  await expect(docked.getByLabel("Type", { exact: true })).toHaveText("Task");
   await docked.getByLabel("Title").fill("Call bank today");
   await row.getByRole("button", { name: "Mark Call bank done" }).click();
   await expect(docked.getByText("Done", { exact: true })).toBeVisible();
@@ -605,5 +605,119 @@ test("opening and closing details keeps the place in a long list", async ({ page
     await page.goBack();
     await expect(close).toBeVisible();
     await expect(row).toBeInViewport();
+  }
+});
+
+test("Type and Area Select pickers update entry, honor Area label, and disable while saving", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUpToToday(page, { prefix: "detail-select", name: "Select Owner" });
+  await seedEntries(page, [{ title: "Team sync", date: localToday() }]);
+  await page.goto("/today");
+
+  await page.getByText("Team sync", { exact: true }).click();
+  const detail = page.getByRole("complementary", { name: "Entry details" });
+  await expect(detail).toBeVisible();
+
+  const typeTrigger = detail.getByLabel("Type", { exact: true });
+  const areaTrigger = detail.getByLabel("Area", { exact: true });
+  await expect(typeTrigger).toHaveRole("combobox");
+  await expect(areaTrigger).toHaveRole("combobox");
+  await expect(typeTrigger).toHaveText("Task");
+
+  // Clicking the Area label opens the Area Select listbox.
+  await detail.getByText("Area", { exact: true }).click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toBeHidden();
+
+  await chooseOption(typeTrigger, "Event");
+  await chooseOption(areaTrigger, "Work");
+  await expect(typeTrigger).toHaveText("Event");
+  await expect(areaTrigger).toHaveText("Work");
+
+  // Delay PATCH so pending disabled state on both triggers can be observed.
+  let releaseSave!: () => void;
+  const saveBlocked = new Promise<void>((resolve) => {
+    releaseSave = resolve;
+  });
+  await page.route("**/v1/entries/*", async (route) => {
+    if (route.request().method() === "PATCH") {
+      await saveBlocked;
+    }
+    await route.continue();
+  });
+
+  await detail.getByRole("button", { name: "Save" }).click();
+  await expect(typeTrigger).toBeDisabled();
+  await expect(areaTrigger).toBeDisabled();
+  releaseSave();
+  await expect(detail).toHaveCount(0);
+
+  await page.reload();
+  await page.getByText("Team sync", { exact: true }).click();
+  await expect(detail.getByLabel("Type", { exact: true })).toHaveText("Event");
+  await expect(detail.getByLabel("Area", { exact: true })).toHaveText("Work");
+});
+
+test("Select Escape and outside-click close only the popup across docked, tablet, and phone layouts", async ({
+  page,
+}) => {
+  await signUpToToday(page, { prefix: "detail-select-iso", name: "Isolation Owner" });
+  await seedEntries(page, [{ title: "Pack bags", date: localToday() }]);
+
+  const layouts = [
+    { width: 1280, height: 900, container: "complementary" as const },
+    { width: 768, height: 900, container: "dialog" as const },
+    { width: 390, height: 844, container: "dialog" as const },
+  ];
+
+  for (const layout of layouts) {
+    await page.setViewportSize({ width: layout.width, height: layout.height });
+    await page.goto("/today");
+    await page.getByText("Pack bags", { exact: true }).click();
+
+    const detail = page.getByRole(layout.container, { name: "Entry details" });
+    await expect(detail).toBeVisible();
+
+    const titleField = detail.getByLabel("Title");
+    await titleField.fill(`Unsaved ${layout.width}`);
+
+    // Escape closes only the open Type listbox without closing Entry details or opening Unsaved changes.
+    await detail.getByLabel("Type", { exact: true }).click();
+    const listbox = page.getByRole("listbox");
+    await expect(listbox).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(listbox).toBeHidden();
+    await expect(detail).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Unsaved changes" })).toHaveCount(0);
+    await expect(titleField).toHaveValue(`Unsaved ${layout.width}`);
+
+    // Outside-click closes only the open Area listbox without closing Entry details.
+    await detail.getByLabel("Area", { exact: true }).click();
+    await expect(listbox).toBeVisible();
+    await page.mouse.click(layout.width - 20, layout.height - 20);
+    await expect(listbox).toBeHidden();
+    await expect(detail).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Unsaved changes" })).toHaveCount(0);
+    await expect(titleField).toHaveValue(`Unsaved ${layout.width}`);
+
+    // On tablet slide-over, clicking the dimmed backdrop outside the panel closes only the popup.
+    if (layout.width === 768) {
+      await detail.getByLabel("Area", { exact: true }).click();
+      await expect(listbox).toBeVisible();
+      await page.mouse.click(40, layout.height / 2);
+      await expect(listbox).toBeHidden();
+      await expect(detail).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Unsaved changes" })).toHaveCount(0);
+    }
+
+    // Discard unsaved edits before moving to the next layout.
+    await detail.getByRole("button", { name: "Close entry details" }).click();
+    const confirm = page.getByRole("dialog", { name: "Unsaved changes" });
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole("button", { name: "Discard changes" }).click();
+    await expect(detail).toHaveCount(0);
   }
 });
