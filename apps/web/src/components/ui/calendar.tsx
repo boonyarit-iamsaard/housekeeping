@@ -1,8 +1,7 @@
 import { formatLocalCalendarDate } from "@housekeeping/domain/entry";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { ChangeEvent } from "react";
 import type { ChevronProps, DropdownProps } from "react-day-picker";
-import { DayPicker } from "react-day-picker";
+import { DayPicker, useDayPicker } from "react-day-picker";
 import { cn } from "@/core/ui/cn";
 import { toLocalDate } from "@/core/ui/local-date";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
@@ -24,13 +23,17 @@ function CalendarChevron({ orientation }: Readonly<ChevronProps>) {
   );
 }
 
-function CalendarDropdown({
+interface CalendarSelectProps extends Omit<DropdownProps, "onChange" | "onSelect"> {
+  onSelect: (value: number) => void;
+}
+
+function CalendarSelect({
   options,
   value,
-  onChange,
   disabled,
   "aria-label": ariaLabel,
-}: Readonly<DropdownProps>) {
+  onSelect,
+}: Readonly<CalendarSelectProps>) {
   const items =
     options?.map((option) => ({
       value: String(option.value),
@@ -46,11 +49,7 @@ function CalendarDropdown({
         if (nextValue === null || nextValue === undefined) {
           return;
         }
-        // DayPicker's DropdownProps expects a ChangeEvent<HTMLSelectElement> and only reads target.value.
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-        onChange?.({
-          target: { value: nextValue },
-        } as ChangeEvent<HTMLSelectElement>);
+        onSelect(Number(nextValue));
       }}
     >
       <SelectTrigger aria-label={ariaLabel} className="h-8 w-auto gap-1 px-2 text-sm font-medium">
@@ -64,6 +63,38 @@ function CalendarDropdown({
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+function CalendarMonthsDropdown(props: Readonly<DropdownProps>) {
+  const { months, goToMonth } = useDayPicker();
+  const current = months[0]?.date;
+
+  return (
+    <CalendarSelect
+      {...props}
+      onSelect={(month) => {
+        if (current) {
+          goToMonth(new Date(current.getFullYear(), month, 1));
+        }
+      }}
+    />
+  );
+}
+
+function CalendarYearsDropdown(props: Readonly<DropdownProps>) {
+  const { months, goToMonth } = useDayPicker();
+  const current = months[0]?.date;
+
+  return (
+    <CalendarSelect
+      {...props}
+      onSelect={(year) => {
+        if (current) {
+          goToMonth(new Date(year, current.getMonth(), 1));
+        }
+      }}
+    />
   );
 }
 
@@ -122,7 +153,11 @@ export function Calendar({
           selected:
             "[&>button]:bg-primary [&>button]:font-semibold [&>button]:text-primary-foreground [&>button:hover]:bg-primary/90",
         }}
-        components={{ Chevron: CalendarChevron, Dropdown: CalendarDropdown }}
+        components={{
+          Chevron: CalendarChevron,
+          MonthsDropdown: CalendarMonthsDropdown,
+          YearsDropdown: CalendarYearsDropdown,
+        }}
       />
     </fieldset>
   );
