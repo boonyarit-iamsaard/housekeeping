@@ -109,7 +109,10 @@ with a title such as `เรื่องปั๊มน้ำรั่วที�
 
 The phone layout runs below 768px, with a bottom bar and sheets. From 768px up there is a
 208px sidebar, and Entry details open in a right-hand modal drawer so the list keeps its
-full width.
+full width. From 1280px up, the sidebar can collapse to a 56px icon rail, giving the freed
+width to the page and remembering the choice on the device (or for the life of the page if
+storage is blocked). Between 768px and 1279px, the sidebar stays at 208px without changing
+that saved choice.
 
 On phones, boxes and controls are inset 12px, and headings and other loose text 16px. From
 768px up, headings, controls, tables, Future Log, loading outlines, and Today's folders
@@ -166,6 +169,9 @@ Chips and counts are fully round.
   mouse), `muted` hover/keyboard highlight, and `semibold` text with a trailing `primary`
   `Check` icon for the selected option. In Entry details, property labels sit top-left with
   full-width controls directly beneath them so the eye follows one vertical rail.
+- **Tooltips.** Built on Base UI (`Tooltip`), shared across the collapsed rail and its
+  toggle button. Appears on hover and keyboard focus in a `surface-sheet` box (`rounded-sm`,
+  `border`, `shadow-md`, `12px` weight `600`, `text-foreground`).
 - **Dialogs and sheets.** On desktop, Capture opens as a `480px` upper-third dialog
   (`surface-sheet`, `rounded-xl`, shadow); on phones it opens as a bottom sheet
   (`rounded-t-2xl`) with a centered drag handle pill. Its heading names where the Entry
@@ -371,9 +377,17 @@ Chips and counts are fully round.
   Calendar `calendar-days`, Future Log `telescope`, Waiting `hourglass`, Someday `cloud`,
   Stale `clock-alert`, All `list`, Areas `shapes`. A status uses the same icon as its view.
 - **Navigation.** The current view has a lilac box, dark bold text and the active icon
-  fill, in the sidebar, bottom bar and More sheet. More is marked when the current view is
-  inside it. Inbox and Stale show their counts in round badges. In dark, the
-  Inbox badge swaps its colors on the lilac box, where it would vanish. On phones, the More
+  fill, in the sidebar, bottom bar and More sheet. From 1280px up, a ghost icon toggle button
+  left of the page heading (and `Ctrl/⌘+B`, disabled below 1280px or while a dialog, sheet,
+  or drawer is open) switches the sidebar between 208px and a 56px icon rail and announces
+  whether it expands or collapses. In the rail, the house icon replaces the wordmark, thin
+  dividers replace the `Review` and `Archive` headings, Inbox and Stale counts sit as small
+  corner badges matching the phone bar, the email hides, Sign out becomes an icon button,
+  and every icon keeps its accessible name and shows a tooltip on hover and keyboard focus.
+  The Undo message and bulk actions bar follow the sidebar's real width rather than assuming
+  208px. More is marked when the current view is inside it. Inbox and Stale show their counts
+  in round badges. In dark, the Inbox badge swaps its colors on the lilac box, where it would
+  vanish. On phones, the More
   button's accessible name includes its badge count (such as `More, 2 Stale`). A skip link
   (`Skip to main content`) is the first focus stop and moves focus to `<main>`. Each page
   sets its own browser tab title as `<Page> · Housekeeping`. Inbox, Waiting, Someday, Stale,
@@ -383,8 +397,9 @@ Chips and counts are fully round.
   action, Areas included. `New entry` opens capture on both desktop and phones, `Add`
   submits every add box, and `Re-date` replaces `Set date` everywhere. Counts use correct
   plurals, and unfinished placeholders and pending labels use `…` instead of `...`.
-- **Motion.** Color changes fade, sheets rise over 220ms, and the desktop details drawer
-  slides in from the right over 220ms. With reduced motion on, nothing animates.
+- **Motion.** Color changes fade, the sidebar width and floating bar offsets ease over
+  200ms, sheets rise over 220ms, and the desktop details drawer slides in from the right over
+  220ms. With reduced motion on, nothing animates.
 
 ## Do's and Don'ts
 
