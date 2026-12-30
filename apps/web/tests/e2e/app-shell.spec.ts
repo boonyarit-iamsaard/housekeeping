@@ -423,6 +423,8 @@ test("collapsed rail shows house icon, dividers, corner badges, tooltips, and si
   await expect.poll(() => widthOf(sidebar)).toBe(56);
 
   // Wordmark, section headings, and email are visually replaced/hidden in rail mode.
+  await expect(sidebar.locator("p", { hasText: "Housekeeping" })).toHaveCount(0);
+  await expect(sidebar.locator("svg").first()).toBeVisible();
   await expect(sidebar.getByText(/@example\.com$/)).toBeHidden();
   await expect(mainNav.getByText("Review", { exact: true })).toBeHidden();
   await expect(mainNav.getByText("Archive", { exact: true })).toBeHidden();

@@ -534,7 +534,7 @@ function AppLayout() {
                       disabled={signingOut}
                     >
                       <LogOut className="size-4" />
-                      {signingOut ? "Signing out…" : "Sign out"}
+                      {signOutLabel}
                     </Button>
                   </div>
                 </ModalOverlay>

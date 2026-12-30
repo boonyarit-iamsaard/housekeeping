@@ -385,9 +385,9 @@ Chips and counts are fully round.
   corner badges matching the phone bar, the email hides, Sign out becomes an icon button,
   and every icon keeps its accessible name and shows a tooltip on hover and keyboard focus.
   The Undo message and bulk actions bar follow the sidebar's real width rather than assuming
-  208px. More is marked when the current view is inside it. Inbox and Stale show their counts in round badges. In dark, the
-  inside it. Inbox and Stale show their counts in round badges. In dark, the
-  Inbox badge swaps its colors on the lilac box, where it would vanish. On phones, the More
+  208px. More is marked when the current view is inside it. Inbox and Stale show their counts
+  in round badges. In dark, the Inbox badge swaps its colors on the lilac box, where it would
+  vanish. On phones, the More
   button's accessible name includes its badge count (such as `More, 2 Stale`). A skip link
   (`Skip to main content`) is the first focus stop and moves focus to `<main>`. Each page
   sets its own browser tab title as `<Page> · Housekeeping`. Inbox, Waiting, Someday, Stale,
