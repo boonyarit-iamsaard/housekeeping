@@ -1,13 +1,21 @@
 import { useBlocker } from "@tanstack/react-router";
-import { AlertCircle, X } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import type { Entry } from "@/core/api/generated/types.gen";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { Entry, EntryType } from "@/core/api/generated/types.gen";
 import { getApiErrorMessage } from "@/core/api/http";
 import { useEscapeLayer } from "@/core/ui/escape-stack";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
 import { useMediaQuery } from "@/core/ui/use-media-query";
+import { EntryBulletIcon } from "./entry-bullet";
 import type { EntryDetailDraft } from "./entry-detail-draft";
 import {
   createEntryDetailDraft,
@@ -15,10 +23,27 @@ import {
   rebaseEntryDetailDraft,
 } from "./entry-detail-draft";
 import { EntryDetailForm } from "./entry-detail-form";
-import { isEntryNotFoundProblem, useEntryQuery } from "./queries";
+import { EntryDetailHeader } from "./entry-detail-header";
+import {
+  isEntryNotFoundProblem,
+  useDeleteEntryMutation,
+  useEntryQuery,
+  useUpdateEntryMutation,
+} from "./queries";
+import { STATUS_DISPLAY } from "./status-display";
 import type { CloseEntryOptions } from "./use-open-entry";
 import type { ReviewSnapshot } from "./use-review-queue";
 import { useReviewQueue } from "./use-review-queue";
+
+const ENTRY_TYPE_OPTIONS = [
+  { value: "task", label: "Task" },
+  { value: "event", label: "Event" },
+  { value: "note", label: "Note" },
+] as const satisfies readonly { value: EntryType; label: string }[];
+
+function isEntryType(value: string): value is EntryType {
+  return value === "task" || value === "event" || value === "note";
+}
 
 export interface EntryDetailHostProps {
   entryId: string | undefined;
@@ -36,6 +61,9 @@ interface DraftSession {
 export function EntryDetailHost({ entryId, onClose, onAdvance }: Readonly<EntryDetailHostProps>) {
   const isDocked = useMediaQuery("(min-width: 80rem)");
   const { data: entry, isLoading, error, refetch } = useEntryQuery(entryId);
+  const updateMutation = useUpdateEntryMutation();
+  const deleteMutation = useDeleteEntryMutation();
+  const isBusy = updateMutation.isPending || deleteMutation.isPending;
   const { resolveNextEntryId } = useReviewQueue();
   const [session, setSession] = useState<DraftSession | null>(null);
   const bypassBlockRef = useRef(false);
@@ -105,6 +133,9 @@ export function EntryDetailHost({ entryId, onClose, onAdvance }: Readonly<EntryD
     }
     if (pendingAdvanceFocusRef.current === entryId) {
       pendingAdvanceFocusRef.current = null;
+      if (container.querySelector("[data-undo-slot]")?.contains(document.activeElement)) {
+        return;
+      }
       container.querySelector<HTMLElement>("[data-entry-detail-heading]")?.focus();
       return;
     }
@@ -178,76 +209,124 @@ export function EntryDetailHost({ entryId, onClose, onAdvance }: Readonly<EntryD
   }
 
   function renderContent() {
-    if (activeSession !== null) {
-      return (
-        <EntryDetailForm
-          entry={activeSession.baseline}
-          draft={activeSession.draft}
-          isDirty={isDirty}
-          confirmingDelete={activeSession.confirmingDelete}
-          errorMessage={activeSession.errorMessage}
-          onChangeDraft={(updater) =>
-            setSession((prev) => (prev === null ? prev : { ...prev, draft: updater(prev.draft) }))
+    const header =
+      activeSession !== null ? (
+        <EntryDetailHeader
+          heading={
+            <h2 data-entry-detail-heading tabIndex={-1} className="sr-only outline-none">
+              {activeSession.baseline.title}
+            </h2>
           }
-          onChangeConfirmingDelete={(confirmingDelete) =>
-            setSession((prev) => (prev === null ? prev : { ...prev, confirmingDelete }))
-          }
-          onChangeErrorMessage={(errorMessage) =>
-            setSession((prev) => (prev === null ? prev : { ...prev, errorMessage }))
-          }
-          onSaved={handleSaved}
-          onDeleted={handleDeleted}
           onClose={() => onClose()}
-        />
+        >
+          <div className="flex min-w-0 items-center gap-0.5 text-xs font-semibold text-muted-foreground">
+            <EntryBulletIcon
+              type={activeSession.draft.type}
+              status={activeSession.draft.status}
+              className="mr-1 size-4 shrink-0 text-foreground"
+            />
+
+            <Select
+              items={ENTRY_TYPE_OPTIONS}
+              value={activeSession.draft.type}
+              disabled={isBusy}
+              onValueChange={(value) => {
+                if (value !== null && isEntryType(value)) {
+                  setSession((prev) =>
+                    prev === null ? prev : { ...prev, draft: { ...prev.draft, type: value } },
+                  );
+                }
+              }}
+            >
+              <SelectTrigger id="entry-detail-type" aria-label="Type" variant="ghost">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="min-w-28">
+                {ENTRY_TYPE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <span aria-hidden="true" className="px-1 text-muted-foreground/60">
+              ·
+            </span>
+
+            <span className="py-1 text-xs font-semibold text-muted-foreground">
+              {STATUS_DISPLAY[activeSession.draft.status].label}
+            </span>
+          </div>
+        </EntryDetailHeader>
+      ) : (
+        <EntryDetailHeader onClose={() => onClose()}>
+          <h2 className="text-lg font-extrabold tracking-tight">Entry details</h2>
+        </EntryDetailHeader>
       );
-    }
 
     return (
-      <div className="flex min-h-full flex-col gap-4 px-4 py-4 pt-safe-4 md:px-5 md:py-5">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-extrabold tracking-tight">Entry details</h2>
-          <button
-            type="button"
-            aria-label="Close entry details"
-            onClick={() => onClose()}
-            className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:size-8"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
+      <>
+        {header}
 
-        {isLoading ? <p className="text-sm text-muted-foreground">Loading entry…</p> : null}
+        {activeSession !== null ? (
+          <EntryDetailForm
+            entry={activeSession.baseline}
+            draft={activeSession.draft}
+            isDirty={isDirty}
+            confirmingDelete={activeSession.confirmingDelete}
+            errorMessage={activeSession.errorMessage}
+            updateMutation={updateMutation}
+            deleteMutation={deleteMutation}
+            onChangeDraft={(updater) =>
+              setSession((prev) => (prev === null ? prev : { ...prev, draft: updater(prev.draft) }))
+            }
+            onChangeConfirmingDelete={(confirmingDelete) =>
+              setSession((prev) => (prev === null ? prev : { ...prev, confirmingDelete }))
+            }
+            onChangeErrorMessage={(errorMessage) =>
+              setSession((prev) => (prev === null ? prev : { ...prev, errorMessage }))
+            }
+            onSaved={handleSaved}
+            onDeleted={handleDeleted}
+            onClose={() => onClose()}
+          />
+        ) : (
+          <div className="px-4 py-4 md:px-5">
+            {isLoading ? <p className="text-sm text-muted-foreground">Loading entry…</p> : null}
 
-        {error && isEntryNotFoundProblem(error) ? (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Entry not found. It may have been deleted or the link may be invalid.
-            </p>
-            <Button type="button" variant="outline" size="sm" onClick={() => onClose()}>
-              Close
-            </Button>
+            {error && isEntryNotFoundProblem(error) ? (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Entry not found. It may have been deleted or the link may be invalid.
+                </p>
+                <Button type="button" variant="outline" size="sm" onClick={() => onClose()}>
+                  Close
+                </Button>
+              </div>
+            ) : null}
+
+            {error && !isEntryNotFoundProblem(error) ? (
+              <div className="space-y-3">
+                <Alert>
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    {getApiErrorMessage(error, "Could not load this entry. Please try again.")}
+                  </span>
+                </Alert>
+                <div className="flex gap-2">
+                  <Button type="button" size="sm" onClick={() => refetch()}>
+                    Retry
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => onClose()}>
+                    Close
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </div>
-        ) : null}
-
-        {error && !isEntryNotFoundProblem(error) ? (
-          <div className="space-y-3">
-            <Alert>
-              <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              <span>
-                {getApiErrorMessage(error, "Could not load this entry. Please try again.")}
-              </span>
-            </Alert>
-            <div className="flex gap-2">
-              <Button type="button" size="sm" onClick={() => refetch()}>
-                Retry
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => onClose()}>
-                Close
-              </Button>
-            </div>
-          </div>
-        ) : null}
-      </div>
+        )}
+      </>
     );
   }
 

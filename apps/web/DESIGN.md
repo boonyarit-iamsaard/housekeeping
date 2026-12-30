@@ -118,7 +118,8 @@ move the bullets.
 ## Elevation & Depth
 
 Surfaces differ by color, not shadow. Only things that float have a shadow: sheets,
-dialogs, popovers, the bulk actions bar, the undo message and the phone's add button.
+dialogs, popovers, the bulk actions bar, the undo message and the phone's add button. The
+undo message drops its shadow inside Entry details, where it does not float.
 `surface-detail` and
 `surface-sheet` also redefine `background` for everything inside them, so rows and sticky
 bars match the surface they sit on.
@@ -193,7 +194,16 @@ Chips and counts are fully round.
   (respecting sort and filters) opens immediately, replacing the current history entry so
   Back returns straight to the list. Focus moves to a screen-reader-only heading carrying
   the new Entry's Title so it is announced without opening the phone keyboard, while Undo
-  remains available for the Entry that left. After the last loaded Entry—or when the Entry
+  remains available for the Entry that left. While details cover the page, the undo message
+  takes the place of Type and Status in their header, beside Close, until it goes, with
+  its own X before `Undo` so the two X buttons stay apart. No field or
+  action moves, so repeating `Drop` on one Entry after another never lands on `Undo`; docked
+  details leave it over the list. When details close, it moves back over the page for the rest
+  of its time. It keeps the same position while the next Entry loads. Wherever it shows, its
+  buttons are `44px` on phones, a long title is cut short but never the outcome after it (such
+  as `to Someday`, on a second line on phones), and a failed undo turns into the soft
+  `destructive` alert with its whole error and `Retry` in the same place, growing the header
+  by a line if it wraps. After the last loaded Entry—or when the Entry
   stays in the list—details closes as usual. Today, All, Calendar, and Future Log always
   close details on save or delete.
 - **Chips.** The `tint` utility: `secondary` in light. In dark, `selected` with normal text, so a chip does not
