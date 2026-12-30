@@ -1,6 +1,6 @@
 import { getTodayFolder, TODAY_FOLDERS } from "@housekeeping/domain/entry";
 import { useNavigate } from "@tanstack/react-router";
-import { type ComponentProps, useRef, useState } from "react";
+import { type ComponentProps, useRef } from "react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
@@ -14,9 +14,11 @@ import { TodayFolderSection } from "./today-folder";
 import { useBulkSelection } from "./use-bulk-selection";
 import { useLocalToday } from "./use-local-today";
 import { useOpenEntry } from "./use-open-entry";
-import { FiltersToggle, ViewFilters } from "./view-filters";
+import { ClearFiltersButton, ViewFilters } from "./view-filters";
 import type { ViewFilterSearch } from "./view-search";
-import { ListLoadError } from "./view-status";
+import { ListEmpty, ListLoadError } from "./view-status";
+import { focusFirstToolbarControl } from "./toolbar-fit";
+import { ViewToolbar } from "./view-toolbar";
 
 export interface TodayViewProps {
   search: ViewFilterSearch;
@@ -38,7 +40,9 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
   const activeFilterCount = [areaId, tagId].filter((id) => id !== undefined).length;
   const hasActiveFilters = activeFilterCount > 0;
   const hasError = todayQuery.error !== null || doneQuery.error !== null;
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const isEmpty = !todayQuery.isLoading && !doneQuery.isFetching && !hasError && rows.length === 0;
+  const isFilteredEmpty = isEmpty && hasActiveFilters;
+  const toolbarRef = useRef<HTMLDivElement>(null);
 
   const folderProps = {
     today,
@@ -51,12 +55,18 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
     void navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }) });
   }
 
+  function clearFiltersAndFocus() {
+    updateSearch({ areaId: undefined, tagId: undefined });
+    focusFirstToolbarControl(toolbarRef.current);
+  }
+
   const viewFilters = (
     <ViewFilters
       areaId={areaId ?? ""}
       tagId={tagId ?? ""}
       onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
       onTagChange={(next) => updateSearch({ tagId: next || undefined })}
+      showClear={!isFilteredEmpty}
     />
   );
 
@@ -67,20 +77,16 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
         <QuickCapture
           defaultDate={today}
           filter={{ areaId, tagId }}
-          placeholder="Add a task for today..."
-          filterControls={
-            isDesktop ? (
-              viewFilters
-            ) : (
-              <FiltersToggle
-                isOpen={filtersOpen}
-                activeCount={activeFilterCount}
-                onToggle={() => setFiltersOpen((open) => !open)}
-              />
-            )
-          }
+          placeholder="Add a task for today…"
+          renderToolbar={(chips) => (
+            <ViewToolbar
+              containerRef={toolbarRef}
+              left={chips}
+              filters={viewFilters}
+              activeFilterCount={activeFilterCount}
+            />
+          )}
         />
-        {!isDesktop && filtersOpen ? viewFilters : null}
       </div>
 
       <ListLoadError
@@ -91,8 +97,22 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
         className="mt-3 md:mx-6"
       />
       {todayQuery.isLoading ? <TodaySkeleton /> : null}
-      {!todayQuery.isLoading && !doneQuery.isFetching && !hasError && rows.length === 0 ? (
-        <TodayEmpty hasActiveFilters={hasActiveFilters} />
+      {isEmpty ? (
+        <ListEmpty
+          heading={
+            hasActiveFilters ? "No entries match your filters." : "Nothing planned for today."
+          }
+          hint={
+            hasActiveFilters
+              ? "Clear the filters to see the rest of today."
+              : "Add an entry above, or give one from the Inbox today's date."
+          }
+          action={
+            hasActiveFilters ? (
+              <ClearFiltersButton variant="outline" onClick={clearFiltersAndFocus} />
+            ) : undefined
+          }
+        />
       ) : null}
       {!todayQuery.isLoading &&
       (rows.length > 0 || doneQuery.isLoading || doneQuery.error !== null) ? (
@@ -100,7 +120,7 @@ export function TodayView({ search }: Readonly<TodayViewProps>) {
           {isDesktop && rows.length > 0 ? (
             <BulkActions {...bulkActions} selectAll={<SelectAllCheckbox {...selectAll} />} />
           ) : null}
-          <div className="@container space-y-3 px-3 py-3 md:px-6 [&_:is(button,input)]:scroll-mt-14">
+          <div className="@container space-y-3 px-3 py-3 md:px-6">
             {TODAY_FOLDERS.map((folder) => {
               const folderEntries = entries.filter(
                 (entry) => getTodayFolder({ ...entry, today }) === folder,
@@ -151,7 +171,7 @@ function DoneToday({ query, entries, folderProps }: Readonly<DoneTodayProps>) {
       )}
       {query.isLoading ? (
         <output className="block py-2 text-sm text-muted-foreground">
-          Loading what you finished today...
+          Loading what you finished today…
         </output>
       ) : null}
       {query.error === null ? null : (
@@ -203,8 +223,6 @@ function TodaySkeleton() {
   return (
     <div>
       <output className="sr-only">Loading today's entries</output>
-      {/* The room that the bulk actions bar will take. */}
-      <div className="h-12.25 border-b max-md:hidden" />
       <div className="px-3 py-3 md:px-6">
         <div className="h-6.5 w-1/3 rounded-t-lg bg-muted md:w-1/4" />
         <div className="rounded-xl rounded-tl-none bg-muted p-1.25">
@@ -218,21 +236,6 @@ function TodaySkeleton() {
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-function TodayEmpty({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }>) {
-  return (
-    <div className="px-6 py-16 text-center text-sm text-muted-foreground">
-      <p className="text-base font-bold text-foreground">
-        {hasActiveFilters ? "No entries match your filters." : "Nothing planned for today."}
-      </p>
-      <p className="mt-1">
-        {hasActiveFilters
-          ? "Clear the filters to see the rest of today."
-          : "Add an entry above, or give one from the Inbox today's date."}
-      </p>
     </div>
   );
 }

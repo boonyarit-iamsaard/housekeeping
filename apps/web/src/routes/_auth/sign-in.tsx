@@ -8,13 +8,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/core/auth/client";
+import { getAuthErrorMessage } from "@/core/auth/error-message";
 import { resetSessionCache } from "@/core/auth/session";
+import { useDocumentTitle } from "@/core/ui/document-title";
 
 export const Route = createFileRoute("/_auth/sign-in")({
   component: SignInPage,
 });
 
 function SignInPage() {
+  useDocumentTitle("Sign in");
   const { queryClient, signUpStatus } = Route.useRouteContext();
   const navigate = useNavigate();
 
@@ -31,20 +34,20 @@ function SignInPage() {
     try {
       const { error } = await authClient.signIn.email({ email, password });
       if (error) {
-        setErrorMessage(error.message ?? error.statusText ?? "Sign in failed.");
+        setErrorMessage(getAuthErrorMessage(error, "Could not sign you in. Please try again."));
         return;
       }
       resetSessionCache(queryClient);
       await navigate({ to: "/today", replace: true });
     } catch {
-      setErrorMessage("Could not reach the server. Please try again.");
+      setErrorMessage("Could not reach the server to sign you in. Please try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <AuthFolder title="Sign in" description="Access your Housekeeping workspace." side="left">
+    <AuthFolder title="Sign in" description="Sign in to your Housekeeping account." side="left">
       <form onSubmit={handleSubmit} className="space-y-4">
         {errorMessage ? (
           <Alert>

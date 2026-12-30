@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertCircle, Lock, Pencil, Plus, Trash2, X } from "lucide-react";
+import { AlertCircle, Lock, Pencil, Trash2, X } from "lucide-react";
 import type { KeyboardEvent, MouseEvent, ReactNode, SubmitEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
+import { AddBox } from "@/components/ui/add-box";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Folder } from "@/components/ui/folder";
 import { Input } from "@/components/ui/input";
+import { PageIntro } from "@/components/ui/page-intro";
 import type { Area } from "@/core/api/generated/types.gen";
+import { getApiErrorMessage } from "@/core/api/http";
 import { cn } from "@/core/ui/cn";
 import {
   useAreasQuery,
@@ -55,7 +58,7 @@ function AreasPage() {
       await createMutation.mutateAsync({ name: newName.trim() });
       setNewName("");
     } catch (err: unknown) {
-      setCreateError(err instanceof Error ? err.message : "Could not create area.");
+      setCreateError(getApiErrorMessage(err, "Could not add this area. Please try again."));
     }
     if (isFocusFree(form)) {
       newNameRef.current?.focus();
@@ -63,42 +66,25 @@ function AreasPage() {
   }
 
   return (
-    <div className="space-y-4 px-3 pb-4 md:px-6 md:pt-4">
-      <p className="px-1 text-sm text-muted-foreground md:px-0">
+    <div className="space-y-2.5 px-3 pb-4 md:px-6 md:pt-3">
+      <PageIntro>
         Manage your life domains. Deleting a custom area reassigns its entries to Personal.
-      </p>
+      </PageIntro>
 
       <form onSubmit={handleCreate} className="space-y-2.5">
-        <div className="flex items-center gap-2 rounded-lg surface-sheet border border-input p-1.5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring">
-          <Input
-            ref={newNameRef}
-            aria-label="New area name"
-            value={newName}
-            readOnly={isCreating}
-            onChange={(event) => {
-              setNewName(event.target.value);
-              setCreateError(null);
-            }}
-            placeholder="Add an area..."
-            maxLength={100}
-            className="border-0 bg-transparent px-2.5 outline-none"
-          />
-          <Button
-            type="submit"
-            size="sm"
-            disabled={newName.trim().length === 0 || isCreating}
-            className="h-10 shrink-0 px-4 text-sm md:h-8 md:px-3 md:text-xs"
-          >
-            {isCreating ? (
-              "Adding…"
-            ) : (
-              <>
-                <Plus className="size-4" />
-                Add area
-              </>
-            )}
-          </Button>
-        </div>
+        <AddBox
+          ref={newNameRef}
+          ariaLabel="New area name"
+          value={newName}
+          readOnly={isCreating}
+          onChange={(value) => {
+            setNewName(value);
+            setCreateError(null);
+          }}
+          placeholder="Add an area…"
+          maxLength={100}
+          isPending={isCreating}
+        />
         {createError ? <ErrorAlert>{createError}</ErrorAlert> : null}
       </form>
 
@@ -281,7 +267,7 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
       setLastAction(isFocusFree(row) ? "rename" : null);
       setAction(null);
     } catch (err: unknown) {
-      setRowError(err instanceof Error ? err.message : "Could not rename area.");
+      setRowError(getApiErrorMessage(err, "Could not rename this area. Please try again."));
     }
   }
 
@@ -292,7 +278,7 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
       const result = await deleteMutation.mutateAsync(area.id);
       onDeleted({ reassignedCount: result.reassignedCount, takesFocus: isFocusFree(row) });
     } catch (err: unknown) {
-      setRowError(err instanceof Error ? err.message : "Could not delete area.");
+      setRowError(getApiErrorMessage(err, "Could not delete this area. Please try again."));
     }
   }
 
@@ -324,15 +310,6 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
           />
           <div className="flex gap-2">
             <Button
-              type="submit"
-              size="sm"
-              focusableWhenDisabled
-              disabled={isPending}
-              className={ROW_BUTTON}
-            >
-              {isPending ? "Saving…" : "Save"}
-            </Button>
-            <Button
               type="button"
               variant="ghost"
               size="sm"
@@ -341,6 +318,15 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
               className={ROW_BUTTON}
             >
               Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              focusableWhenDisabled
+              disabled={isPending}
+              className={ROW_BUTTON}
+            >
+              {isPending ? "Saving…" : "Save"}
             </Button>
           </div>
         </form>
@@ -357,17 +343,6 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
           <div className="flex shrink-0 gap-2">
             <Button
               type="button"
-              variant="destructive"
-              size="sm"
-              focusableWhenDisabled
-              disabled={isPending}
-              onClick={handleConfirmDelete}
-              className={ROW_BUTTON}
-            >
-              {isPending ? "Deleting…" : "Confirm delete"}
-            </Button>
-            <Button
-              type="button"
               variant="ghost"
               size="sm"
               autoFocus
@@ -377,6 +352,17 @@ function AreaRow({ area, onDeleted }: Readonly<AreaRowProps>) {
               className={ROW_BUTTON}
             >
               Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              focusableWhenDisabled
+              disabled={isPending}
+              onClick={handleConfirmDelete}
+              className={ROW_BUTTON}
+            >
+              {isPending ? "Deleting…" : "Confirm delete"}
             </Button>
           </div>
         </div>

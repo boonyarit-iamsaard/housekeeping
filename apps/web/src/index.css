@@ -97,9 +97,13 @@
   }
 
   html {
-    /* Keeps focused controls and year jumps clear of the sticky header and the capture button. */
+    /* Keeps focused controls and year jumps clear of the sticky header and floating bars. */
     scroll-padding-block: calc(4rem + env(safe-area-inset-top))
-      calc(9rem + env(safe-area-inset-bottom));
+      max(calc(9rem + env(safe-area-inset-bottom)), calc(var(--bulk-bar-offset, 0px) + 2rem));
+  }
+
+  :root:has(aside[data-entry-detail-docked]) {
+    --detail-panel-offset: 24rem;
   }
 
   body {

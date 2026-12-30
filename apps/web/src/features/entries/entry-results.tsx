@@ -8,6 +8,8 @@ export interface EntryResultsProps extends EntryTableProps {
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   onLoadMore: () => void;
+  /** Omit Status in phone rows when the screen already implies it. */
+  omitStatus?: boolean;
 }
 
 /** The loaded Entries of a view: a table on desktop, a list on phones. */
@@ -15,6 +17,7 @@ export function EntryResults({
   hasNextPage,
   isFetchingNextPage,
   onLoadMore,
+  omitStatus,
   ...table
 }: Readonly<EntryResultsProps>) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
@@ -29,6 +32,7 @@ export function EntryResults({
               <EntryRow
                 entry={entry}
                 selected={entry.id === table.openEntryId}
+                omitStatus={omitStatus}
                 onSelect={(selected) => table.onOpenEntry(selected.id)}
               />
             </li>

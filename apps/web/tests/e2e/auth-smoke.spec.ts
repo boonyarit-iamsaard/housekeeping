@@ -82,6 +82,46 @@ test("a failed sign-in explains itself and keeps the form and the focus", async 
   await expect(page.getByLabel("Password")).toHaveValue("not the password");
 });
 
+test("server errors on sign-in and sign-up show plain messages and keep input", async ({
+  page,
+}) => {
+  await page.route("**/api/auth/sign-in/email", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ message: "Request failed with status 500" }),
+    }),
+  );
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill("owner@example.com");
+  await page.getByLabel("Password").fill("my secret password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toContainText("Could not sign you in. Please try again.");
+  await expect(page.getByRole("alert")).not.toContainText("Request failed with status 500");
+  await expect(page.getByLabel("Email")).toHaveValue("owner@example.com");
+  await expect(page.getByLabel("Password")).toHaveValue("my secret password");
+
+  await page.route("**/api/auth/sign-up/email", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ message: "Internal Server Error" }),
+    }),
+  );
+  await page.goto("/sign-up");
+  await page.getByLabel("Name").fill("New Owner");
+  await page.getByLabel("Email").fill("new-owner@example.com");
+  await page.getByLabel("Password").fill("correct horse battery staple");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Could not create your account. Please try again.",
+  );
+  await expect(page.getByRole("alert")).not.toContainText("Internal Server Error");
+  await expect(page.getByLabel("Name")).toHaveValue("New Owner");
+  await expect(page.getByLabel("Email")).toHaveValue("new-owner@example.com");
+  await expect(page.getByLabel("Password")).toHaveValue("correct horse battery staple");
+});
+
 test("a failed sign-up check says so, and can be tried again", async ({ page }) => {
   let failing = true;
   let slow: PromiseWithResolvers<void> | undefined;

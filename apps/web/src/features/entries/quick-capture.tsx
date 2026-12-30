@@ -1,12 +1,11 @@
 import type { LucideIcon } from "lucide-react";
-import { AlertCircle, Calendar, Plus, X } from "lucide-react";
+import { AlertCircle, Calendar, X } from "lucide-react";
 import type { ReactNode, SubmitEvent } from "react";
 import { useEffect, useRef, useState } from "react";
+import { AddBox } from "@/components/ui/add-box";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import type { CreateEntryRequest } from "@/core/api/generated/types.gen";
-import { createIdempotencyKey } from "@/core/api/http";
+import { createIdempotencyKey, getApiErrorMessage } from "@/core/api/http";
 import { formatDisplayDate } from "./dates";
 import { useAreasQuery, useCreateEntryMutation, useTagsQuery } from "./queries";
 import { STATUS_DISPLAY } from "./status-display";
@@ -24,8 +23,8 @@ export interface QuickCaptureProps {
   placeholder: string;
   autoFocus?: boolean;
   onCreated?: () => void;
-  /** The view's filter controls, which share the chips' line to save height. */
-  filterControls?: ReactNode;
+  /** When provided, wraps the capture chips line inside the screen's shared toolbar. */
+  renderToolbar?: (chips: ReactNode) => ReactNode;
 }
 
 export function QuickCapture({
@@ -35,7 +34,7 @@ export function QuickCapture({
   placeholder,
   autoFocus = false,
   onCreated,
-  filterControls,
+  renderToolbar,
 }: Readonly<QuickCaptureProps>) {
   const [title, setTitle] = useState("");
   const [activeDate, setActiveDate] = useState<string | null>(defaultDate);
@@ -132,89 +131,78 @@ export function QuickCapture({
       setRemovedTagId(undefined);
       onCreated?.();
     } catch (error: unknown) {
-      setErrorMessage(error instanceof Error ? error.message : "Could not save entry.");
+      setErrorMessage(getApiErrorMessage(error, "Could not save this entry. Please try again."));
     }
   }
 
   const hasStatusChip = activeStatus === "waiting" || activeStatus === "someday";
+  const hasAnyChip =
+    hasStatusChip || activeDate !== null || activeArea !== undefined || activeTag !== undefined;
   const isPending = createMutation.isPending;
+
+  const chips = (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      {hasAnyChip ? (
+        <span className="font-semibold text-muted-foreground">Adds to</span>
+      ) : (
+        <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 font-semibold text-muted-foreground">
+          Adds to Inbox
+        </span>
+      )}
+
+      {hasStatusChip ? (
+        <CaptureChip
+          icon={STATUS_DISPLAY[activeStatus].icon}
+          label={STATUS_DISPLAY[activeStatus].label}
+          clearLabel={`Don't add to ${STATUS_DISPLAY[activeStatus].label}`}
+          disabled={isPending}
+          onClear={handleClearStatus}
+        />
+      ) : null}
+
+      {activeDate !== null ? (
+        <CaptureChip
+          icon={Calendar}
+          label={formatDisplayDate(activeDate)}
+          clearLabel={`Don't add to ${formatDisplayDate(activeDate)}`}
+          disabled={isPending}
+          onClear={handleClearDate}
+        />
+      ) : null}
+
+      {activeArea !== undefined ? (
+        <CaptureChip
+          label={activeArea.name}
+          clearLabel={`Don't add to ${activeArea.name}`}
+          disabled={isPending}
+          onClear={handleClearArea}
+        />
+      ) : null}
+
+      {activeTag !== undefined ? (
+        <CaptureChip
+          label={`#${activeTag.name}`}
+          clearLabel={`Don't add to #${activeTag.name}`}
+          disabled={isPending}
+          onClear={handleClearTag}
+        />
+      ) : null}
+    </div>
+  );
 
   return (
     <form onSubmit={handleSubmit} className="space-y-2.5">
-      <div className="flex items-center gap-2 rounded-lg surface-sheet border border-input p-1.5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring">
-        <Input
-          ref={titleRef}
-          aria-label="Entry title"
-          placeholder={placeholder}
-          value={title}
-          disabled={isPending}
-          onChange={(event) => handleTitleChange(event.target.value)}
-          className="border-0 bg-transparent px-2.5 outline-none"
-        />
-        <Button
-          type="submit"
-          size="sm"
-          disabled={title.trim().length === 0 || isPending}
-          className="h-10 shrink-0 px-4 text-sm md:h-8 md:px-3 md:text-xs"
-        >
-          {isPending ? (
-            "Adding…"
-          ) : (
-            <>
-              <Plus className="size-4" />
-              Add
-            </>
-          )}
-        </Button>
-      </div>
+      <AddBox
+        ref={titleRef}
+        ariaLabel="Entry title"
+        placeholder={placeholder}
+        value={title}
+        disabled={isPending}
+        isPending={isPending}
+        onChange={handleTitleChange}
+      />
 
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        {activeDate === null && !hasStatusChip ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 font-semibold text-muted-foreground">
-            Inbox
-          </span>
-        ) : null}
-
-        {hasStatusChip ? (
-          <CaptureChip
-            icon={STATUS_DISPLAY[activeStatus].icon}
-            label={STATUS_DISPLAY[activeStatus].label}
-            clearLabel="Clear default status"
-            disabled={isPending}
-            onClear={handleClearStatus}
-          />
-        ) : null}
-
-        {activeDate !== null ? (
-          <CaptureChip
-            icon={Calendar}
-            label={formatDisplayDate(activeDate)}
-            clearLabel="Clear default date"
-            disabled={isPending}
-            onClear={handleClearDate}
-          />
-        ) : null}
-
-        {activeArea !== undefined ? (
-          <CaptureChip
-            label={activeArea.name}
-            clearLabel="Clear default area"
-            disabled={isPending}
-            onClear={handleClearArea}
-          />
-        ) : null}
-
-        {activeTag !== undefined ? (
-          <CaptureChip
-            label={`#${activeTag.name}`}
-            clearLabel="Clear default tag"
-            disabled={isPending}
-            onClear={handleClearTag}
-          />
-        ) : null}
-
-        {filterControls ? <div className="ml-auto">{filterControls}</div> : null}
-      </div>
+      {renderToolbar ? renderToolbar(chips) : chips}
 
       {errorMessage ? (
         <Alert>
@@ -242,7 +230,7 @@ function CaptureChip({
   onClear,
 }: Readonly<CaptureChipProps>) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1 rounded-full tint py-0.5 pl-2.5 pr-1 font-semibold">
+    <span className="inline-flex max-w-full items-center gap-1 rounded-full tint pl-3 pr-0 font-semibold hover-only:py-0.5 hover-only:pl-2.5 hover-only:pr-1">
       {Icon ? <Icon className="size-3 shrink-0" /> : null}
       <span className="truncate">{label}</span>
       <button
@@ -250,7 +238,7 @@ function CaptureChip({
         aria-label={clearLabel}
         disabled={disabled}
         onClick={onClear}
-        className="ml-0.5 shrink-0 rounded-full p-1.5 hover:bg-current/10 disabled:opacity-50"
+        className="ml-0.5 flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-current/10 hover-only:size-6 disabled:opacity-50"
       >
         <X className="size-3" />
       </button>

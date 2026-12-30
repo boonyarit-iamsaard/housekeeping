@@ -67,9 +67,19 @@ test("desktop month shows Fixed vs Planned, placements, Any day, busy +N more, a
   const weekdayHeaders = page.locator("div.grid.grid-cols-7").first().locator("span");
   await expect(weekdayHeaders.first()).toHaveText(/Mon/i);
 
-  // "Any day" in current month
+  // "Any day" in current month is a real heading
   const anyDaySection = page.getByRole("region", { name: "Any day" }).first();
+  await expect(anyDaySection.getByRole("heading", { name: "Any day" })).toBeVisible();
   await expect(anyDaySection.getByRole("button", { name: "Month goal" })).toBeVisible();
+
+  // Desktop month grid has no dead day-number buttons (only Add, entries, and +N more)
+  const dayButtons = page.locator("[data-calendar-day] button[aria-pressed]");
+  await expect(dayButtons).toHaveCount(0);
+
+  // Entry titles use weight 500
+  await expect(
+    page.locator(`[data-calendar-day="${day10}"]`).getByRole("button", { name: "Renew passport" }),
+  ).toHaveCSS("font-weight", "500");
 
   // day10: Renew passport (Planned) and Submit form (Done, crossed out)
   const cell10 = page.locator(`[data-calendar-day="${day10}"]`);
@@ -169,6 +179,10 @@ test("phone bottom bar, day list with Fixed/Planned and Any day, and opening det
   ]);
   await openView(mobileNav, "Calendar");
 
+  const legend = page.getByRole("list", { name: "Dot legend" });
+  await expect(legend).toBeVisible();
+  await expect(legend.getByRole("listitem")).toHaveText(["Deadline", "Entry"]);
+
   await page.locator(`[data-calendar-day="${targetDay}"] button`).first().click();
   const selectedDaySection = page.getByRole("region", { name: "Selected day" });
   await expect(
@@ -180,6 +194,11 @@ test("phone bottom bar, day list with Fixed/Planned and Any day, and opening det
     selectedDaySection
       .getByRole("region", { name: "Planned" })
       .getByRole("button", { name: /Phone errand/ }),
+  ).toBeVisible();
+  await expect(
+    selectedDaySection
+      .getByRole("region", { name: "Any day" })
+      .getByRole("heading", { name: "Any day" }),
   ).toBeVisible();
   await expect(
     selectedDaySection
@@ -517,7 +536,11 @@ test("dragging in Week replans Planned entries, refuses the rest, and can be und
   await expect(page.getByRole("button", { name: /Deadline: Chase quote/ })).toBeVisible();
   await entryCard(page, "Chase quote").click();
   const detail = page.getByRole("complementary", { name: "Entry details" });
-  await expect(detail.getByLabel("Status", { exact: true })).toHaveValue("waiting");
+  await expect(detail.getByLabel("Status", { exact: true })).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: "Waiting", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(detail.getByRole("button", { name: /^Deadline:/ })).toHaveText(
     shownDate("2026-05-02"),
   );
@@ -563,7 +586,8 @@ test("a failed move returns the entry with an error, and details offer the same 
   await expect(plannedList(page, "2026-05-01").getByText("Water plants")).toBeVisible();
   failMove();
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText('Could not move "Water plants"');
+  await expect(alert).toContainText('Could not move "Water plants". Please try again.');
+  await expect(alert).not.toContainText("Failed to fetch");
   await expect(plannedList(page, "2026-04-29").getByText("Water plants")).toBeVisible();
   await expect(plannedList(page, "2026-05-01")).toHaveCount(0);
   await expect(page.getByRole("status")).toHaveCount(0);
@@ -583,10 +607,10 @@ test("a failed move returns the entry with an error, and details offer the same 
   // The same change from details, by keyboard only.
   await plannedList(page, "2026-05-01").getByRole("button").focus();
   await page.keyboard.press("Enter");
-  await detail.getByRole("button", { name: "month", exact: true }).focus();
+  await detail.getByRole("button", { name: "Month", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate("2026-05"));
-  await detail.getByLabel("Title").focus();
+  await detail.getByRole("button", { name: "Save" }).focus();
   await page.keyboard.press("Enter");
   await expect(
     page.getByRole("region", { name: "Any day in May 2026" }).getByText("Water the plants"),
@@ -625,3 +649,111 @@ test("a Week left open past midnight moves today on and refuses a drop on yester
   await expect(calendarDay(page, "2026-04-30")).toHaveAttribute("data-drop", "allowed");
   await page.mouse.up();
 });
+
+test("tablet week shows a scroll edge while days are out of sight, and phone labels count deadlines", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await signUpToToday(page, { prefix: "cal-a11y", name: "Calendar A11y" });
+  const deadlineDay = "2026-04-15";
+  const singleEntryDay = "2026-04-16";
+  await seedEntries(page, [
+    { title: "Pay taxes", deadline: deadlineDay },
+    { title: "Buy milk", date: singleEntryDay },
+    { title: "April note", date: "2026-04" },
+  ]);
+
+  await page.goto("/calendar?date=2026-04-15");
+  await expect(page.getByRole("heading", { name: "Any day in April 2026" })).toHaveCSS(
+    "font-weight",
+    "800",
+  );
+  await expect(page.locator('[data-scroll-edge="right"]')).toBeVisible();
+  await expect(page.locator('[data-scroll-edge="left"]')).toHaveCount(0);
+
+  // Scroll the week board all the way to the right: right edge disappears, left edge shows.
+  await page.locator('[data-calendar-day="2026-04-19"]').scrollIntoViewIfNeeded();
+  await expect(page.locator('[data-scroll-edge="left"]')).toBeVisible();
+  await expect(page.locator('[data-scroll-edge="right"]')).toHaveCount(0);
+
+  // Phone month labels count entries and active Deadlines with proper plurals.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/calendar?date=2026-04-15");
+  await expect(
+    page.locator(`[data-calendar-day="${deadlineDay}"] button`).first(),
+  ).toHaveAccessibleName(/1 entry, 1 deadline/);
+  await expect(
+    page.locator(`[data-calendar-day="${singleEntryDay}"] button`).first(),
+  ).toHaveAccessibleName(/1 entry$/);
+  await expect(page.getByRole("list", { name: "Dot legend" })).toBeVisible();
+});
+
+test.describe("touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("calendar arrows and range controls have 44px non-overlapping hit areas", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 900 });
+    await signUpToToday(page, { prefix: "cal-touch", name: "Calendar Touch" });
+    await page.goto("/calendar");
+
+    const range = page.getByRole("group", { name: "Calendar range" });
+    await expect(range.getByRole("button", { name: "Week", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(range.getByRole("button", { name: "Month", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    const prev = page.getByRole("button", { name: "Previous week" });
+    const todayBtn = page.getByRole("button", { name: "Today", exact: true });
+    const next = page.getByRole("button", { name: "Next week" });
+    const [prevBox, todayBox, nextBox] = await Promise.all([
+      prev.boundingBox(),
+      todayBtn.boundingBox(),
+      next.boundingBox(),
+    ]);
+    if (prevBox === null || todayBox === null || nextBox === null) {
+      throw new Error("Expected calendar stepper button bounding boxes");
+    }
+    for (const box of [prevBox, todayBox, nextBox]) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(prevBox.x + prevBox.width).toBeLessThanOrEqual(todayBox.x + 0.5);
+    expect(todayBox.x + todayBox.width).toBeLessThanOrEqual(nextBox.x + 0.5);
+  });
+});
+
+for (const { device, viewport } of [
+  { device: "desktop", viewport: { width: 1280, height: 900 } },
+  { device: "phone", viewport: { width: 390, height: 844 } },
+]) {
+  test(`${device} month opens when an Any day entry has a Deadline, and its stepper stays put`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await signUpToToday(page, { prefix: `cal-any-${device}`, name: "Calendar Any Day" });
+    await seedEntries(page, [
+      { title: "File tax return", date: "2027-01", deadline: "2027-01-31" },
+    ]);
+
+    await page.goto("/calendar?mode=month&date=2026-12-01");
+    const next = page.getByRole("button", { name: "Next month" });
+    const before = await next.boundingBox();
+    await next.click();
+
+    await expect(page.getByRole("heading", { level: 2, name: "January 2027" })).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "Any day" })
+        .getByRole("button", { name: "File tax return", exact: true })
+        .filter({ visible: true }),
+    ).toBeVisible();
+    // Headings differ in width, so the stepper must not sit after one.
+    expect(await next.boundingBox()).toEqual(before);
+  });
+}

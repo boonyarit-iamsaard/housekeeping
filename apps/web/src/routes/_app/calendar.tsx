@@ -15,6 +15,7 @@ import { ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { cn } from "@/core/ui/cn";
 import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
 import { CalendarMonthView } from "@/features/entries/calendar-month-view";
@@ -33,10 +34,14 @@ import { ViewFilters } from "@/features/entries/view-filters";
 import type { ViewFilterSearch } from "@/features/entries/view-search";
 import { validateViewFilterSearch } from "@/features/entries/view-search";
 import { ListLoadError } from "@/features/entries/view-status";
+import { ViewToolbar } from "@/features/entries/view-toolbar";
 
-const CALENDAR_MODES = { week: "Week", month: "Month" } as const;
+const CALENDAR_MODE_OPTIONS = [
+  { value: "week", label: "Week" },
+  { value: "month", label: "Month" },
+] as const;
 
-type CalendarMode = keyof typeof CALENDAR_MODES;
+type CalendarMode = (typeof CALENDAR_MODE_OPTIONS)[number]["value"];
 
 export interface CalendarSearch extends ViewFilterSearch {
   mode?: CalendarMode;
@@ -126,6 +131,8 @@ function CalendarPage() {
     updateSearch({ date: nextDate });
   }
 
+  const activeFilterCount = [areaId, tagId].filter((id) => id !== undefined).length;
+
   return (
     <div
       className={cn(
@@ -135,76 +142,67 @@ function CalendarPage() {
           "h-[calc(100dvh-5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-128",
       )}
     >
-      <div className="space-y-3 border-b px-3 pb-3 pt-2 md:px-6 md:pt-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-base font-extrabold max-md:pl-1 md:text-lg">
-            {mode === "week" ? formatDayRangeHeading(start, end) : formatMonthHeading(month)}
-          </h2>
+      <div className="border-b px-3 pb-2.5 pt-2 md:px-6 md:py-3">
+        <ViewToolbar
+          left={
+            <>
+              {isDesktop ? (
+                <SegmentedControl
+                  label="Calendar range"
+                  options={CALENDAR_MODE_OPTIONS}
+                  value={mode}
+                  onChange={(next) => updateSearch({ mode: next })}
+                  size="sm"
+                />
+              ) : null}
 
-          {isDesktop ? (
-            <fieldset
-              aria-label="Calendar range"
-              className="surface-sheet min-w-0 inline-flex items-center gap-0.5 rounded-md border p-0.5"
-            >
-              {(["week", "month"] as const).map((option) => (
+              <div className="surface-sheet inline-flex items-center gap-0.5 rounded-md border p-0.5">
                 <Button
-                  key={option}
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-pressed={option === mode}
-                  className={cn(
-                    "min-h-7 rounded-sm px-2.5",
-                    option === mode
-                      ? "tint font-bold ring-1 ring-inset ring-primary/40 hover:bg-secondary dark:hover:bg-selected"
-                      : "text-muted-foreground",
-                  )}
-                  onClick={() => updateSearch({ mode: option })}
+                  className="size-11 p-0 text-muted-foreground hover-only:size-7"
+                  aria-label={`Previous ${mode}`}
+                  onClick={() => step(-1)}
                 >
-                  {CALENDAR_MODES[option]}
+                  <ChevronLeft className="size-4" />
                 </Button>
-              ))}
-            </fieldset>
-          ) : null}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-11 px-2.5 hover-only:min-h-7"
+                  onClick={() => updateSearch({ date: undefined })}
+                >
+                  Today
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="size-11 p-0 text-muted-foreground hover-only:size-7"
+                  aria-label={`Next ${mode}`}
+                  onClick={() => step(1)}
+                >
+                  <ChevronRight className="size-4" />
+                </Button>
+              </div>
 
-          <div className="surface-sheet inline-flex items-center gap-0.5 rounded-md border p-0.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="size-9 p-0 text-muted-foreground md:size-7"
-              aria-label={`Previous ${mode}`}
-              onClick={() => step(-1)}
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="min-h-9 px-2.5 md:min-h-7"
-              onClick={() => updateSearch({ date: undefined })}
-            >
-              Today
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="size-9 p-0 text-muted-foreground md:size-7"
-              aria-label={`Next ${mode}`}
-              onClick={() => step(1)}
-            >
-              <ChevronRight className="size-4" />
-            </Button>
-          </div>
-        </div>
-
-        <ViewFilters
-          areaId={areaId ?? ""}
-          tagId={tagId ?? ""}
-          onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
-          onTagChange={(next) => updateSearch({ tagId: next || undefined })}
+              {/* Last, because its width changes with the dates and would move the controls. */}
+              <h2 className="text-base font-extrabold pl-1 md:text-lg">
+                {mode === "week" ? formatDayRangeHeading(start, end) : formatMonthHeading(month)}
+              </h2>
+            </>
+          }
+          filters={
+            <ViewFilters
+              areaId={areaId ?? ""}
+              tagId={tagId ?? ""}
+              onAreaChange={(next) => updateSearch({ areaId: next || undefined })}
+              onTagChange={(next) => updateSearch({ tagId: next || undefined })}
+            />
+          }
+          activeFilterCount={activeFilterCount}
         />
       </div>
 

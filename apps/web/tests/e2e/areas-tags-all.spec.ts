@@ -19,13 +19,13 @@ test("areas management: Personal protected, create/duplicate/rename, and delete 
 
   // Create custom Area "Health".
   await page.getByLabel("New area name").fill("Health");
-  await page.getByRole("button", { name: "Add area" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   const healthRow = page.getByRole("listitem").filter({ hasText: "Health" });
   await expect(healthRow).toBeVisible();
 
   // Case-insensitive duplicate shows an error alert.
   await page.getByLabel("New area name").fill("health");
-  await page.getByRole("button", { name: "Add area" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("already exists");
 
   // Rename "Health" to "Fitness".
@@ -75,9 +75,9 @@ test("areas keep the keyboard in place through add, rename, and delete", async (
 
   // Nothing to add yet.
   const newName = page.getByLabel("New area name");
-  await expect(page.getByRole("button", { name: "Add area" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Add", exact: true })).toBeDisabled();
   await newName.fill("Garden");
-  await page.getByRole("button", { name: "Add area" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText("Garden", { exact: true })).toBeVisible();
   await expect(newName).toBeFocused();
   await expect(newName).toHaveValue("");
@@ -198,6 +198,28 @@ test("a failed areas load offers Retry", async ({ page }) => {
   await expect(page.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Rename Work" })).toBeFocused();
+
+  // A 500 on create shows a plain message without server text and keeps the name.
+  await page.route(`${API_ORIGIN}/v1/areas`, async (route) => {
+    if (route.request().method() === "POST") {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          status: 500,
+          code: "internal-error",
+          title: "Request failed with status 500",
+        }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+  await page.getByLabel("New area name").fill("Hobbies");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(alert).toContainText("Could not add this area. Please try again.");
+  await expect(alert).not.toContainText("Request failed with status 500");
+  await expect(page.getByLabel("New area name")).toHaveValue("Hobbies");
 });
 
 test("inline tag creation, autocomplete, and in-view area/tag filters", async ({ page }) => {
@@ -206,7 +228,7 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
   await openView(mainNav, "Inbox");
 
-  await page.getByPlaceholder("Capture a fleeting thought...").fill("Buy groceries");
+  await page.getByPlaceholder("Capture a fleeting thought…").fill("Buy groceries");
   await page.getByLabel("Entry title").press("Enter");
   await expect(page.getByText("Buy groceries")).toBeVisible();
 
@@ -268,8 +290,9 @@ test("list capture follows the filter, keeps the Title, and renews its key when 
   await seedEntries(page, [{ title: "Tagged already", tags: ["errands"] }]);
   await page.goto("/inbox");
   const title = page.getByLabel("Entry title");
-  const clearArea = page.getByRole("button", { name: "Clear default area" });
-  const clearTag = page.getByRole("button", { name: "Clear default tag" });
+  const clearPersonal = page.getByRole("button", { name: "Don't add to Personal" });
+  const clearWork = page.getByRole("button", { name: "Don't add to Work" });
+  const clearTag = page.getByRole("button", { name: "Don't add to #errands" });
   const areaFilter = page.getByLabel("Filter by area");
 
   const keys: (string | undefined)[] = [];
@@ -287,12 +310,14 @@ test("list capture follows the filter, keeps the Title, and renews its key when 
   });
 
   await title.fill("Collect parcel");
-  await expect(clearArea).toHaveCount(0);
+  await expect(page.getByText("Adds to Inbox", { exact: true })).toBeVisible();
+  await expect(clearPersonal).toHaveCount(0);
   await areaFilter.selectOption({ label: "Personal" });
   await page.getByLabel("Filter by tag").selectOption({ label: "#errands" });
+  await expect(page.getByText("Adds to", { exact: true })).toBeVisible();
   await expect(clearTag).toBeVisible();
-  await clearArea.click();
-  await expect(clearArea).toHaveCount(0);
+  await clearPersonal.click();
+  await expect(clearPersonal).toHaveCount(0);
 
   for (const attempts of [1, 2]) {
     await title.press("Enter");
@@ -303,7 +328,7 @@ test("list capture follows the filter, keeps the Title, and renews its key when 
 
   // A new filter brings back a removed chip and changes what is sent.
   await areaFilter.selectOption({ label: "Work" });
-  await expect(clearArea).toBeVisible();
+  await expect(clearWork).toBeVisible();
   await expect(title).toHaveValue("Collect parcel");
   await title.press("Enter");
   const row = page.getByRole("row").filter({ hasText: "Collect parcel" });
@@ -319,11 +344,12 @@ test("list capture follows the filter, keeps the Title, and renews its key when 
   await expect(title).toHaveValue("");
   await expect(clearTag).toBeVisible();
 
-  // The global dialog captures to Inbox without the filter.
+  // The global dialog captures to Inbox with the screen's active Area and Tag filters.
   await page.getByRole("button", { name: "New entry" }).click();
-  const dialog = page.getByRole("dialog", { name: "Capture entry" });
-  await expect(dialog.getByText("Inbox", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /^Clear default / })).toHaveCount(0);
+  const dialog = page.getByRole("dialog", { name: "Add to Inbox" });
+  await expect(dialog.getByText("Adds to", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Don't add to Work" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Don't add to #errands" })).toBeVisible();
 });
 
 test("list capture ignores a filter whose Area or Tag no longer exists", async ({ page }) => {
@@ -333,7 +359,7 @@ test("list capture ignores a filter whose Area or Tag no longer exists", async (
   await expect(
     page.getByLabel("Filter by area").getByRole("option", { name: "Work" }),
   ).toBeAttached();
-  await expect(page.getByRole("button", { name: /^Clear default / })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Don't add to / })).toHaveCount(0);
 
   await page.getByLabel("Entry title").fill("Plain entry");
   const request = page.waitForRequest(
@@ -467,7 +493,19 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
 
   // Status presets: Done, Dropped, Active.
   const statusGroup = page.getByRole("group", { name: "Status filter" });
+  await expect(statusGroup.getByRole("button", { name: "All", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await statusGroup.getByRole("button", { name: "Done" }).click();
+  await expect(statusGroup.getByRole("button", { name: "Done" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(statusGroup.getByRole("button", { name: "All", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await expect(allTable.locator("tbody > tr")).toHaveCount(1);
   await expect(allTable).toContainText("Team summit");
 
@@ -498,4 +536,41 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
   await page.getByLabel("Filter by tag").selectOption({ label: "#finance" });
   await expect(allTable.locator("tbody > tr")).toHaveCount(1);
   await expect(allTable).toContainText("Annual tax filing");
+});
+
+test.describe("touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("capture chip remove buttons have 44px non-overlapping hit areas", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signUpToToday(page, { prefix: "chip-touch", name: "Chip Touch" });
+    await seedEntries(page, [{ title: "Tagged item", tags: ["errands"] }]);
+    await page.goto("/inbox");
+
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    await page.getByLabel("Filter by area").selectOption({ label: "Work" });
+    await page.getByLabel("Filter by tag").selectOption({ label: "#errands" });
+
+    const clearArea = page.getByRole("button", { name: "Don't add to Work" });
+    const clearTag = page.getByRole("button", { name: "Don't add to #errands" });
+    await expect(clearArea).toBeVisible();
+    await expect(clearTag).toBeVisible();
+
+    const areaBox = await clearArea.boundingBox();
+    const tagBox = await clearTag.boundingBox();
+    if (areaBox === null || tagBox === null) {
+      throw new Error("Expected chip remove button bounding boxes");
+    }
+    expect(areaBox.width).toBeGreaterThanOrEqual(44);
+    expect(areaBox.height).toBeGreaterThanOrEqual(44);
+    expect(tagBox.width).toBeGreaterThanOrEqual(44);
+    expect(tagBox.height).toBeGreaterThanOrEqual(44);
+
+    const overlaps =
+      areaBox.x < tagBox.x + tagBox.width &&
+      tagBox.x < areaBox.x + areaBox.width &&
+      areaBox.y < tagBox.y + tagBox.height &&
+      tagBox.y < areaBox.y + areaBox.height;
+    expect(overlaps).toBe(false);
+  });
 });

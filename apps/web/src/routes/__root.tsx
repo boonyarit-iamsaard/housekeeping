@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Link, Outlet } from "@tanstack/react-router";
+import { useDocumentTitle } from "@/core/ui/document-title";
 
 export interface RouterContext {
   readonly queryClient: QueryClient;
@@ -16,6 +17,7 @@ function RootLayout() {
 }
 
 function NotFoundView() {
+  useDocumentTitle("Page not found");
   return (
     <main className="flex min-h-screen items-center justify-center px-6 pb-safe-6 pt-safe-6">
       <div className="space-y-3 text-center">
@@ -30,6 +32,7 @@ function NotFoundView() {
 }
 
 function RootErrorView() {
+  useDocumentTitle("Something went wrong");
   return (
     <main className="flex min-h-screen items-center justify-center px-6 pb-safe-6 pt-safe-6">
       <div className="space-y-3 text-center">

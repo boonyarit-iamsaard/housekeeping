@@ -47,7 +47,7 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   await expect(page.getByLabel("Entry title")).toHaveCount(0);
 
   await page.getByRole("button", { name: "New entry" }).click();
-  const captureDialog = page.getByRole("dialog", { name: "Capture entry" });
+  const captureDialog = page.getByRole("dialog", { name: "Add to Inbox" });
   await captureDialog.getByLabel("Entry title").fill("Global capture from stale");
   await captureDialog.getByLabel("Entry title").press("Enter");
   await expect(captureDialog).toBeHidden();
@@ -69,13 +69,13 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
 
   // Waiting view: clearable Waiting default chip.
   await openView(mainNav, "Waiting");
-  await expect(page.getByRole("button", { name: "Clear default status" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Don't add to Waiting" })).toBeVisible();
   await page.getByLabel("Entry title").fill("Await landlord reply");
   await page.getByLabel("Entry title").press("Enter");
   await expect(page.getByText("Await landlord reply")).toBeVisible();
 
   // Clearing the Waiting chip routes the next capture to Inbox.
-  await page.getByRole("button", { name: "Clear default status" }).click();
+  await page.getByRole("button", { name: "Don't add to Waiting" }).click();
   await page.getByLabel("Entry title").fill("Cleared chip inbox note");
   await page.getByLabel("Entry title").press("Enter");
   await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeHidden();
@@ -83,7 +83,7 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
 
   // Someday view: clearable Someday default chip.
   await openView(mainNav, "Someday");
-  await expect(page.getByRole("button", { name: "Clear default status" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Don't add to Someday" })).toBeVisible();
   await page.getByLabel("Entry title").fill("Learn woodworking");
   await page.getByLabel("Entry title").press("Enter");
   await expect(page.getByText("Learn woodworking")).toBeVisible();
@@ -106,7 +106,10 @@ test("desktop weekly reset: stale badge, month quick-date, waiting/someday chips
   await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeVisible();
   await expect(page.getByText("14:30")).toBeVisible();
   await page.getByRole("button", { name: "Re-date Cleared chip inbox note" }).click();
-  await page.getByRole("menuitem", { name: "Clear (Inbox)" }).click();
+  await page
+    .getByRole("group", { name: "Date options" })
+    .getByRole("button", { name: "Clear (Inbox)" })
+    .click();
   await expect(page.getByText("Cleared chip inbox note", { exact: true })).toBeHidden();
 
   await openView(mainNav, "Inbox");
@@ -158,7 +161,7 @@ test("mobile weekly reset: More menu badge, navigation links, and 1-tap Drop", a
   const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
   const moreButton = mobileNav.getByRole("button", { name: /More/ });
   await expect(moreButton).toBeVisible();
-  await expect(mobileNav.getByLabel("1 Stale")).toBeVisible();
+  await expect(mobileNav.getByRole("button", { name: "More, 1 Stale" })).toBeVisible();
 
   // Open More sheet, verify Escape closes it, then reopen and verify all review/archive links.
   await moreButton.click();
@@ -239,24 +242,142 @@ test("date and time precision transitions match between quick date popover and d
     .getByRole("complementary", { name: "Entry details" })
     .or(page.getByRole("dialog", { name: "Entry details" }));
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate(nextMonth));
-  await detail.getByRole("button", { name: "day", exact: true }).click();
+  await detail.getByRole("button", { name: "Day", exact: true }).click();
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(
     shownDate(`${nextMonth}-01`),
   );
 
   // Switching to current month then day defaults to today.
-  await detail.getByRole("button", { name: "month", exact: true }).click();
+  await detail.getByRole("button", { name: "Month", exact: true }).click();
   await chooseDate(detail.getByRole("button", { name: /^Date:/ }), currentMonth);
-  await detail.getByRole("button", { name: "day", exact: true }).click();
+  await detail.getByRole("button", { name: "Day", exact: true }).click();
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate(today));
 
   // Switching day (with time) -> month clears time and saves month precision with no time.
   await detail.getByLabel("Time").fill("16:15");
-  await detail.getByRole("button", { name: "month", exact: true }).click();
+  await detail.getByRole("button", { name: "Month", exact: true }).click();
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate(currentMonth));
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
 
   await expect(page.getByText("Plan quarterly review", { exact: true })).toBeVisible();
   await expect(page.getByText("16:15")).toHaveCount(0);
+});
+
+test("desktop review opens the next entry on removal, keeps Undo, replaces history, and closes when staying or last", async ({
+  page,
+}) => {
+  await signUpToToday(page, { prefix: "advance", name: "Advance Owner" });
+
+  const mainNav = page.getByRole("navigation", { name: "Main navigation" });
+  await openView(mainNav, "Inbox");
+
+  const titles = ["Review alpha", "Review beta", "Review gamma", "Review delta"];
+  for (const title of titles) {
+    const input = page.getByLabel("Entry title");
+    await input.fill(title);
+    await input.press("Enter");
+    await expect(page.getByText(title, { exact: true })).toBeVisible();
+  }
+
+  // Sort by Title ascending so the visible order is predictable.
+  const table = page.getByRole("table", { name: "Inbox entries" });
+  await table.getByRole("button", { name: /^Title/ }).click();
+  await expect(table.locator("tbody tr").first()).toContainText("Review alpha");
+
+  const detail = page.getByRole("complementary", { name: "Entry details" });
+
+  // Typo fix keeps the entry in Inbox, so details closes as usual.
+  await table.getByText("Review alpha", { exact: true }).click();
+  await expect(detail).toBeVisible();
+  await detail.getByLabel("Title").fill("Review alpha fixed");
+  await detail.getByRole("button", { name: "Save" }).click();
+  await expect(detail).toBeHidden();
+  await expect(table.getByText("Review alpha fixed", { exact: true })).toBeVisible();
+
+  // Re-open first entry and Mark done -> second entry opens with focus on its heading, Undo applies to first.
+  await table.getByText("Review alpha fixed", { exact: true }).click();
+  await expect(detail.getByLabel("Title")).toHaveValue("Review alpha fixed");
+  await detail.getByRole("button", { name: "Mark done" }).click();
+  await expect(detail.getByLabel("Title")).toHaveValue("Review beta");
+  await expect(detail.getByRole("heading", { level: 2, name: "Review beta" })).toBeFocused();
+  const statusToast = page.getByRole("status").filter({ hasText: "Review alpha fixed" });
+  await expect(statusToast).toBeVisible();
+  await statusToast.getByRole("button", { name: "Undo" }).click();
+  await expect(table.getByText("Review alpha fixed", { exact: true })).toBeVisible();
+  await expect(detail.getByLabel("Title")).toHaveValue("Review beta");
+
+  // Delete second entry -> third entry opens with focus on its heading.
+  await detail.getByRole("button", { name: "Delete" }).click();
+  await detail.getByRole("button", { name: "Confirm delete" }).click();
+  await expect(detail.getByLabel("Title")).toHaveValue("Review delta");
+  await expect(detail.getByRole("heading", { level: 2, name: "Review delta" })).toBeFocused();
+
+  // Browser Back closes details straight to /inbox without stepping through already-reviewed entries.
+  await page.goBack();
+  await expect(detail).toBeHidden();
+  await expect(page).not.toHaveURL(/[?&]entry=/);
+
+  // Dropping delta opens gamma; dropping gamma (the last loaded entry) closes details.
+  await table.getByText("Review delta", { exact: true }).click();
+  await detail.getByRole("button", { name: "Drop", exact: true }).click();
+  await expect(detail.getByLabel("Title")).toHaveValue("Review gamma");
+  await expect(detail.getByRole("heading", { level: 2, name: "Review gamma" })).toBeFocused();
+  await detail.getByRole("button", { name: "Drop", exact: true }).click();
+  await expect(detail).toBeHidden();
+
+  // Re-dating a Waiting entry keeps it in Waiting, so details closes.
+  await openView(mainNav, "Waiting");
+  const waitingInput = page.getByLabel("Entry title");
+  await waitingInput.fill("Wait for quote");
+  await waitingInput.press("Enter");
+  await expect(page.getByText("Wait for quote", { exact: true })).toBeVisible();
+  await page.getByText("Wait for quote", { exact: true }).click();
+  await expect(detail).toBeVisible();
+  await detail
+    .getByRole("group", { name: "Date precision" })
+    .getByRole("button", { name: "Day" })
+    .click();
+  await chooseDate(
+    detail.getByRole("button", { name: /^Date:/ }),
+    addCalendarDays(localToday(), 2),
+  );
+  await detail.getByRole("button", { name: "Save" }).click();
+  await expect(detail).toBeHidden();
+  await expect(page.getByText("Wait for quote", { exact: true })).toBeVisible();
+});
+
+test("phone review opens the next entry in the sheet and closes after the last entry", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUpToToday(page, { prefix: "mreview", name: "Mobile Review" });
+
+  const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
+  await mobileNav.getByRole("button", { name: /More/ }).click();
+  await openView(page.getByRole("dialog", { name: "More views" }), "Someday");
+
+  const input = page.getByLabel("Entry title");
+  await input.fill("Someday first");
+  await input.press("Enter");
+  await expect(page.getByText("Someday first", { exact: true })).toBeVisible();
+  await input.fill("Someday second");
+  await input.press("Enter");
+  await expect(page.getByText("Someday second", { exact: true })).toBeVisible();
+
+  // Read the actual visible order (newest or oldest first) before acting.
+  const rows = page.getByRole("list", { name: "Someday entries" }).getByRole("listitem");
+  const firstText = (await rows.nth(0).textContent()) ?? "";
+  const firstTitle = firstText.includes("Someday first") ? "Someday first" : "Someday second";
+  const secondTitle = firstTitle === "Someday first" ? "Someday second" : "Someday first";
+
+  await rows.nth(0).getByText(firstTitle, { exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Entry details" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Drop", exact: true }).click();
+  await expect(sheet.getByLabel("Title")).toHaveValue(secondTitle);
+  await expect(sheet.getByRole("heading", { level: 2, name: secondTitle })).toBeFocused();
+
+  await sheet.getByRole("button", { name: "Mark done" }).click();
+  await expect(sheet).toBeHidden();
 });

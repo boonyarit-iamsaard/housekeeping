@@ -99,6 +99,29 @@ export function rebaseEntryDetailDraft({
   };
 }
 
+export function applyEntryQuickStatus(
+  draft: Readonly<EntryDetailDraft>,
+  targetStatus: Exclude<EntryStatus, "open">,
+): EntryDetailDraft {
+  return {
+    ...draft,
+    status: draft.status === targetStatus ? "open" : targetStatus,
+  };
+}
+
+export function applyEntryQuickDate(
+  draft: Readonly<EntryDetailDraft>,
+  patch: Readonly<{ date: string | null; time?: string | null }>,
+): EntryDetailDraft {
+  return {
+    ...draft,
+    dateDraft: createEntryDateDraft({
+      date: patch.date,
+      time: patch.time === undefined ? toEntryDatePatch(draft.dateDraft).time : patch.time,
+    }),
+  };
+}
+
 export type UpdateEntryRequestResult =
   | { ok: true; value: UpdateEntryRequest }
   | { ok: false; error: string };
