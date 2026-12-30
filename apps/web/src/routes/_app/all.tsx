@@ -4,7 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { PageIntro } from "@/components/ui/page-intro";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useReportPageHeadingCount } from "@/core/ui/page-heading-count";
 import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
 import { EntryResults } from "@/features/entries/entry-results";
@@ -35,6 +41,13 @@ const STATUS_PRESETS: readonly { value: StatusPreset; label: string }[] = [
   { value: "done", label: "Done" },
   { value: "dropped", label: "Dropped" },
 ];
+
+const TYPE_FILTER_ITEMS = [
+  { value: "", label: "All types" },
+  { value: "task", label: "Task" },
+  { value: "event", label: "Event" },
+  { value: "note", label: "Note" },
+] as const;
 
 function AllPage() {
   const { q, status, type, areaId, tagId } = Route.useSearch();
@@ -110,20 +123,24 @@ function AllPage() {
   const secondaryFilters = (
     <div className="flex flex-wrap items-center gap-2 max-md:w-full">
       <Select
-        aria-label="Filter by type"
+        items={TYPE_FILTER_ITEMS}
         value={type ?? ""}
-        onChange={(event) => {
-          const { value } = event.target;
+        onValueChange={(value) => {
           updateSearch({
             type: value === "task" || value === "event" || value === "note" ? value : undefined,
           });
         }}
-        className={FILTER_SELECT_CLASS}
       >
-        <option value="">All types</option>
-        <option value="task">Task</option>
-        <option value="event">Event</option>
-        <option value="note">Note</option>
+        <SelectTrigger aria-label="Filter by type" className={FILTER_SELECT_CLASS}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {TYPE_FILTER_ITEMS.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
       </Select>
 
       <ViewFilters

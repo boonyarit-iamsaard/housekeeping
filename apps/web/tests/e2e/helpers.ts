@@ -83,8 +83,11 @@ export async function seedEntries(page: Page, entries: readonly SeedPayload[]) {
 export async function pickDate(scope: Locator, date: string): Promise<void> {
   const [year = "", month = "", day] = date.split("-");
   if (day !== undefined) {
-    await scope.getByLabel("Choose the Year").selectOption(year);
-    await scope.getByLabel("Choose the Month").selectOption(String(Number(month) - 1));
+    const monthLabel = new Intl.DateTimeFormat("en-US", { month: "long" }).format(
+      new Date(Date.UTC(Number(year), Number(month) - 1, 1)),
+    );
+    await chooseOption(scope.getByRole("combobox", { name: "Choose the Year" }), year);
+    await chooseOption(scope.getByRole("combobox", { name: "Choose the Month" }), monthLabel);
     await scope.locator(`[data-day="${date}"]`).getByRole("button").click();
     return;
   }
@@ -122,4 +125,12 @@ export async function expectChosen(scope: Locator, date: string): Promise<void> 
       `[data-day="${date}"][aria-selected="true"], [data-month="${date}"][aria-pressed="true"]`,
     ),
   ).toBeVisible();
+}
+
+/** Picks an option by its visible label from a Base UI `Select` combobox. */
+export async function chooseOption(trigger: Locator, label: string): Promise<void> {
+  await trigger.click();
+  const listbox = trigger.page().getByRole("listbox");
+  await listbox.getByRole("option", { name: label, exact: true }).click();
+  await expect(listbox).toBeHidden();
 }

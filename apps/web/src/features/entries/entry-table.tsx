@@ -1,6 +1,12 @@
 import { isClosedEntryStatus } from "@housekeeping/domain/entry";
 import { ArrowDown, ArrowUp, ArrowUpDown, Clock } from "lucide-react";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { BulkActions } from "./bulk-actions";
@@ -171,17 +177,23 @@ function EntryTitleColumnHeader({
       <div className="flex h-10 items-center justify-between gap-2 @4xl:hidden">
         <span className="sr-only">{label}</span>
         <Select
-          aria-label="Sort entries"
+          items={sortOptions}
           value={formatSortOptionValue(sort)}
-          onChange={(event) => onSortChange(parseSortOptionValue(event.target.value))}
-          className="h-7.5 w-auto max-w-44"
-          selectClassName="rounded-sm py-0 pl-2 pr-7 text-xs font-medium text-foreground md:text-xs"
+          onValueChange={(value) => onSortChange(parseSortOptionValue(value ?? ""))}
         >
-          {sortOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          <SelectTrigger
+            aria-label="Sort entries"
+            className="h-7.5 w-auto max-w-44 gap-1.5 rounded-sm px-2 text-xs font-medium text-foreground md:text-xs"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {sortOptions.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
       </div>
       <button

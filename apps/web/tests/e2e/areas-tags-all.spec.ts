@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openView, seedEntries, signUpToToday } from "./helpers.ts";
+import { chooseOption, openView, seedEntries, signUpToToday } from "./helpers.ts";
 
 const API_ORIGIN = process.env.VITE_API_ORIGIN ?? "http://localhost:5000";
 
@@ -45,7 +45,7 @@ test("areas management: Personal protected, create/duplicate/rename, and delete 
 
     await page.getByText(title).click();
     const detail = page.getByRole("complementary", { name: "Entry details" });
-    await detail.getByLabel("Area").selectOption({ label: "Fitness" });
+    await chooseOption(detail.getByLabel("Area"), "Fitness");
     await detail.getByRole("button", { name: "Save" }).click();
     await expect(detail).toBeHidden();
   }
@@ -251,7 +251,7 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
   // Assign second entry to Work, reuse "errands" via autocomplete, and add new tag "urgent".
   await page.getByText("Send quarterly report").click();
   detail = page.getByRole("complementary", { name: "Entry details" });
-  await detail.getByLabel("Area").selectOption({ label: "Work" });
+  await chooseOption(detail.getByLabel("Area"), "Work");
   await detail.getByLabel("Add tag").click();
   await detail.getByRole("option", { name: "#errands" }).click();
   await detail.getByLabel("Add tag").fill("urgent");
@@ -264,18 +264,18 @@ test("inline tag creation, autocomplete, and in-view area/tag filters", async ({
   await expect(reportRow).toContainText("#urgent");
 
   // Filter Inbox by Area = Work.
-  await page.getByLabel("Filter by area").selectOption({ label: "Work" });
+  await chooseOption(page.getByLabel("Filter by area"), "Work");
   await expect(page.getByText("Send quarterly report")).toBeVisible();
   await expect(page.getByText("Buy groceries")).toHaveCount(0);
 
   // Clear filters and filter by Tag = #urgent.
   await page.getByRole("button", { name: "Clear filters" }).click();
-  await page.getByLabel("Filter by tag").selectOption({ label: "#urgent" });
+  await chooseOption(page.getByLabel("Filter by tag"), "#urgent");
   await expect(page.getByText("Send quarterly report")).toBeVisible();
   await expect(page.getByText("Buy groceries")).toHaveCount(0);
 
   // Filter to zero matches shows filter-aware empty copy instead of "Inbox is empty."
-  await page.getByLabel("Filter by area").selectOption({ label: "Personal" });
+  await chooseOption(page.getByLabel("Filter by area"), "Personal");
   await expect(page.getByText("No entries match your filters.")).toBeVisible();
   await expect(page.getByText("Inbox is empty.")).toHaveCount(0);
 
@@ -312,8 +312,8 @@ test("list capture follows the filter, keeps the Title, and renews its key when 
   await title.fill("Collect parcel");
   await expect(page.getByText("Adds to Inbox", { exact: true })).toBeVisible();
   await expect(clearPersonal).toHaveCount(0);
-  await areaFilter.selectOption({ label: "Personal" });
-  await page.getByLabel("Filter by tag").selectOption({ label: "#errands" });
+  await chooseOption(areaFilter, "Personal");
+  await chooseOption(page.getByLabel("Filter by tag"), "#errands");
   await expect(page.getByText("Adds to", { exact: true })).toBeVisible();
   await expect(clearTag).toBeVisible();
   await clearPersonal.click();
@@ -327,7 +327,7 @@ test("list capture follows the filter, keeps the Title, and renews its key when 
   expect(keys[1]).toBe(keys[0]);
 
   // A new filter brings back a removed chip and changes what is sent.
-  await areaFilter.selectOption({ label: "Work" });
+  await chooseOption(areaFilter, "Work");
   await expect(clearWork).toBeVisible();
   await expect(title).toHaveValue("Collect parcel");
   await title.press("Enter");
@@ -356,9 +356,9 @@ test("list capture ignores a filter whose Area or Tag no longer exists", async (
   await signUpToToday(page, { prefix: "gone-filter", name: "Gone Filter Owner" });
   const goneId = "00000000-0000-4000-8000-000000000000";
   await page.goto(`/inbox?areaId=${goneId}&tagId=${goneId}`);
-  await expect(
-    page.getByLabel("Filter by area").getByRole("option", { name: "Work" }),
-  ).toBeAttached();
+  await page.getByLabel("Filter by area").click();
+  await expect(page.getByRole("listbox").getByRole("option", { name: "Work" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: /^Don't add to / })).toHaveCount(0);
 
   await page.getByLabel("Entry title").fill("Plain entry");
@@ -525,15 +525,15 @@ test("all view: search, status presets, type/area/tag filters, no inline quick-a
   await expect(allTable).toContainText("Old architecture idea");
 
   // Check Type + Area + Tag filtering.
-  await page.getByLabel("Filter by type").selectOption("event");
+  await chooseOption(page.getByLabel("Filter by type"), "Event");
   await expect(allTable.locator("tbody > tr")).toHaveCount(1);
   await expect(allTable).toContainText("Team summit");
 
   await page.getByRole("button", { name: "Clear filters" }).click();
-  await page.getByLabel("Filter by area").selectOption({ label: "Work" });
+  await chooseOption(page.getByLabel("Filter by area"), "Work");
   await expect(allTable.locator("tbody > tr")).toHaveCount(2);
 
-  await page.getByLabel("Filter by tag").selectOption({ label: "#finance" });
+  await chooseOption(page.getByLabel("Filter by tag"), "#finance");
   await expect(allTable.locator("tbody > tr")).toHaveCount(1);
   await expect(allTable).toContainText("Annual tax filing");
 });
@@ -548,8 +548,8 @@ test.describe("touch screen", () => {
     await page.goto("/inbox");
 
     await page.getByRole("button", { name: /^Filters/ }).click();
-    await page.getByLabel("Filter by area").selectOption({ label: "Work" });
-    await page.getByLabel("Filter by tag").selectOption({ label: "#errands" });
+    await chooseOption(page.getByLabel("Filter by area"), "Work");
+    await chooseOption(page.getByLabel("Filter by tag"), "#errands");
 
     const clearArea = page.getByRole("button", { name: "Don't add to Work" });
     const clearTag = page.getByRole("button", { name: "Don't add to #errands" });

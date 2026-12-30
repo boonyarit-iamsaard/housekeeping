@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import type { SeedPayload } from "./helpers.ts";
-import { seedEntries, signUpToToday } from "./helpers.ts";
+import { chooseOption, seedEntries, signUpToToday } from "./helpers.ts";
 
 // A Wednesday, so the 7-day Deadline window ends on Wed 6 May.
 const NOW = new Date(2026, 3, 29, 10);
@@ -201,7 +201,7 @@ test("phones keep Today's filters behind a button that counts the active ones", 
   await expect(area).toHaveCount(0);
 
   await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await area.selectOption({ label: "Work" });
+  await chooseOption(area, "Work");
   await expect(page.getByText("No entries match your filters.")).toBeVisible();
   const toggle = page.getByRole("button", { name: "Filters (1)" });
   await toggle.click();
@@ -281,7 +281,7 @@ test("Today says when it is loading, could not load, and has nothing to show", a
   await openToday(page, []);
   await expect(page.getByText("Nothing planned for today.")).toBeVisible();
   await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
-  await page.getByLabel("Filter by area").selectOption({ label: "Work" });
+  await chooseOption(page.getByLabel("Filter by area"), "Work");
   await expect(page.getByText("No entries match your filters.")).toBeVisible();
 
   const { promise: held, resolve: release } = Promise.withResolvers<undefined>();

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openView, signUpToToday } from "./helpers.ts";
+import { chooseOption, openView, signUpToToday } from "./helpers.ts";
 
 const API_ORIGIN = process.env.VITE_API_ORIGIN ?? "http://localhost:5000";
 
@@ -45,7 +45,7 @@ test("desktop daily loop: capture, Inbox badge, quick re-date, detail edit, Done
   await expect(detail).toBeVisible();
   await detail.getByLabel("Title").fill("Read BuJo notes");
   await detail.getByLabel("Body").fill("Key ideas for v1.");
-  await detail.getByLabel("Area").selectOption({ label: "Work" });
+  await chooseOption(detail.getByLabel("Area"), "Work");
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail).toBeHidden();
 

@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { cn } from "@/core/ui/cn";
 import { useEscapeLayer } from "@/core/ui/escape-stack";
+import { ModalContainerContext } from "@/core/ui/modal-container";
 import type { EntryDateDraft } from "./date-draft";
 import {
   createEntryDateDraft,
@@ -280,13 +281,15 @@ export function QuickDatePopover({
       </button>
 
       {open ? (
-        <fieldset
-          // Opens on the side of its button with more room, and scrolls when even that is short.
-          className="fixed z-50 my-1 min-w-0 max-h-[calc(100%-0.5rem)] w-max overflow-y-auto rounded-lg border surface-sheet p-1.5 shadow-lg sm:flex [position-anchor:--date-menu] [position-area:bottom_span-left] [position-try:most-height_flip-block]"
-          aria-label="Date options"
-        >
-          {menuBody}
-        </fieldset>
+        <ModalContainerContext value={popoverRef}>
+          <fieldset
+            // Opens on the side of its button with more room, and scrolls when even that is short.
+            className="fixed z-50 my-1 min-w-0 max-h-[calc(100%-0.5rem)] w-max overflow-y-auto rounded-lg border surface-sheet p-1.5 shadow-lg sm:flex [position-anchor:--date-menu] [position-area:bottom_span-left] [position-try:most-height_flip-block]"
+            aria-label="Date options"
+          >
+            {menuBody}
+          </fieldset>
+        </ModalContainerContext>
       ) : null}
     </div>
   );

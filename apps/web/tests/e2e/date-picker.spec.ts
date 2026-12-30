@@ -181,3 +181,107 @@ test("the re-date menu saves presets at once and a picked day or month on Apply"
   await expect(options).toBeHidden();
   await expect(row.getByRole("cell", { name: "Apr 30" })).toBeVisible();
 });
+
+test("Calendar Month and Year dropdowns isolate Escape and outside clicks and leave zero native selects", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 3, 29, 10));
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await signUpToToday(page, { prefix: "cal-select-iso", name: "Calendar Select" });
+  await seedEntries(page, [{ title: "Book dentist", date: "2026-04-29" }]);
+
+  // Verify zero native <select> elements across main views and Entry details + DatePicker.
+  for (const route of ["/today", "/all", "/inbox", "/calendar", "/future-log"]) {
+    await page.goto(route);
+    await expect(page.locator("select")).toHaveCount(0);
+  }
+
+  await page.goto("/all");
+  await expect(page.locator("select")).toHaveCount(0);
+
+  // 1. Desktop DatePicker popover inside docked Entry details.
+  await page.getByText("Book dentist", { exact: true }).click();
+  const detail = page.getByRole("complementary", { name: "Entry details" });
+  await detail.getByRole("button", { name: /^Date:/ }).click();
+  const datePopover = picker(page);
+  await expect(datePopover).toBeVisible();
+  await expect(page.locator("select")).toHaveCount(0);
+
+  const monthCombobox = datePopover.getByRole("combobox", { name: "Choose the Month" });
+  const yearCombobox = datePopover.getByRole("combobox", { name: "Choose the Year" });
+  await expect(monthCombobox).toBeVisible();
+  await expect(yearCombobox).toBeVisible();
+
+  await monthCombobox.click();
+  const listbox = page.getByRole("listbox");
+  await expect(listbox).toBeVisible();
+  await expect(listbox).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(listbox).toBeHidden();
+  await expect(datePopover).toBeVisible();
+  await expect(detail).toBeVisible();
+
+  await yearCombobox.click();
+  await expect(listbox).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(listbox).toBeHidden();
+  await expect(datePopover).toBeVisible();
+  await expect(detail).toBeVisible();
+
+  // Close DatePicker and Entry details.
+  await page.keyboard.press("Escape");
+  await expect(datePopover).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(detail).toBeHidden();
+
+  // 2. Desktop Re-date popover (QuickDatePopover).
+  const row = page.getByRole("row").filter({ hasText: "Book dentist" });
+  await row.hover();
+  await row.getByRole("button", { name: "Re-date Book dentist" }).click();
+  const options = page.getByRole("group", { name: "Date options" });
+  await expect(options).toBeVisible();
+  await expect(page.locator("select")).toHaveCount(0);
+
+  await options.getByRole("combobox", { name: "Choose the Month" }).click();
+  await expect(listbox).toBeVisible();
+  await expect(listbox).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(listbox).toBeHidden();
+  await expect(options).toBeVisible();
+
+  await options.getByRole("combobox", { name: "Choose the Year" }).click();
+  await expect(listbox).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(listbox).toBeHidden();
+  await expect(options).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(options).toBeHidden();
+
+  // 3. Phone Re-date bottom sheet (EntryRowActionsSheet).
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/today");
+  await page.getByRole("button", { name: "More actions for Book dentist" }).click();
+  const sheet = page.getByRole("dialog", { name: "Actions for Book dentist" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Re-date" }).click();
+  await expect(sheet.getByRole("heading", { name: "Re-date Book dentist" })).toBeVisible();
+  await expect(page.locator("select")).toHaveCount(0);
+
+  await sheet.getByRole("combobox", { name: "Choose the Month" }).click();
+  await expect(listbox).toBeVisible();
+  await expect(listbox).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(listbox).toBeHidden();
+  await expect(sheet).toBeVisible();
+
+  await sheet.getByRole("combobox", { name: "Choose the Year" }).click();
+  await expect(listbox).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(listbox).toBeHidden();
+  await expect(sheet).toBeVisible();
+
+  await pickDate(sheet.getByLabel("Custom date"), "2026-06-15");
+  await sheet.getByRole("button", { name: "Apply" }).click();
+  await expect(sheet).toBeHidden();
+});

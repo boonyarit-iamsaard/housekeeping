@@ -1,7 +1,7 @@
 import { addCalendarDays, addCalendarMonths } from "@housekeeping/domain/entry";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { localToday, pickDate, seedEntries, signUpToToday } from "./helpers.ts";
+import { chooseOption, localToday, pickDate, seedEntries, signUpToToday } from "./helpers.ts";
 
 function row(page: Page, title: string) {
   return page.getByRole("row").filter({ hasText: title });
@@ -201,10 +201,10 @@ test("a new filter, sort or view clears the selection, and phones and Future Log
   await expect(page).toHaveURL(/entry=/);
   await expect(first).toBeChecked();
 
-  await page.getByLabel("Sort entries").selectOption("title:asc");
+  await chooseOption(page.getByLabel("Sort entries"), "Title (A–Z)");
   await expect(first).not.toBeChecked();
   await first.check();
-  await page.getByLabel("Filter by area").selectOption({ label: "Personal" });
+  await chooseOption(page.getByLabel("Filter by area"), "Personal");
   await expect(first).not.toBeChecked();
   await first.check();
   await page.goBack();

@@ -1,4 +1,4 @@
-import { AlertCircle, Check, ChevronDown, RotateCcw, Trash2, X } from "lucide-react";
+import { AlertCircle, Check, RotateCcw, Trash2, X } from "lucide-react";
 import type { SubmitEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,13 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { Entry, EntryStatus, EntryType } from "@/core/api/generated/types.gen";
 import { getApiErrorMessage } from "@/core/api/http";
 import { cn } from "@/core/ui/cn";
@@ -52,6 +58,12 @@ export interface EntryDetailFormProps {
   onClose: () => void;
 }
 
+const ENTRY_TYPE_OPTIONS = [
+  { value: "task", label: "Task" },
+  { value: "event", label: "Event" },
+  { value: "note", label: "Note" },
+] as const satisfies readonly { value: EntryType; label: string }[];
+
 const DATE_PRECISION_OPTIONS = [
   { value: "none", label: "None (Inbox)" },
   { value: "day", label: "Day" },
@@ -93,6 +105,7 @@ export function EntryDetailForm({
   const isDone = draft.status === "done";
   const currentDatePatch = toEntryDatePatch(draft.dateDraft);
   const saveIsPrimary = isDirty || errorMessage !== null;
+  const areaOptions = areas.map((area) => ({ value: area.id, label: area.name }));
 
   function handleDateModeChange(mode: DateDraftPrecision) {
     onChangeDraft((prev) => ({
@@ -223,29 +236,27 @@ export function EntryDetailForm({
             className="mr-1 size-4 shrink-0 text-foreground"
           />
 
-          <div className="relative inline-flex items-center">
-            <select
-              id="entry-detail-type"
-              aria-label="Type"
-              disabled={isBusy}
-              value={draft.type}
-              onChange={(event) => {
-                const value = event.target.value;
-                if (isEntryType(value)) {
-                  onChangeDraft((prev) => ({ ...prev, type: value }));
-                }
-              }}
-              className="appearance-none rounded-sm bg-transparent py-1 pl-1.5 pr-6 text-xs font-semibold text-muted-foreground transition-colors [field-sizing:content] hover:bg-muted hover:text-foreground disabled:opacity-50"
-            >
-              <option value="task">Task</option>
-              <option value="event">Event</option>
-              <option value="note">Note</option>
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-1.5 top-1/2 size-3 -translate-y-1/2 opacity-70"
-            />
-          </div>
+          <Select
+            items={ENTRY_TYPE_OPTIONS}
+            value={draft.type}
+            disabled={isBusy}
+            onValueChange={(value) => {
+              if (value !== null && isEntryType(value)) {
+                onChangeDraft((prev) => ({ ...prev, type: value }));
+              }
+            }}
+          >
+            <SelectTrigger id="entry-detail-type" aria-label="Type" variant="ghost">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="min-w-28">
+              {ENTRY_TYPE_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
           <span aria-hidden="true" className="px-1 text-muted-foreground/60">
             ·
@@ -389,18 +400,25 @@ export function EntryDetailForm({
               Area
             </Label>
             <Select
-              id="entry-detail-area"
-              disabled={isBusy}
+              items={areaOptions}
               value={draft.areaId}
-              onChange={(event) =>
-                onChangeDraft((prev) => ({ ...prev, areaId: event.target.value }))
-              }
+              disabled={isBusy}
+              onValueChange={(value) => {
+                if (value !== null) {
+                  onChangeDraft((prev) => ({ ...prev, areaId: value }));
+                }
+              }}
             >
-              {areas.map((area) => (
-                <option key={area.id} value={area.id}>
-                  {area.name}
-                </option>
-              ))}
+              <SelectTrigger id="entry-detail-area">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {areaOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
           </div>
 

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { seedEntries, signUpToToday } from "./helpers.ts";
+import { chooseOption, seedEntries, signUpToToday } from "./helpers.ts";
 
 test("someday and dropped bullets render as BuJo SVGs, dropped reopens, and old type icons are absent", async ({
   page,
@@ -146,7 +146,14 @@ test("phone All collapses secondary filters behind a Filters toggle", async ({ p
   await expect(page.getByLabel("Filter by area")).toBeVisible();
   await expect(page.getByLabel("Filter by tag")).toBeVisible();
 
-  await page.getByLabel("Filter by type").selectOption("event");
+  const typeFilter = page.getByLabel("Filter by type");
+  await typeFilter.click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(typeFilter).toBeFocused();
+
+  await chooseOption(typeFilter, "Event");
   await expect(toggle).toHaveText("Filters (1)");
   await expect(page.getByText("Phone event")).toBeVisible();
   await expect(page.getByText("Phone task")).toHaveCount(0);

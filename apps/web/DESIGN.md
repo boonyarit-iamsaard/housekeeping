@@ -148,15 +148,22 @@ Chips and counts are fully round.
   selected option uses `tint` with a `primary/45` border so it never looks like the primary
   button.
 - **Fields.** Sheet color with a control border, on every surface. Placeholders use muted
-  text. A select has a muted chevron, inset as far as its text. In Entry details, property
-  labels sit top-left with full-width controls directly beneath them so the eye follows
-  one vertical rail. Disabled fields and buttons drop to 50% opacity; pending submits read
+  text. Disabled fields and buttons drop to 50% opacity; pending submits read
   `Adding…`, `Saving…`, `Deleting…`, `Signing in…`, or `Creating account…`. Errors use a soft
   `destructive` alert (`role="alert"`) with a leading warning icon while keeping the user's
   input intact. Failed actions (Capture, Entry details, Areas, bulk changes, Calendar moves,
   undo, sign-in, and sign-up) each show their own plain message and never surface raw server
   or HTTP text such as `Request failed with status 500`. Helpful field and account errors
   are kept, such as a duplicate Area name or wrong sign-in details.
+- **Selects.** Built on Base UI (`Select`) with a muted chevron inset as far as its text;
+  long trigger labels truncate cleanly while `"All …"` stays the first option on filters.
+  The trigger opens a modal, portaled `surface-sheet` popup (`rounded-lg`, `border`,
+  `shadow-lg`, `min-w-(--anchor-width)` up to `max-w-72`, `max-h-(--available-height)`
+  scrolling) positioned `4px` below the trigger rather than covering it. Options use
+  `rounded-sm`, Thai-safe `20px` line height, `44px` minimum height on touch (`32px` with a
+  mouse), `muted` hover/keyboard highlight, and `semibold` text with a trailing `primary`
+  `Check` icon for the selected option. In Entry details, property labels sit top-left with
+  full-width controls directly beneath them so the eye follows one vertical rail.
 - **Dialogs and sheets.** On desktop, Capture opens as a `480px` upper-third dialog
   (`surface-sheet`, `rounded-xl`, shadow); on phones it opens as a bottom sheet
   (`rounded-t-2xl`) with a centered drag handle pill. Its heading names where the Entry

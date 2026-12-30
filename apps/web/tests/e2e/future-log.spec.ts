@@ -1,6 +1,13 @@
 import { addCalendarMonths } from "@housekeeping/domain/entry";
 import { expect, test } from "@playwright/test";
-import { chooseDate, localToday, openView, seedEntries, signUpToToday } from "./helpers.ts";
+import {
+  chooseDate,
+  chooseOption,
+  localToday,
+  openView,
+  seedEntries,
+  signUpToToday,
+} from "./helpers.ts";
 
 test("future log: 12-month horizon, inline month capture, ordering, year jump, and closed toggle", async ({
   page,
@@ -144,13 +151,13 @@ test("future log filters live in the address, and invalid values fall back to de
   const entries = page.locator("[data-entry-trigger]");
   await expect(entries).toHaveCount(2);
 
-  await page.getByLabel("Filter by tag").selectOption({ label: "#travel" });
+  await chooseOption(page.getByLabel("Filter by tag"), "#travel");
   await expect(entries).toHaveCount(1);
   await page.reload();
   await expect(page.getByText("Book flights")).toBeVisible();
   await expect(entries).toHaveCount(1);
 
-  await page.getByLabel("Filter by area").selectOption({ label: "Work" });
+  await chooseOption(page.getByLabel("Filter by area"), "Work");
   await expect(entries).toHaveCount(0);
   await page.goBack();
   await expect(entries).toHaveCount(1);
@@ -288,7 +295,7 @@ test("future log shows loading, a retryable error, and hints that keep the month
   await expect(section.getByLabel("Entry title")).toBeVisible();
   await expect(page.getByText("Nothing planned yet.")).toHaveCount(0);
 
-  await page.getByLabel("Filter by area").selectOption({ label: "Work" });
+  await chooseOption(page.getByLabel("Filter by area"), "Work");
   await expect(page.getByText("No entries match your filters.")).toBeVisible();
   await expect(page.locator("section[data-month]")).toHaveCount(13);
 });

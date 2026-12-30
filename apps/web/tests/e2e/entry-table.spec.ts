@@ -1,7 +1,7 @@
 import { addCalendarDays } from "@housekeeping/domain/entry";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { localToday, seedEntries, signUpToToday } from "./helpers.ts";
+import { chooseOption, localToday, seedEntries, signUpToToday } from "./helpers.ts";
 
 function titlesIn(page: Page, tableName: string) {
   return page.getByRole("table", { name: tableName }).locator("[data-entry-trigger]");
@@ -140,7 +140,7 @@ test("filters live in the address, and invalid values fall back to defaults", as
   await expect(page.getByRole("button", { name: "Default order" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Title", exact: true }).click();
-  await page.getByLabel("Filter by area").selectOption({ label: "Work" });
+  await chooseOption(page.getByLabel("Filter by area"), "Work");
   await expect(page.getByText("No entries match your filters.")).toBeVisible();
   await expect(page).toHaveURL(/sort=title&direction=asc&areaId=/);
   await page.reload();
@@ -180,7 +180,7 @@ test("sorting behind open details keeps an unsaved edit", async ({ page }) => {
   await page.getByText("First").click();
   const docked = page.getByRole("complementary", { name: "Entry details" });
   await docked.getByLabel("Title").fill("First, edited");
-  await page.getByLabel("Sort entries").selectOption("title:asc");
+  await chooseOption(page.getByLabel("Sort entries"), "Title (A–Z)");
   await expect(titlesIn(page, "Inbox entries")).toHaveText(["First", "Second"]);
   await expect(docked.getByLabel("Title")).toHaveValue("First, edited");
 
@@ -345,7 +345,8 @@ test("narrow tables show details under Title and a Sort select beside select-all
 
   const sortSelect = page.getByLabel("Sort entries");
   await expect(sortSelect).toBeVisible();
-  await expect(sortSelect.locator("option")).toHaveText([
+  await sortSelect.click();
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveText([
     "Default order",
     "Title (A–Z)",
     "Title (Z–A)",
@@ -354,16 +355,17 @@ test("narrow tables show details under Title and a Sort select beside select-all
     "Deadline (soonest)",
     "Deadline (latest)",
   ]);
+  await page.keyboard.press("Escape");
 
   const alphaRow = page.getByRole("row").filter({ hasText: "Alpha" });
   await expect(alphaRow).toContainText("Deadline Dec 1");
   await expect(alphaRow).toContainText("Personal");
 
-  await sortSelect.selectOption("title:asc");
+  await chooseOption(sortSelect, "Title (A–Z)");
   await expect(page).toHaveURL(/\/inbox\?sort=title&direction=asc$/);
   await expect(titlesIn(page, "Inbox entries")).toHaveText(["Alpha", "Bravo"]);
 
-  await sortSelect.selectOption("");
+  await chooseOption(sortSelect, "Default order");
   await expect(page).toHaveURL(/\/inbox$/);
   await expect(titlesIn(page, "Inbox entries")).toHaveText(["Bravo", "Alpha"]);
 
