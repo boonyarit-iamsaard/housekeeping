@@ -39,7 +39,7 @@ test("someday and dropped bullets render as BuJo SVGs, dropped reopens, and old 
   await expect(reopenBtn.locator("svg path")).toHaveAttribute("d", "M6.2 13.8 13.8 6.2");
 
   await droppedRow.getByText("Let go task").click();
-  const detail = page.getByRole("complementary", { name: "Entry details" });
+  const detail = page.getByRole("dialog", { name: "Entry details" });
   await expect(detail.locator("svg circle").first()).toHaveAttribute("r", "5.5");
   await detail.getByRole("button", { name: "Close entry details" }).click();
 

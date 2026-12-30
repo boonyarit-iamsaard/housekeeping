@@ -12,9 +12,7 @@ import {
 } from "@/components/ui/select";
 import type { Entry, EntryType } from "@/core/api/generated/types.gen";
 import { getApiErrorMessage } from "@/core/api/http";
-import { useEscapeLayer } from "@/core/ui/escape-stack";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
-import { useMediaQuery } from "@/core/ui/use-media-query";
 import { EntryBulletIcon } from "./entry-bullet";
 import type { EntryDetailDraft } from "./entry-detail-draft";
 import {
@@ -59,7 +57,6 @@ interface DraftSession {
 }
 
 export function EntryDetailHost({ entryId, onClose, onAdvance }: Readonly<EntryDetailHostProps>) {
-  const isDocked = useMediaQuery("(min-width: 80rem)");
   const { data: entry, isLoading, error, refetch } = useEntryQuery(entryId);
   const updateMutation = useUpdateEntryMutation();
   const deleteMutation = useDeleteEntryMutation();
@@ -125,9 +122,9 @@ export function EntryDetailHost({ entryId, onClose, onAdvance }: Readonly<EntryD
     if (!hasLoadedSession || entryId === undefined) {
       return;
     }
-    const container = isDocked
-      ? document.querySelector<HTMLElement>('aside[aria-label="Entry details"]')
-      : document.querySelector<HTMLDialogElement>('dialog[open][aria-label="Entry details"]');
+    const container = document.querySelector<HTMLDialogElement>(
+      'dialog[open][aria-label="Entry details"]',
+    );
     if (container === null) {
       return;
     }
@@ -139,19 +136,15 @@ export function EntryDetailHost({ entryId, onClose, onAdvance }: Readonly<EntryD
       container.querySelector<HTMLElement>("[data-entry-detail-heading]")?.focus();
       return;
     }
-    if (isDocked) {
-      return;
-    }
     const active = document.activeElement;
     if (active === null || active === document.body || active === container) {
       container
         .querySelector<HTMLButtonElement>('button[aria-label="Close entry details"]')
         ?.focus();
     }
-  }, [isDocked, hasLoadedSession, entryId]);
+  }, [hasLoadedSession, entryId]);
 
   const blocker = useBlocker({
-    // Sorting or filtering the list behind the details keeps the draft.
     shouldBlockFn: ({ current, next }) =>
       isDirty &&
       !bypassBlockRef.current &&
@@ -160,11 +153,6 @@ export function EntryDetailHost({ entryId, onClose, onAdvance }: Readonly<EntryD
         next.search.entry !== entryId),
     withResolver: true,
     enableBeforeUnload: isDirty,
-  });
-
-  // Escape closes the docked pane when no modal/popover/listbox is stacked above it.
-  useEscapeLayer(isDocked && entryId !== undefined, () => {
-    onClose();
   });
 
   // Return focus to the row trigger when details close, unless they reopen first.
@@ -332,27 +320,15 @@ export function EntryDetailHost({ entryId, onClose, onAdvance }: Readonly<EntryD
 
   return (
     <>
-      {isDocked && entryId !== undefined ? (
-        <aside
-          aria-label="Entry details"
-          data-entry-detail-docked=""
-          className="sticky top-0 flex h-dvh w-96 shrink-0 flex-col overflow-hidden border-l surface-detail"
-        >
-          {renderContent()}
-        </aside>
-      ) : null}
-
-      {!isDocked ? (
-        <ModalOverlay
-          open={entryId !== undefined}
-          onClose={() => onClose()}
-          ariaLabel="Entry details"
-          backdropClassName="items-stretch justify-end"
-          panelClassName="flex h-full max-h-none w-full flex-col overflow-hidden rounded-none surface-detail shadow-xl md:max-w-md md:border-l"
-        >
-          {renderContent()}
-        </ModalOverlay>
-      ) : null}
+      <ModalOverlay
+        open={entryId !== undefined}
+        onClose={() => onClose()}
+        ariaLabel="Entry details"
+        backdropClassName="items-stretch justify-end"
+        panelClassName="flex h-full max-h-none w-full flex-col overflow-hidden rounded-none surface-detail shadow-xl md:w-120 md:rounded-l-2xl md:border-l md:drawer-enter"
+      >
+        {renderContent()}
+      </ModalOverlay>
 
       <ModalOverlay
         open={blocker.status === "blocked"}

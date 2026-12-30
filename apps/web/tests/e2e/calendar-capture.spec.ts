@@ -38,7 +38,7 @@ test("desktop Week adds to a day and to each Any day list by keyboard", async ({
 
   // Everything but the Date is the normal capture default.
   await added.click();
-  const detail = page.getByRole("complementary", { name: "Entry details" });
+  const detail = page.getByRole("dialog", { name: "Entry details" });
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate("2026-05-02"));
   await expect(detail.getByRole("combobox", { name: "Type" })).toHaveText("Task");
   await expect(detail.getByText("Open", { exact: true })).toBeVisible();
@@ -116,7 +116,7 @@ test("a filtered Calendar adds with its Area and Tag unless their chips are remo
 
   const day = page.locator(`[data-calendar-day="${DATE}"]`);
   const dialog = page.getByRole("dialog", { name: /^Add to / });
-  const detail = page.getByRole("complementary", { name: "Entry details" });
+  const detail = page.getByRole("dialog", { name: "Entry details" });
   const area = detail.getByRole("combobox", { name: "Area" });
 
   await day.getByRole("button", { name: /^Add to / }).click();

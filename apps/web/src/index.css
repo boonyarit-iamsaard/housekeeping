@@ -102,10 +102,6 @@
       max(calc(9rem + env(safe-area-inset-bottom)), calc(var(--bulk-bar-offset, 0px) + 2rem));
   }
 
-  :root:has(aside[data-entry-detail-docked]) {
-    --detail-panel-offset: 24rem;
-  }
-
   body {
     /* Fixed elements and dialogs repeat px-safe, as this padding does not reach them. */
     @apply bg-background text-foreground font-sans antialiased tabular-nums px-safe;
@@ -199,6 +195,16 @@
   from {
     transform: translateY(2rem);
     opacity: 0.4;
+  }
+}
+
+@utility drawer-enter {
+  animation: drawer-enter 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes drawer-enter {
+  from {
+    transform: translateX(100%);
   }
 }
 

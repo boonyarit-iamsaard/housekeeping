@@ -137,7 +137,7 @@ test("desktop month shows Fixed vs Planned, placements, Any day, busy +N more, a
 
   // Selecting an entry from the modal closes it and opens Entry details
   await dayDialog.getByRole("button", { name: /Buy groceries/ }).click();
-  const detail = page.getByRole("complementary", { name: "Entry details" });
+  const detail = page.getByRole("dialog", { name: "Entry details" });
   await expect(detail.getByLabel("Title")).toHaveValue("Buy groceries");
   await page.keyboard.press("Escape");
   await expect(detail).toBeHidden();
@@ -429,9 +429,7 @@ test("a past week spanning two months shows closed entries and both Any day list
   await expect(page.locator(`[data-calendar-day="${localToday()}"]`)).toBeVisible();
 });
 
-test("a busy week scrolls to every entry and stays usable with details docked", async ({
-  page,
-}) => {
+test("a busy week scrolls to every entry and opens details in the drawer", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await signUpToToday(page, { prefix: "cal-busy", name: "Calendar Busy" });
 
@@ -453,13 +451,15 @@ test("a busy week scrolls to every entry and stays usable with details docked", 
 
   const lastErrand = planned.getByRole("button", { name: "Errand 20" });
   await expect(lastErrand).not.toBeInViewport();
-  await lastErrand.click();
-  const detail = page.getByRole("complementary", { name: "Entry details" });
-  await expect(detail.getByLabel("Title")).toHaveValue("Errand 20");
-  // With details docked the board still scrolls, and the day headings stay in sight.
   await lastErrand.scrollIntoViewIfNeeded();
   await expect(lastErrand).toBeInViewport({ ratio: 1 });
   await expect(column.getByRole("heading", { level: 3 })).toBeInViewport({ ratio: 1 });
+
+  await lastErrand.click();
+  const detail = page.getByRole("dialog", { name: "Entry details" });
+  await expect(detail.getByLabel("Title")).toHaveValue("Errand 20");
+  await detail.getByRole("button", { name: "Close entry details" }).click();
+  await expect(detail).toHaveCount(0);
 
   const longButton = page
     .locator('[data-calendar-day="2026-04-16"]')
@@ -473,7 +473,6 @@ test("a busy week scrolls to every entry and stays usable with details docked", 
     expect(await element.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   }
 
-  // Another entry opens from the board while details are docked.
   await longButton.click();
   await expect(detail.getByLabel("Title")).toHaveValue(longWord);
 });
@@ -542,7 +541,7 @@ test("dragging in Week replans Planned entries, refuses the rest, and can be und
   await expect(toast).toContainText('Updated date for "Chase quote"');
   await expect(page.getByRole("button", { name: /Deadline: Chase quote/ })).toBeVisible();
   await entryCard(page, "Chase quote").click();
-  const detail = page.getByRole("complementary", { name: "Entry details" });
+  const detail = page.getByRole("dialog", { name: "Entry details" });
   await expect(detail.getByLabel("Status", { exact: true })).toHaveCount(0);
   await expect(detail.getByRole("button", { name: "Waiting", exact: true })).toHaveAttribute(
     "aria-pressed",
@@ -600,18 +599,13 @@ test("a failed move returns the entry with an error, and details offer the same 
   await expect(page.getByRole("status")).toHaveCount(0);
   await page.unrouteAll();
 
-  // Unsaved edits in the docked details keep the Date set by a drag.
-  await entry.click();
-  const detail = page.getByRole("complementary", { name: "Entry details" });
-  await detail.getByLabel("Title").fill("Water the plants");
+  // Dragging succeeds after recovery, and details offer the same change by keyboard.
   await entry.dragTo(friday);
   await expect(alert).toHaveCount(0);
-  await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate("2026-05-01"));
-  await expect(detail.getByLabel("Title")).toHaveValue("Water the plants");
-  await detail.getByRole("button", { name: "Save" }).click();
-  await expect(plannedList(page, "2026-05-01").getByText("Water the plants")).toBeVisible();
+  await expect(plannedList(page, "2026-05-01").getByText("Water plants")).toBeVisible();
 
   // The same change from details, by keyboard only.
+  const detail = page.getByRole("dialog", { name: "Entry details" });
   await plannedList(page, "2026-05-01").getByRole("button").focus();
   await page.keyboard.press("Enter");
   await detail.getByRole("button", { name: "Month", exact: true }).focus();
@@ -620,7 +614,7 @@ test("a failed move returns the entry with an error, and details offer the same 
   await detail.getByRole("button", { name: "Save" }).focus();
   await page.keyboard.press("Enter");
   await expect(
-    page.getByRole("region", { name: "Any day in May 2026" }).getByText("Water the plants"),
+    page.getByRole("region", { name: "Any day in May 2026" }).getByText("Water plants"),
   ).toBeVisible();
 
   // Month and the phone offer no dragging.

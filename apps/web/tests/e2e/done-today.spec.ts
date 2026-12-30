@@ -74,7 +74,7 @@ test("one selection covers Done today, and deleting an Entry takes it out", asyn
   await expect(done).toHaveCount(2);
 
   await done.filter({ hasText: "Done second" }).click();
-  const details = page.getByRole("complementary", { name: "Entry details" });
+  const details = page.getByRole("dialog", { name: "Entry details" });
   await details.getByRole("button", { name: "Delete" }).click();
   await details.getByRole("button", { name: "Confirm delete" }).click();
   await expect(done).toHaveText(["Done first"]);

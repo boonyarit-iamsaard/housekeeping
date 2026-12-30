@@ -93,7 +93,7 @@ test("tag suggestions and the date menu work by keyboard", async ({ page }) => {
     await expect(page.getByText(name)).toBeVisible();
   }
 
-  const detail = page.getByRole("complementary", { name: "Entry details" });
+  const detail = page.getByRole("dialog", { name: "Entry details" });
   await page.getByText("First entry").click();
   await detail.getByLabel("Add tag").fill("errands");
   await detail.getByLabel("Add tag").press("Enter");

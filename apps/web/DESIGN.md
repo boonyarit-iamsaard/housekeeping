@@ -25,7 +25,7 @@ Text meets 4.5:1 contrast. Control borders and focus rings meet 3:1.
 | ------------------------------ | ------------------------ | --------- | --------- |
 | Page                           | `background`             | `#f6f4fa` | `#272238` |
 | Navigation, raised cells       | `card`                   | `#fcfcfe` | `#211d30` |
-| Detail panel                   | `surface-detail`         | `#fcfcfe` | `#312b46` |
+| Detail drawer                  | `surface-detail`         | `#fcfcfe` | `#312b46` |
 | Sheet, field                   | `surface-sheet`          | `#ffffff` | `#342e49` |
 | Text                           | `foreground`             | `#29233a` | `#f3f2f0` |
 | Muted text                     | `muted-foreground`       | `#625e70` | `#c2c0c4` |
@@ -108,7 +108,8 @@ with a title such as `เรื่องปั๊มน้ำรั่วที�
 ## Layout
 
 The phone layout runs below 768px, with a bottom bar and sheets. From 768px up there is a
-208px sidebar, and Entry details dock beside the list when there is room.
+208px sidebar, and Entry details open in a right-hand modal drawer so the list keeps its
+full width.
 
 On phones, boxes and controls are inset 12px, and headings and other loose text 16px. From
 768px up, headings, controls, tables, Future Log, loading outlines, and Today's folders
@@ -126,14 +127,14 @@ bars match the surface they sit on.
 
 ## Shapes
 
-| Radius | Token         | Use                                        |
-| ------ | ------------- | ------------------------------------------ |
-| 4px    | `rounded`     | Calendar month cell entries, checkboxes    |
-| 6px    | `rounded-sm`  | Menu options, title focus, marked months   |
-| 11px   | `rounded-md`  | Controls, navigation, a folder's sheet     |
-| 14px   | `rounded-lg`  | Quick capture box, popovers, undo, tab top |
-| 16px   | `rounded-xl`  | Dialogs, folder frame                      |
-| 18px   | `rounded-2xl` | Phone sheets, the add button               |
+| Radius | Token         | Use                                                  |
+| ------ | ------------- | ---------------------------------------------------- |
+| 4px    | `rounded`     | Calendar month cell entries, checkboxes              |
+| 6px    | `rounded-sm`  | Menu options, title focus, marked months             |
+| 11px   | `rounded-md`  | Controls, navigation, a folder's sheet               |
+| 14px   | `rounded-lg`  | Quick capture box, popovers, undo, tab top           |
+| 16px   | `rounded-xl`  | Dialogs, folder frame                                |
+| 18px   | `rounded-2xl` | Phone sheets, detail drawer left corners, add button |
 
 Chips and counts are fully round.
 
@@ -174,9 +175,10 @@ Chips and counts are fully round.
   capture box using `tint`, starting with `Adds to` (or a muted `Adds to Inbox` badge
   when there are none). Each chip's remove button says it changes only the new Entry
   (for example, `Don't add to Work`).
-- **Details panel.** Entry details sit on `surface-detail`: docked (`384px`, `border-l`)
-  from `1280px` up, a right slide-over from `768px` to `1279px`, and full-size (`h-dvh`)
-  on phones. The sticky header pairs the BuJo bullet with a quiet inline `Type` select (no
+- **Details drawer.** Entry details sit on `surface-detail`: a `480px` modal right-hand
+  drawer from `768px` up (full height, flush right, `18px` left corners, `border-l`, over
+  the scrim, sliding in from the right over 220ms and closing instantly) and full-size
+  (`h-dvh`) on phones. The sticky header pairs the BuJo bullet with a quiet inline `Type` select (no
   box until hover or focus), a `·` separator, read-only `Status` text, and a close button.
   Below it, the scrollable body reads a wrapping `Title` field (heading-style on desktop,
   bordered editable box on phones; Enter never inserts a line break) and `Body`, then
@@ -197,8 +199,8 @@ Chips and counts are fully round.
   remains available for the Entry that left. While details cover the page, the undo message
   takes the place of Type and Status in their header, beside Close, until it goes, with
   its own X before `Undo` so the two X buttons stay apart. No field or
-  action moves, so repeating `Drop` on one Entry after another never lands on `Undo`; docked
-  details leave it over the list. When details close, it moves back over the page for the rest
+  action moves, so repeating `Drop` on one Entry after another never lands on `Undo`. When
+  details close, it moves back over the page for the rest
   of its time. It keeps the same position while the next Entry loads. Wherever it shows, its
   buttons are `44px` on phones, a long title is cut short but never the outcome after it (such
   as `to Someday`, on a second line on phones), and a failed undo turns into the soft
@@ -305,7 +307,7 @@ Chips and counts are fully round.
 - **Tables and lists.** Inbox, Waiting, Someday, Stale, and All place their rows inside a
   raised `surface-sheet` container (`rounded-xl`, `border`, inset `12px` on phones and
   `24px` from `768px` up). Below the `896px` (`@4xl`) container breakpoint (such as at
-  `768px` or at `1280px` with Entry details docked), a table shows only the checkbox,
+  `768px`), a table shows only the checkbox,
   bullet, and Title columns, with the shared single-line details bar under the Title; tags
   move into that details bar instead of wrapping beside the Title. In Inbox, Waiting,
   Someday, and Stale, a narrow table's header row places a Sort select beside select-all
@@ -381,8 +383,8 @@ Chips and counts are fully round.
   action, Areas included. `New entry` opens capture on both desktop and phones, `Add`
   submits every add box, and `Re-date` replaces `Set date` everywhere. Counts use correct
   plurals, and unfinished placeholders and pending labels use `…` instead of `...`.
-- **Motion.** Color changes fade and sheets rise over 220ms. With reduced motion on,
-  nothing animates.
+- **Motion.** Color changes fade, sheets rise over 220ms, and the desktop details drawer
+  slides in from the right over 220ms. With reduced motion on, nothing animates.
 
 ## Do's and Don'ts
 

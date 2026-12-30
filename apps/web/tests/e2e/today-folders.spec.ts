@@ -160,16 +160,8 @@ test("Today never scrolls sideways, and row actions leave each row's detail read
   page,
 }) => {
   await openToday(page, MIXED_ENTRIES);
-  for (const { width, docked } of [
-    { width: 768, docked: false },
-    { width: 1280, docked: false },
-    { width: 1280, docked: true },
-  ]) {
+  for (const width of [768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    if (docked) {
-      await page.getByRole("button", { name: "Draft memo", exact: true }).click();
-      await expect(page.getByRole("complementary", { name: "Entry details" })).toBeVisible();
-    }
     await expect(row(page, "Design review")).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),

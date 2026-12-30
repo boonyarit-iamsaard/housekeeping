@@ -136,7 +136,7 @@ test("a bulk Date change takes a day or a month, and Undo brings back Date and T
   // The Time shows only on its day.
   await list.getByText("Dentist").click();
   await expect(
-    page.getByRole("complementary", { name: "Entry details" }).getByLabel("Time", { exact: true }),
+    page.getByRole("dialog", { name: "Entry details" }).getByLabel("Time", { exact: true }),
   ).toHaveValue("09:30");
 });
 
@@ -199,9 +199,14 @@ test("a new filter, sort or view clears the selection, and phones and Future Log
   await first.check();
   await page.getByText("First", { exact: true }).click();
   await expect(page).toHaveURL(/entry=/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Entry details" })).toHaveCount(0);
   await expect(first).toBeChecked();
 
-  await chooseOption(page.getByLabel("Sort entries"), "Title (A–Z)");
+  await page
+    .getByRole("table", { name: "Inbox entries" })
+    .getByRole("button", { name: /^Title/ })
+    .click();
   await expect(first).not.toBeChecked();
   await first.check();
   await chooseOption(page.getByLabel("Filter by area"), "Personal");
