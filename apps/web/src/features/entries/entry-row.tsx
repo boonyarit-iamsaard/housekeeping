@@ -1,29 +1,35 @@
-import { isClosedEntryStatus, isDeadlineUrgent } from "@housekeeping/domain/entry";
-import { AlertTriangle, Clock } from "lucide-react";
+import { isClosedEntryStatus } from "@housekeeping/domain/entry";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
-import { formatDisplayDate, getLocalToday } from "./dates";
+import { getLocalToday } from "./dates";
 import { EntryBullet } from "./entry-bullet";
+import type { EntryDetailsOmissions } from "./entry-details";
+import { EntryDetailsLine } from "./entry-details-line";
 import { EntryRowActions } from "./entry-row-actions";
-import { OverdueLabel } from "./overdue-label";
-import { describeEntryKind, STATUS_DISPLAY } from "./status-display";
+import { EntryRowActionsSheet } from "./entry-row-actions-sheet";
+import { describeEntryKind } from "./status-display";
 import { useEntryRowPatch } from "./use-entry-row-patch";
 
-export interface EntryRowProps {
+export interface EntryRowProps extends EntryDetailsOmissions {
   entry: Entry;
   selected?: boolean;
   onSelect: (entry: Entry) => void;
 }
 
-export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRowProps>) {
+export function EntryRow({
+  entry,
+  selected = false,
+  onSelect,
+  omitStatus,
+  omitMonthDate,
+}: Readonly<EntryRowProps>) {
   const { applyRowPatch, isPending } = useEntryRowPatch(entry);
   const today = getLocalToday();
-  const { label: statusLabel, icon: StatusIcon } = STATUS_DISPLAY[entry.status];
 
   return (
     <div
       className={cn(
-        "relative flex items-start gap-3 px-4 py-3 transition-colors group-first/item:rounded-t-xl group-last/item:rounded-b-xl md:items-center md:px-6 md:py-1.5",
+        "relative flex items-start gap-3 px-4 py-3 pr-1 transition-colors group-first/item:rounded-t-xl group-last/item:rounded-b-xl md:items-center md:px-6 md:py-1.5",
         selected ? "bg-selected" : "hover:bg-muted/60",
       )}
     >
@@ -52,45 +58,18 @@ export function EntryRow({ entry, selected = false, onSelect }: Readonly<EntryRo
           </span>
         </div>
 
-        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground @3xl:mt-0 @3xl:max-w-[55%] @3xl:justify-end">
-          {entry.status === "open" || entry.status === "done" ? null : (
-            <span className="inline-flex items-center gap-1">
-              {StatusIcon === null ? null : <StatusIcon className="size-3" />}
-              {statusLabel}
-            </span>
-          )}
-
-          {entry.deadline !== null ? (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1",
-                isDeadlineUrgent({ status: entry.status, deadline: entry.deadline, today }) &&
-                  "font-medium text-destructive",
-              )}
-            >
-              <AlertTriangle className="size-3" />
-              Deadline {formatDisplayDate(entry.deadline)}
-            </span>
-          ) : null}
-
-          <OverdueLabel entry={entry} />
-
-          {entry.time !== null ? (
-            <span className="inline-flex items-center gap-1">
-              <Clock className="size-3" />
-              {entry.time}
-            </span>
-          ) : null}
-
-          {entry.date !== null ? <span>{formatDisplayDate(entry.date)}</span> : null}
-
-          <span>{entry.area.name}</span>
-
-          {entry.tags.map((tag) => (
-            <span key={tag.id}>#{tag.name}</span>
-          ))}
-        </div>
+        <EntryDetailsLine
+          entry={entry}
+          today={today}
+          omitStatus={omitStatus}
+          omitMonthDate={omitMonthDate}
+          className="mt-1 @3xl:mt-0 @3xl:max-w-[40%] @3xl:justify-end"
+        />
       </button>
+
+      <div className="shrink-0 md:hidden">
+        <EntryRowActionsSheet entry={entry} isPending={isPending} onPatch={applyRowPatch} />
+      </div>
 
       <div className="hidden md:block">
         <EntryRowActions entry={entry} isPending={isPending} onPatch={applyRowPatch} />

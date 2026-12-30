@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { Entry } from "@/core/api/generated/types.gen";
+import { getApiErrorMessage } from "@/core/api/http";
 import { useEscapeLayer } from "@/core/ui/escape-stack";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
 import { useMediaQuery } from "@/core/ui/use-media-query";
@@ -16,10 +17,13 @@ import {
 import { EntryDetailForm } from "./entry-detail-form";
 import { isEntryNotFoundProblem, useEntryQuery } from "./queries";
 import type { CloseEntryOptions } from "./use-open-entry";
+import type { ReviewSnapshot } from "./use-review-queue";
+import { useReviewQueue } from "./use-review-queue";
 
 export interface EntryDetailHostProps {
   entryId: string | undefined;
   onClose: (options?: Readonly<CloseEntryOptions>) => void;
+  onAdvance: (entryId: string) => void;
 }
 
 interface DraftSession {
@@ -29,12 +33,14 @@ interface DraftSession {
   errorMessage: string | null;
 }
 
-export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostProps>) {
+export function EntryDetailHost({ entryId, onClose, onAdvance }: Readonly<EntryDetailHostProps>) {
   const isDocked = useMediaQuery("(min-width: 80rem)");
   const { data: entry, isLoading, error, refetch } = useEntryQuery(entryId);
+  const { resolveNextEntryId } = useReviewQueue();
   const [session, setSession] = useState<DraftSession | null>(null);
   const bypassBlockRef = useRef(false);
   const prevEntryIdRef = useRef<string | undefined>(undefined);
+  const pendingAdvanceFocusRef = useRef<string | null>(null);
 
   // Reset bypass flag when switching entries or closing.
   useEffect(() => {
@@ -85,20 +91,31 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
   const isDirty =
     activeSession !== null && isEntryDetailDraftDirty(activeSession.baseline, activeSession.draft);
 
-  // When an overlay dialog swaps its loading header for EntryDetailForm, keep focus inside.
+  // Move focus to the newly opened Entry's Title heading when advancing during review,
+  // and keep focus inside overlay dialogs when swapping their loading header for the form.
   useLayoutEffect(() => {
-    if (isDocked || !hasLoadedSession) {
+    if (!hasLoadedSession || entryId === undefined) {
       return;
     }
-    const dialog = document.querySelector<HTMLDialogElement>(
-      'dialog[open][aria-label="Entry details"]',
-    );
-    if (dialog === null) {
+    const container = isDocked
+      ? document.querySelector<HTMLElement>('aside[aria-label="Entry details"]')
+      : document.querySelector<HTMLDialogElement>('dialog[open][aria-label="Entry details"]');
+    if (container === null) {
+      return;
+    }
+    if (pendingAdvanceFocusRef.current === entryId) {
+      pendingAdvanceFocusRef.current = null;
+      container.querySelector<HTMLElement>("[data-entry-detail-heading]")?.focus();
+      return;
+    }
+    if (isDocked) {
       return;
     }
     const active = document.activeElement;
-    if (active === null || active === document.body || active === dialog) {
-      dialog.querySelector<HTMLButtonElement>('button[aria-label="Close entry details"]')?.focus();
+    if (active === null || active === document.body || active === container) {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Close entry details"]')
+        ?.focus();
     }
   }, [isDocked, hasLoadedSession, entryId]);
 
@@ -138,13 +155,25 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
     return () => cancelAnimationFrame(frame);
   }, [entryId]);
 
-  function handleSaved() {
+  function handleSaved(snapshot: ReviewSnapshot | null) {
     bypassBlockRef.current = true;
+    const nextId = resolveNextEntryId(snapshot, { deleted: false });
+    if (nextId !== undefined) {
+      pendingAdvanceFocusRef.current = nextId;
+      onAdvance(nextId);
+      return;
+    }
     onClose();
   }
 
-  function handleDeleted() {
+  function handleDeleted(snapshot: ReviewSnapshot | null) {
     bypassBlockRef.current = true;
+    const nextId = resolveNextEntryId(snapshot, { deleted: true });
+    if (nextId !== undefined) {
+      pendingAdvanceFocusRef.current = nextId;
+      onAdvance(nextId);
+      return;
+    }
     onClose({ replace: true });
   }
 
@@ -187,7 +216,7 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
           </button>
         </div>
 
-        {isLoading ? <p className="text-sm text-muted-foreground">Loading entry...</p> : null}
+        {isLoading ? <p className="text-sm text-muted-foreground">Loading entry…</p> : null}
 
         {error && isEntryNotFoundProblem(error) ? (
           <div className="space-y-3">
@@ -204,7 +233,9 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
           <div className="space-y-3">
             <Alert>
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              <span>{error.message}</span>
+              <span>
+                {getApiErrorMessage(error, "Could not load this entry. Please try again.")}
+              </span>
             </Alert>
             <div className="flex gap-2">
               <Button type="button" size="sm" onClick={() => refetch()}>
@@ -225,6 +256,7 @@ export function EntryDetailHost({ entryId, onClose }: Readonly<EntryDetailHostPr
       {isDocked && entryId !== undefined ? (
         <aside
           aria-label="Entry details"
+          data-entry-detail-docked=""
           className="sticky top-0 flex h-dvh w-96 shrink-0 flex-col overflow-hidden border-l surface-detail"
         >
           {renderContent()}

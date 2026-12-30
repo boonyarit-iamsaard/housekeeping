@@ -41,7 +41,7 @@ test("desktop Week adds to a day and to each Any day list by keyboard", async ({
   const detail = page.getByRole("complementary", { name: "Entry details" });
   await expect(detail.getByRole("button", { name: /^Date:/ })).toHaveText(shownDate("2026-05-02"));
   await expect(detail.getByRole("combobox", { name: "Type" })).toHaveValue("task");
-  await expect(detail.getByRole("combobox", { name: "Status" })).toHaveValue("open");
+  await expect(detail.getByText("Open", { exact: true })).toBeVisible();
   await expect(detail.getByRole("combobox", { name: "Area" }).locator("option:checked")).toHaveText(
     "Personal",
   );
@@ -94,7 +94,9 @@ test("a failed save keeps the Title, and retrying adds the Entry once", async ({
   const dialog = page.getByRole("dialog", { name: /^Add to / });
   await dialog.getByLabel("Entry title").fill("Call the bank");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog.locator(".text-destructive")).toBeVisible();
+  const alert = dialog.getByRole("alert");
+  await expect(alert).toContainText("Could not save this entry. Please try again.");
+  await expect(alert).not.toContainText("Failed to fetch");
   await expect(dialog.getByLabel("Entry title")).toHaveValue("Call the bank");
 
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
@@ -132,8 +134,8 @@ test("a filtered Calendar adds with its Area and Tag unless their chips are remo
   await expect(detail).toBeHidden();
 
   await day.getByRole("button", { name: /^Add to / }).click();
-  await dialog.getByRole("button", { name: "Clear default area" }).click();
-  await dialog.getByRole("button", { name: "Clear default tag" }).click();
+  await dialog.getByRole("button", { name: "Don't add to Work" }).click();
+  await dialog.getByRole("button", { name: "Don't add to #focus" }).click();
   await dialog.getByLabel("Entry title").fill("Buy bread");
   await dialog.getByLabel("Entry title").press("Enter");
   await expect(dialog).toBeHidden();

@@ -138,7 +138,7 @@ export function TagInput({
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={handleKeyDown}
-          placeholder="Add or create tag..."
+          placeholder="Add or create tag…"
           autoComplete="off"
         />
 

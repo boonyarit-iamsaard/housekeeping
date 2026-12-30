@@ -5,8 +5,10 @@ import { useState } from "react";
 import type { Entry } from "@/core/api/generated/types.gen";
 import { cn } from "@/core/ui/cn";
 import { ModalOverlay } from "@/core/ui/modal-overlay";
+import { DESKTOP_QUERY, useMediaQuery } from "@/core/ui/use-media-query";
 import { CalendarAddButton } from "./calendar-add-button";
 import { CalendarEntryButton } from "./calendar-entry-button";
+import { CALENDAR_ANY_DAY_HEADING_CLASS, formatCalendarDayLabel } from "./calendar-helpers";
 import { formatFullDayHeading, formatWeekdayShort } from "./dates";
 
 const MAX_CELL_ENTRIES = 3;
@@ -26,11 +28,13 @@ export interface CalendarMonthViewProps {
 
 function AnyDayEntryList({
   entries,
+  today,
   openEntryId,
   variant,
   onOpenEntry,
 }: Readonly<{
   entries: readonly Entry[];
+  today: string;
   openEntryId: string | undefined;
   variant: "desktop" | "phone";
   onOpenEntry: (id: string) => void;
@@ -64,7 +68,7 @@ function AnyDayEntryList({
         >
           <CalendarEntryButton
             appearance={{ entry, kind: "planned", isDeadline: false, isDate: false }}
-            today=""
+            today={today}
             selected={entry.id === openEntryId}
             variant={variant === "desktop" ? "chip" : "list"}
             onSelect={() => onOpenEntry(entry.id)}
@@ -152,6 +156,7 @@ export function CalendarMonthView({
   onOpenEntry,
 }: Readonly<CalendarMonthViewProps>) {
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
 
   const selectedBucket = byDay.get(selectedDay) ?? { fixed: [], planned: [] };
   const expandedBucket =
@@ -164,9 +169,10 @@ export function CalendarMonthView({
         aria-label="Any day"
         className="surface-sheet mx-3 mt-3 hidden flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-xl border px-4 py-2.5 text-sm md:mx-6 md:flex"
       >
-        <span className="text-xs font-bold text-muted-foreground">Any day</span>
+        <h3 className={CALENDAR_ANY_DAY_HEADING_CLASS}>Any day</h3>
         <AnyDayEntryList
           entries={anyDayEntries}
+          today={today}
           openEntryId={openEntryId}
           variant="desktop"
           onOpenEntry={onOpenEntry}
@@ -199,15 +205,20 @@ export function CalendarMonthView({
             const isToday = date === today;
             const isSelected = date === selectedDay;
             const isLastRow = index >= gridDays.length - 7;
-            const hasActiveDeadline = bucket.fixed.some(
+            const activeDeadlineCount = bucket.fixed.filter(
               (item) => item.isDeadline && !isClosedEntryStatus(item.entry.status),
-            );
+            ).length;
+            const hasActiveDeadline = activeDeadlineCount > 0;
             const hasOtherEntry =
               bucket.planned.length > 0 ||
               bucket.fixed.some(
                 (item) => !item.isDeadline || isClosedEntryStatus(item.entry.status),
               );
-            const dayLabel = `${formatFullDayHeading(date)}, ${allAppearances.length} entries`;
+            const dayLabel = formatCalendarDayLabel({
+              dateHeading: formatFullDayHeading(date),
+              entryCount: allAppearances.length,
+              activeDeadlineCount,
+            });
 
             return (
               <div
@@ -221,32 +232,51 @@ export function CalendarMonthView({
                   outside && "md:bg-muted/50 md:dark:bg-card",
                 )}
               >
-                {/* Day button: interactive on phone, static header on desktop */}
-                <button
-                  type="button"
-                  aria-label={dayLabel}
-                  aria-pressed={isSelected}
-                  aria-current={isToday ? "date" : undefined}
-                  onClick={() => onSelectDay(date)}
-                  className="flex h-12 w-full flex-col items-center justify-center gap-0.5 md:pointer-events-none md:h-auto md:items-start"
-                >
-                  <span
-                    className={cn(
-                      "flex size-8 items-center justify-center rounded-full text-sm font-bold md:size-6 md:text-xs",
-                      outside && !isToday && !isSelected && "text-muted-foreground",
-                      isSelected && !isToday && "tint",
-                      isToday && "bg-primary text-primary-foreground",
-                    )}
+                {/* Interactive button on phone; static header on desktop so there are no dead focus stops. */}
+                {isDesktop ? (
+                  <div
+                    aria-label={dayLabel}
+                    aria-current={isToday ? "date" : undefined}
+                    className="flex flex-col items-start gap-0.5"
                   >
-                    {Number(date.slice(8))}
-                  </span>
-                  <span className="flex h-1.5 items-center gap-0.5 md:hidden">
-                    {hasActiveDeadline ? (
-                      <span className="size-1.5 rounded-full bg-destructive" />
-                    ) : null}
-                    {hasOtherEntry ? <span className="size-1.5 rounded-full bg-primary" /> : null}
-                  </span>
-                </button>
+                    <span
+                      className={cn(
+                        "flex size-6 items-center justify-center rounded-full text-xs font-bold",
+                        outside && !isToday && !isSelected && "text-muted-foreground",
+                        isSelected && !isToday && "tint",
+                        isToday && "bg-primary text-primary-foreground",
+                      )}
+                    >
+                      {Number(date.slice(8))}
+                    </span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={dayLabel}
+                    aria-pressed={isSelected}
+                    aria-current={isToday ? "date" : undefined}
+                    onClick={() => onSelectDay(date)}
+                    className="flex h-12 w-full flex-col items-center justify-center gap-0.5"
+                  >
+                    <span
+                      className={cn(
+                        "flex size-8 items-center justify-center rounded-full text-sm font-bold",
+                        outside && !isToday && !isSelected && "text-muted-foreground",
+                        isSelected && !isToday && "tint",
+                        isToday && "bg-primary text-primary-foreground",
+                      )}
+                    >
+                      {Number(date.slice(8))}
+                    </span>
+                    <span className="flex h-1.5 items-center gap-0.5">
+                      {hasActiveDeadline ? (
+                        <span className="size-1.5 rounded-full bg-destructive" />
+                      ) : null}
+                      {hasOtherEntry ? <span className="size-1.5 rounded-full bg-primary" /> : null}
+                    </span>
+                  </button>
+                )}
 
                 {/* Shown on hover or focus so busy months stay calm; touch screens always see it. */}
                 <CalendarAddButton
@@ -307,6 +337,20 @@ export function CalendarMonthView({
             );
           })}
         </div>
+
+        <ul
+          aria-label="Dot legend"
+          className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t pt-2 text-xs text-muted-foreground md:hidden"
+        >
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-destructive" />
+            <span>Deadline</span>
+          </li>
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary" />
+            <span>Entry</span>
+          </li>
+        </ul>
       </div>
 
       {/* Phone selected day list + Any day */}
@@ -327,11 +371,12 @@ export function CalendarMonthView({
 
         <section aria-label="Any day" className="mt-5 border-t pt-4">
           <div className="flex items-center gap-1">
-            <h3 className="pl-1 text-sm font-extrabold">Any day</h3>
+            <h3 className={cn("pl-1", CALENDAR_ANY_DAY_HEADING_CLASS)}>Any day</h3>
             <CalendarAddButton date={month} onAdd={onAddEntry} className="size-11" />
           </div>
           <AnyDayEntryList
             entries={anyDayEntries}
+            today={today}
             openEntryId={openEntryId}
             variant="phone"
             onOpenEntry={onOpenEntry}

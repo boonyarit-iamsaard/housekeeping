@@ -6,6 +6,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
 import { MonthGrid } from "@/components/ui/month-grid";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { cn } from "@/core/ui/cn";
 import { useEscapeLayer } from "@/core/ui/escape-stack";
 import type { EntryDateDraft } from "./date-draft";
@@ -48,9 +49,9 @@ export interface QuickDatePopoverProps {
 }
 
 const PRECISION_OPTIONS = [
-  { precision: "day", label: "Day" },
-  { precision: "month", label: "Month" },
-] as const satisfies readonly { precision: DatePrecision; label: string }[];
+  { value: "day", label: "Day" },
+  { value: "month", label: "Month" },
+] as const satisfies readonly { value: DatePrecision; label: string }[];
 
 const PRESET_CLASS =
   "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted";
@@ -71,22 +72,15 @@ function DatePresetMenu({ today, variant, onSelect }: Readonly<DatePresetMenuPro
   ];
 
   return (
-    <div role="menu" className={isDetail ? "grid grid-cols-2 gap-1" : "sm:w-36"}>
+    <div className={isDetail ? "grid grid-cols-2 gap-1" : "sm:w-36"}>
       {presets.map(({ label, date }) => (
-        <button
-          key={label}
-          type="button"
-          role="menuitem"
-          onClick={() => onSelect(date)}
-          className={PRESET_CLASS}
-        >
+        <button key={label} type="button" onClick={() => onSelect(date)} className={PRESET_CLASS}>
           {label}
         </button>
       ))}
       {variant === "bulk" ? null : (
         <button
           type="button"
-          role="menuitem"
           onClick={() => onSelect(null)}
           className={cn(
             PRESET_CLASS,
@@ -183,22 +177,15 @@ export function QuickDatePopover({
         )}
       />
 
-      <div className="space-y-2 p-1">
-        <fieldset className="flex min-w-0 gap-1" aria-label="Date precision">
-          {PRECISION_OPTIONS.map(({ precision, label }) => (
-            <Button
-              key={precision}
-              type="button"
-              size="sm"
-              variant={draft.precision === precision ? "default" : "outline"}
-              aria-pressed={draft.precision === precision}
-              onClick={() => handlePrecisionChange(precision)}
-              className="h-7 flex-1 text-xs"
-            >
-              {label}
-            </Button>
-          ))}
-        </fieldset>
+      <div className="space-y-1.5 px-1 py-0.5">
+        <SegmentedControl
+          label="Date precision"
+          options={PRECISION_OPTIONS}
+          value={draft.precision === "month" ? "month" : "day"}
+          onChange={handlePrecisionChange}
+          fullWidth
+          size="sm"
+        />
 
         {draft.precision === "day" ? (
           <div className="space-y-1.5">
@@ -253,7 +240,7 @@ export function QuickDatePopover({
               type="button"
               variant="outline"
               disabled={disabled}
-              className="h-11 w-full font-bold md:h-9 md:text-xs"
+              className="h-11 w-full font-bold md:h-9"
             >
               Re-date
             </Button>
@@ -277,7 +264,7 @@ export function QuickDatePopover({
         ref={triggerRef}
         type="button"
         title={isBulk ? undefined : "Re-date"}
-        aria-label={isBulk ? `Set date of ${entryTitle}` : `Re-date ${entryTitle}`}
+        aria-label={`Re-date ${entryTitle}`}
         aria-expanded={open}
         disabled={disabled}
         onClick={toggleMenu}
@@ -285,11 +272,11 @@ export function QuickDatePopover({
           "rounded-md [anchor-name:--date-menu] hover:bg-muted hover:text-foreground disabled:opacity-50",
           isBulk
             ? "inline-flex h-8 items-center gap-1.5 whitespace-nowrap px-2 text-xs font-bold"
-            : "p-2 text-muted-foreground",
+            : "flex size-11 items-center justify-center p-0 text-muted-foreground hover-only:size-8",
         )}
       >
         <CalendarIcon className={isBulk ? "size-3.5 @max-[37.5rem]:hidden" : "size-4"} />
-        {isBulk ? "Set date" : null}
+        {isBulk ? "Re-date" : null}
       </button>
 
       {open ? (

@@ -88,7 +88,7 @@ test("controls stay inside the phone's safe areas", async ({ page }) => {
   await page.getByRole("button", { name: "More" }).click();
   await expectAllInside("More sheet");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Capture entry" }).click();
+  await page.getByRole("button", { name: "New entry" }).click();
   await expectAllInside("capture sheet");
   await page.keyboard.press("Escape");
 

@@ -19,27 +19,27 @@ export interface CalendarEntryButtonProps {
 function renderEntryLeadingIcon({
   entry,
   isDeadline,
+  isUrgent,
   closed,
   variant,
 }: Readonly<{
   entry: Entry;
   isDeadline: boolean;
+  isUrgent: boolean;
   closed: boolean;
   variant: CalendarEntryVariant;
 }>) {
-  if (isDeadline) {
-    return (
-      <AlertTriangle
-        className={cn("size-3.5 shrink-0", closed ? "text-muted-foreground" : "text-destructive")}
-        aria-label="Deadline"
-      />
-    );
+  if (isDeadline && isUrgent) {
+    return <AlertTriangle className="size-3.5 shrink-0 text-destructive" aria-label="Deadline" />;
   }
   return (
     <EntryBulletIcon
       type={entry.type}
       status={entry.status}
-      className={variant === "list" ? "size-4.5 shrink-0" : "size-3.5 shrink-0"}
+      className={cn(
+        variant === "list" ? "size-4.5 shrink-0" : "size-3.5 shrink-0",
+        closed && "text-muted-foreground",
+      )}
     />
   );
 }
@@ -57,9 +57,9 @@ const SELECTED_BORDER_CLASS = {
 } as const satisfies Record<CalendarDayAppearance<Entry>["kind"], string>;
 
 const VARIANT_CLASS = {
-  list: "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors min-h-11 rounded-md px-3 py-2 text-base/6.5 hover:bg-muted/60 md:text-sm/5.5",
-  cell: "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors rounded px-1.5 py-0.5 text-xs @max-[8rem]:flex-wrap @max-[8rem]:gap-y-0 @max-[8rem]:px-1",
-  card: "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors flex-wrap gap-y-0.5 rounded-md px-2 py-1.5 text-xs",
+  list: "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors min-h-11 rounded-md px-3 py-2 text-base/6.5 font-medium hover:bg-muted/60 md:text-sm/5.5",
+  cell: "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors rounded px-1.5 py-0.5 text-xs font-medium @max-[8rem]:flex-wrap @max-[8rem]:gap-y-0 @max-[8rem]:px-1",
+  card: "flex w-full min-w-0 items-center gap-1.5 text-left transition-colors flex-wrap gap-y-0.5 rounded-md px-2 py-1.5 text-xs font-medium",
   chip: "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-left text-xs font-medium transition-colors",
 } as const satisfies Record<CalendarEntryVariant, string>;
 
@@ -109,10 +109,12 @@ export function CalendarEntryButton({
       className={cn(
         VARIANT_CLASS[variant],
         getSurfaceClass({ kind, variant, selected }),
-        isDeadline && !closed && (isUrgent ? "font-semibold text-destructive" : "text-foreground"),
+        isDeadline &&
+          !closed &&
+          (isUrgent ? "font-semibold text-destructive" : "text-muted-foreground"),
       )}
     >
-      {renderEntryLeadingIcon({ entry, isDeadline, closed, variant })}
+      {renderEntryLeadingIcon({ entry, isDeadline, isUrgent, closed, variant })}
 
       {isDate && entry.time !== null ? (
         <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-bold text-muted-foreground">
