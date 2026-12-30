@@ -146,10 +146,6 @@ function CalendarPage() {
         <ViewToolbar
           left={
             <>
-              <h2 className="text-base font-extrabold max-md:pl-1 md:text-lg">
-                {mode === "week" ? formatDayRangeHeading(start, end) : formatMonthHeading(month)}
-              </h2>
-
               {isDesktop ? (
                 <SegmentedControl
                   label="Calendar range"
@@ -191,6 +187,11 @@ function CalendarPage() {
                   <ChevronRight className="size-4" />
                 </Button>
               </div>
+
+              {/* Last, because its width changes with the dates and would move the controls. */}
+              <h2 className="text-base font-extrabold pl-1 md:text-lg">
+                {mode === "week" ? formatDayRangeHeading(start, end) : formatMonthHeading(month)}
+              </h2>
             </>
           }
           filters={

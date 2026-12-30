@@ -28,11 +28,13 @@ export interface CalendarMonthViewProps {
 
 function AnyDayEntryList({
   entries,
+  today,
   openEntryId,
   variant,
   onOpenEntry,
 }: Readonly<{
   entries: readonly Entry[];
+  today: string;
   openEntryId: string | undefined;
   variant: "desktop" | "phone";
   onOpenEntry: (id: string) => void;
@@ -66,7 +68,7 @@ function AnyDayEntryList({
         >
           <CalendarEntryButton
             appearance={{ entry, kind: "planned", isDeadline: false, isDate: false }}
-            today=""
+            today={today}
             selected={entry.id === openEntryId}
             variant={variant === "desktop" ? "chip" : "list"}
             onSelect={() => onOpenEntry(entry.id)}
@@ -170,6 +172,7 @@ export function CalendarMonthView({
         <h3 className={CALENDAR_ANY_DAY_HEADING_CLASS}>Any day</h3>
         <AnyDayEntryList
           entries={anyDayEntries}
+          today={today}
           openEntryId={openEntryId}
           variant="desktop"
           onOpenEntry={onOpenEntry}
@@ -373,6 +376,7 @@ export function CalendarMonthView({
           </div>
           <AnyDayEntryList
             entries={anyDayEntries}
+            today={today}
             openEntryId={openEntryId}
             variant="phone"
             onOpenEntry={onOpenEntry}
