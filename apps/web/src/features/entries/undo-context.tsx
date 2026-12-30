@@ -124,7 +124,7 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
           }
         }}
         className={cn(
-          "pointer-events-auto flex items-center justify-between gap-3 rounded-lg border surface-sheet px-4 py-2.5 text-sm",
+          "pointer-events-auto flex items-center justify-between gap-3 rounded-lg border surface-sheet py-1 pl-4 pr-1 text-sm md:py-2.5 md:pr-4",
           slot === null && "shadow-lg md:w-full md:max-w-md",
         )}
       >
@@ -139,6 +139,8 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
               size="sm"
               variant="outline"
               disabled={batchMutation.isPending}
+              focusableWhenDisabled
+              className="h-11 md:h-8"
               onClick={handleExecuteUndo}
             >
               <RotateCcw className="size-3.5" />
@@ -150,6 +152,8 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
               size="sm"
               variant="secondary"
               disabled={batchMutation.isPending}
+              focusableWhenDisabled
+              className="h-11 md:h-8"
               onClick={handleExecuteUndo}
             >
               <RotateCcw className="size-3.5" />
@@ -161,7 +165,7 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
             type="button"
             aria-label="Dismiss"
             onClick={dismissUndo}
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:size-7"
           >
             <X className="size-4" />
           </button>

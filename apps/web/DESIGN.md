@@ -197,8 +197,9 @@ Chips and counts are fully round.
   remains available for the Entry that left. While details cover the page, the undo message
   sits inside them at the top of the footer, above its buttons, and the scrolling body gives
   up the space so nothing is covered; docked details leave it over the list. When details
-  close, it moves back over the page for the rest of its time. A failed undo shows its whole
-  error, wrapping if needed, with `Retry` in the same place. After the last loaded Entry—or when the Entry
+  close, it moves back over the page for the rest of its time. It keeps the same position
+  while the next Entry loads. Wherever it shows, its buttons are `44px` on phones, and a
+  failed undo shows its whole error, wrapping if needed, with `Retry` in the same place. After the last loaded Entry—or when the Entry
   stays in the list—details closes as usual. Today, All, Calendar, and Future Log always
   close details on save or delete.
 - **Chips.** The `tint` utility: `secondary` in light. In dark, `selected` with normal text, so a chip does not

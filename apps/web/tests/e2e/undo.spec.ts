@@ -217,7 +217,8 @@ for (const { layout, width, height } of OVERLAY_VIEWPORTS) {
     }).toPass({ intervals: [0] });
     await page.keyboard.press("Enter");
     await expect(message).toContainText("Could not undo this change. Please try again.");
-    await message.getByRole("button", { name: "Retry" }).click();
+    await expect(message.getByRole("button", { name: "Retry" })).toBeFocused();
+    await page.keyboard.press("Enter");
 
     await expect(message).toHaveCount(0);
     await expect(details.getByLabel("Title")).toHaveValue(second);
@@ -245,6 +246,39 @@ for (const { layout, width, height } of OVERLAY_VIEWPORTS) {
     // 8 seconds in all: closing did not start them again.
     await page.clock.runFor(4500);
     await expect(message).toHaveCount(0, { timeout: 1000 });
+  });
+}
+
+for (const { layout, width, height } of OVERLAY_VIEWPORTS) {
+  test(`${layout} Undo does not move when the next entry finishes loading`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await signUpToToday(page, { prefix: "undo-load", name: "Undo Load Owner" });
+    await seedEntries(page, [{ title: "Load alpha" }, { title: "Load beta" }]);
+    await page.goto("/inbox");
+    await page
+      .getByText(/^Load (alpha|beta)$/)
+      .first()
+      .click();
+    const details = page.getByRole("dialog", { name: "Entry details" });
+    await expect(details.getByLabel("Title")).toBeVisible();
+
+    // Holds only the next Entry: saving also fetches the open one again.
+    const openId = new URL(page.url()).searchParams.get("entry") ?? "";
+    const loaded = Promise.withResolvers<void>();
+    await page.route(/\/v1\/entries\/[\da-f-]{36}\?/, async (route) => {
+      if (!route.request().url().includes(openId)) {
+        await loaded.promise;
+      }
+      await route.continue();
+    });
+    await details.getByRole("button", { name: "Mark done" }).click();
+    await expect(details.getByText("Loading entry…")).toBeVisible();
+    const undoButton = details.getByRole("status").getByRole("button", { name: "Undo" });
+    const whileLoading = await undoButton.boundingBox();
+
+    loaded.resolve();
+    await expect(details.getByLabel("Title")).toBeVisible();
+    expect(await undoButton.boundingBox()).toEqual(whileLoading);
   });
 }
 

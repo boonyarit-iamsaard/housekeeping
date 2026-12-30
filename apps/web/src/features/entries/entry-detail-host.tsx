@@ -249,7 +249,8 @@ export function EntryDetailHost({ entryId, onClose, onAdvance }: Readonly<EntryD
           </div>
         ) : null}
 
-        <div className="mt-auto pb-safe-0">
+        {/* The margin stands in for the form's footer buttons, so the message stays put on load. */}
+        <div className="mt-auto mb-13.5 pb-safe-0 md:mb-13">
           <UndoSlot />
         </div>
       </div>
