@@ -334,8 +334,8 @@ Chips and counts are fully round.
   - `All`: Status segmented control beneath the search box (`All`, `Active`, `Done`,
     `Dropped`, using `tint` with a `primary/45` border and `aria-pressed`).
   - `Future Log`: year jump buttons, with `Show Done & Dropped` grouped among the filters.
-  - `Calendar`: date range heading, `Week | Month` segmented control, and `< Today >`
-    stepper.
+  - `Calendar`: `Week | Month` segmented control, `< Today >` stepper, then the date range
+    heading. The heading comes last because its width changes, so the controls stay put.
     View filter selects (`Area`, `Tag`, `Type`) are `40px` tall on phones and `32px` on
     desktop, and all equally wide (`160px` on desktop, sharing the line on phones) so a long
     name cannot stretch one. Whenever the left control and filters do not fit on one line,

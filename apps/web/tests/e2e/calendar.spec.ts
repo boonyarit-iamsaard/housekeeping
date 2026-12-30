@@ -727,3 +727,33 @@ test.describe("touch screen", () => {
     expect(todayBox.x + todayBox.width).toBeLessThanOrEqual(nextBox.x + 0.5);
   });
 });
+
+for (const { device, viewport } of [
+  { device: "desktop", viewport: { width: 1280, height: 900 } },
+  { device: "phone", viewport: { width: 390, height: 844 } },
+]) {
+  test(`${device} month opens when an Any day entry has a Deadline, and its stepper stays put`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await signUpToToday(page, { prefix: `cal-any-${device}`, name: "Calendar Any Day" });
+    await seedEntries(page, [
+      { title: "File tax return", date: "2027-01", deadline: "2027-01-31" },
+    ]);
+
+    await page.goto("/calendar?mode=month&date=2026-12-01");
+    const next = page.getByRole("button", { name: "Next month" });
+    const before = await next.boundingBox();
+    await next.click();
+
+    await expect(page.getByRole("heading", { level: 2, name: "January 2027" })).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "Any day" })
+        .getByRole("button", { name: "File tax return", exact: true })
+        .filter({ visible: true }),
+    ).toBeVisible();
+    // Headings differ in width, so the stepper must not sit after one.
+    expect(await next.boundingBox()).toEqual(before);
+  });
+}
