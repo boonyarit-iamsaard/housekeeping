@@ -108,11 +108,12 @@ with a title such as `เรื่องปั๊มน้ำรั่วที�
 ## Layout
 
 The phone layout runs below 768px, with a bottom bar and sheets. From 768px up there is a
-208px sidebar, and Entry details open in a right-hand modal drawer so the list keeps its
-full width. From 1280px up, the sidebar can collapse to a 56px icon rail, giving the freed
-width to the page and remembering the choice on the device (or for the life of the page if
-storage is blocked). Between 768px and 1279px, the sidebar stays at 208px without changing
-that saved choice.
+sidebar, and Entry details open in a right-hand modal drawer so the list keeps its
+full width. From 1280px up, the sidebar switches between 208px and a 56px icon rail, giving
+the freed width to the page and remembering the choice on the device (or for the life of the
+page if storage is blocked). Between 768px and 1279px, the sidebar rests on the 56px rail and
+expands to 208px over the page above a scrim, without moving the page or changing the saved
+wide-window choice.
 
 On phones, boxes and controls are inset 12px, and headings and other loose text 16px. From
 768px up, headings, controls, tables, Future Log, loading outlines, and Today's folders
@@ -377,10 +378,15 @@ Chips and counts are fully round.
   Calendar `calendar-days`, Future Log `telescope`, Waiting `hourglass`, Someday `cloud`,
   Stale `clock-alert`, All `list`, Areas `shapes`. A status uses the same icon as its view.
 - **Navigation.** The current view has a lilac box, dark bold text and the active icon
-  fill, in the sidebar, bottom bar and More sheet. From 1280px up, a ghost icon toggle button
-  left of the page heading (and `Ctrl/⌘+B`, disabled below 1280px or while a dialog, sheet,
-  or drawer is open) switches the sidebar between 208px and a 56px icon rail and announces
-  whether it expands or collapses. In the rail, the house icon replaces the wordmark, thin
+  fill, in the sidebar, bottom bar and More sheet. From 768px up, a ghost icon toggle button
+  left of the page heading (and `Ctrl/⌘+B`, disabled on phones or while another dialog, sheet,
+  or drawer is open) switches the sidebar and announces whether it expands or collapses. From
+  1280px up, it pushes the page between 208px and a 56px icon rail. Between 768px and 1279px,
+  it opens the 208px sidebar over the page above a scrim while the page behind is inert;
+  focus moves into the sidebar and returns to the toggle button on close. Choosing a view,
+  Escape, clicking outside, the toggle button, or `Ctrl/⌘+B` closes it, and resizing across
+  1280px restores the saved wide-window choice. Resizing to a phone width closes it so the
+  page stays usable. In the rail, the house icon replaces the wordmark, thin
   dividers replace the `Review` and `Archive` headings, Inbox and Stale counts sit as small
   corner badges matching the phone bar, the email hides, Sign out becomes an icon button,
   and every icon keeps its accessible name and shows a tooltip on hover and keyboard focus.
@@ -398,8 +404,9 @@ Chips and counts are fully round.
   submits every add box, and `Re-date` replaces `Set date` everywhere. Counts use correct
   plurals, and unfinished placeholders and pending labels use `…` instead of `...`.
 - **Motion.** Color changes fade, the sidebar width and floating bar offsets ease over
-  200ms, sheets rise over 220ms, and the desktop details drawer slides in from the right over
-  220ms. With reduced motion on, nothing animates.
+  200ms, the narrow-desktop overlay sidebar slides in from the left over 200ms, sheets rise
+  over 220ms, and the desktop details drawer slides in from the right over 220ms. With
+  reduced motion on, nothing animates.
 
 ## Do's and Don'ts
 

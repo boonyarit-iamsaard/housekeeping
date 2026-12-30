@@ -651,7 +651,7 @@ test("a Week left open past midnight moves today on and refuses a drop on yester
   await page.mouse.up();
 });
 
-test("tablet week shows a scroll edge while days are out of sight, and phone labels count deadlines", async ({
+test("tablet week fits all seven days without scroll edges, and phone labels count deadlines", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 768, height: 900 });
@@ -669,13 +669,9 @@ test("tablet week shows a scroll edge while days are out of sight, and phone lab
     "font-weight",
     "800",
   );
-  await expect(page.locator('[data-scroll-edge="right"]')).toBeVisible();
-  await expect(page.locator('[data-scroll-edge="left"]')).toHaveCount(0);
-
-  // Scroll the week board all the way to the right: right edge disappears, left edge shows.
-  await page.locator('[data-calendar-day="2026-04-19"]').scrollIntoViewIfNeeded();
-  await expect(page.locator('[data-scroll-edge="left"]')).toBeVisible();
   await expect(page.locator('[data-scroll-edge="right"]')).toHaveCount(0);
+  await expect(page.locator('[data-scroll-edge="left"]')).toHaveCount(0);
+  await expect(page.locator('[data-calendar-day="2026-04-19"]')).toBeVisible();
 
   // Phone month labels count entries and active Deadlines with proper plurals.
   await page.setViewportSize({ width: 390, height: 844 });
