@@ -118,7 +118,6 @@ export interface FilteredListEmptyProps {
   isFiltered: boolean;
   emptyHeading: string;
   emptyHint: string;
-  filteredHeading?: string;
   filteredHint: string;
   filteredAction: ReactNode;
 }
@@ -127,12 +126,17 @@ export function FilteredListEmpty({
   isFiltered,
   emptyHeading,
   emptyHint,
-  filteredHeading = "No entries match your filters.",
   filteredHint,
   filteredAction,
 }: Readonly<FilteredListEmptyProps>) {
   if (isFiltered) {
-    return <ListEmpty heading={filteredHeading} hint={filteredHint} action={filteredAction} />;
+    return (
+      <ListEmpty
+        heading="No entries match your filters."
+        hint={filteredHint}
+        action={filteredAction}
+      />
+    );
   }
   return <ListEmpty heading={emptyHeading} hint={emptyHint} />;
 }
