@@ -604,12 +604,13 @@ test("narrow desktop sidebar starts on the rail, opens as an overlay without mov
   await expect(overlay).toBeHidden();
   await expect(expandButton).toBeFocused();
 
-  // Close by choosing a view.
+  // Close by choosing a view -> focus returns to header Expand button.
   await expandButton.click();
   await expect(overlay).toBeVisible();
   await openView(overlay.getByRole("navigation", { name: "Main navigation" }), "Inbox");
   await expect(page).toHaveURL(/\/inbox$/);
   await expect(overlay).toBeHidden();
+  await expect(expandButton).toBeFocused();
 
   // Reduced motion disables the overlay entrance animation.
   await page.emulateMedia({ reducedMotion: "reduce" });

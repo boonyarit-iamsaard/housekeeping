@@ -299,6 +299,8 @@ function TodayDate() {
   );
 }
 
+const OVERLAY_SIDEBAR_LABEL = "Navigation";
+
 function isSidebarShortcut(event: KeyboardEvent): boolean {
   return (
     !event.defaultPrevented &&
@@ -312,7 +314,7 @@ function isSidebarShortcut(event: KeyboardEvent): boolean {
 
 function hasBlockingDialogOpen(): boolean {
   return Array.from(document.querySelectorAll('dialog[open], [role="dialog"]')).some(
-    (dialog) => dialog.getAttribute("aria-label") !== "Navigation",
+    (dialog) => dialog.getAttribute("aria-label") !== OVERLAY_SIDEBAR_LABEL,
   );
 }
 
@@ -342,12 +344,12 @@ function useDesktopSidebar() {
     setOverlaySidebarOpen(false);
   }, []);
   const toggleSidebar = useCallback(() => {
-    if (isWideDesktop) {
+    if (window.matchMedia(WIDE_DESKTOP_QUERY).matches) {
       toggleWideSidebar();
     } else {
       toggleOverlaySidebar();
     }
-  }, [isWideDesktop, toggleOverlaySidebar, toggleWideSidebar]);
+  }, [toggleOverlaySidebar, toggleWideSidebar]);
 
   useEffect(() => {
     const desktop = window.matchMedia(DESKTOP_QUERY);
@@ -385,15 +387,11 @@ function useDesktopSidebar() {
         return;
       }
       event.preventDefault();
-      if (window.matchMedia(WIDE_DESKTOP_QUERY).matches) {
-        toggleWideSidebar();
-      } else {
-        toggleOverlaySidebar();
-      }
+      toggleSidebar();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isDesktop, toggleOverlaySidebar, toggleWideSidebar]);
+  }, [isDesktop, toggleSidebar]);
 
   return {
     sidebarCollapsed,
@@ -564,7 +562,7 @@ function AppLayout() {
                 <ModalOverlay
                   open={isOverlayOpen}
                   onClose={closeOverlaySidebar}
-                  ariaLabel="Navigation"
+                  ariaLabel={OVERLAY_SIDEBAR_LABEL}
                   backdropClassName="items-stretch justify-start"
                   panelClassName="flex h-full w-52 flex-col overflow-x-hidden overflow-y-auto border-r bg-card pb-safe-0 shadow-xl sidebar-enter"
                 >
