@@ -16,6 +16,7 @@ import {
 } from "./entry-detail-draft";
 import { EntryDetailForm } from "./entry-detail-form";
 import { isEntryNotFoundProblem, useEntryQuery } from "./queries";
+import { UndoSlot } from "./undo-context";
 import type { CloseEntryOptions } from "./use-open-entry";
 import type { ReviewSnapshot } from "./use-review-queue";
 import { useReviewQueue } from "./use-review-queue";
@@ -247,6 +248,10 @@ export function EntryDetailHost({ entryId, onClose, onAdvance }: Readonly<EntryD
             </div>
           </div>
         ) : null}
+
+        <div className="mt-auto pb-safe-0">
+          <UndoSlot />
+        </div>
       </div>
     );
   }

@@ -118,7 +118,8 @@ move the bullets.
 ## Elevation & Depth
 
 Surfaces differ by color, not shadow. Only things that float have a shadow: sheets,
-dialogs, popovers, the bulk actions bar, the undo message and the phone's add button.
+dialogs, popovers, the bulk actions bar, the undo message and the phone's add button. The
+undo message drops its shadow inside Entry details, where it does not float.
 `surface-detail` and
 `surface-sheet` also redefine `background` for everything inside them, so rows and sticky
 bars match the surface they sit on.
@@ -193,7 +194,11 @@ Chips and counts are fully round.
   (respecting sort and filters) opens immediately, replacing the current history entry so
   Back returns straight to the list. Focus moves to a screen-reader-only heading carrying
   the new Entry's Title so it is announced without opening the phone keyboard, while Undo
-  remains available for the Entry that left. After the last loaded Entry—or when the Entry
+  remains available for the Entry that left. While details cover the page, the undo message
+  sits inside them at the top of the footer, above its buttons, and the scrolling body gives
+  up the space so nothing is covered; docked details leave it over the list. When details
+  close, it moves back over the page for the rest of its time. A failed undo shows its whole
+  error, wrapping if needed, with `Retry` in the same place. After the last loaded Entry—or when the Entry
   stays in the list—details closes as usual. Today, All, Calendar, and Future Log always
   close details on save or delete.
 - **Chips.** The `tint` utility: `secondary` in light. In dark, `selected` with normal text, so a chip does not

@@ -1,5 +1,6 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { signUpToToday } from "./helpers.ts";
+import { seedEntries, signUpToToday } from "./helpers.ts";
 
 test("row status and quick re-date changes can be undone", async ({ page }) => {
   await signUpToToday(page, { prefix: "undo-row", name: "Undo Row Owner" });
@@ -167,4 +168,97 @@ test("failed Undo shows an error with Retry and works by keyboard", async ({ pag
 
   await expect(page.getByRole("button", { name: "Mark Retry task done" })).toBeVisible();
   await expect(statusToast).toHaveCount(0);
+});
+
+const OVERLAY_VIEWPORTS = [
+  { layout: "tablet", width: 768, height: 900 },
+  { layout: "phone", width: 390, height: 844 },
+] as const;
+
+/** Marks the first Inbox Entry done from its details, so review opens the second one. */
+async function reviewFirstOfTwo(page: Page) {
+  await seedEntries(page, [{ title: "Review alpha" }, { title: "Review beta" }]);
+  await page.goto("/inbox");
+  const titles = page.getByText(/^Review (alpha|beta)$/);
+  await expect(titles).toHaveCount(2);
+  const [first = "", second = ""] = await titles.allTextContents();
+
+  await page.getByText(first, { exact: true }).click();
+  const details = page.getByRole("dialog", { name: "Entry details" });
+  await details.getByRole("button", { name: "Mark done" }).click();
+  await expect(details.getByLabel("Title")).toHaveValue(second);
+  return { details, first, second };
+}
+
+for (const { layout, width, height } of OVERLAY_VIEWPORTS) {
+  test(`${layout} review can undo the previous entry without closing the details`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await signUpToToday(page, { prefix: "undo-review", name: "Undo Review Owner" });
+    const { details, first, second } = await reviewFirstOfTwo(page);
+
+    const message = details.getByRole("status");
+    await expect(message).toContainText(`Marked "${first}" done`);
+    await expect(page.getByRole("status")).toHaveCount(1);
+
+    // A trial click fails when something else would receive it.
+    for (const name of ["Delete", "Cancel", "Save"]) {
+      await details.getByRole("button", { name, exact: true }).click({ trial: true });
+    }
+
+    // A failed undo reached by keyboard offers Retry in the same place.
+    await page.route("**/v1/entries/batch", (route) => route.abort(), { times: 1 });
+    const undoButton = message.getByRole("button", { name: "Undo" });
+    await expect(details.getByRole("heading", { level: 2, name: second })).toBeFocused();
+    await expect(async () => {
+      await page.keyboard.press("Tab");
+      await expect(undoButton).toBeFocused({ timeout: 50 });
+    }).toPass({ intervals: [0] });
+    await page.keyboard.press("Enter");
+    await expect(message).toContainText("Could not undo this change. Please try again.");
+    await message.getByRole("button", { name: "Retry" }).click();
+
+    await expect(message).toHaveCount(0);
+    await expect(details.getByLabel("Title")).toHaveValue(second);
+    await details.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByText(first, { exact: true })).toBeVisible();
+  });
+
+  test(`${layout} Undo keeps its remaining time on the page after details close`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await signUpToToday(page, { prefix: "undo-close", name: "Undo Close Owner" });
+    await page.clock.install();
+    const { details, first } = await reviewFirstOfTwo(page);
+    await expect(details.getByRole("status")).toBeVisible();
+
+    // Escape, because the pointer on Cancel would rest on the moved message and pause its timer.
+    await page.clock.runFor(4000);
+    await page.keyboard.press("Escape");
+    await expect(details).toBeHidden();
+    const message = page.getByRole("status");
+    await expect(message).toContainText(`Marked "${first}" done`);
+    await expect(message.getByRole("button", { name: "Undo" })).toBeInViewport();
+
+    // 8 seconds in all: closing did not start them again.
+    await page.clock.runFor(4500);
+    await expect(message).toHaveCount(0, { timeout: 1000 });
+  });
+}
+
+test("Undo focused when details close still times out on the page", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await signUpToToday(page, { prefix: "undo-focus", name: "Undo Focus Owner" });
+  await page.clock.install();
+  const { details } = await reviewFirstOfTwo(page);
+
+  await details.getByRole("status").getByRole("button", { name: "Undo" }).focus();
+  await page.keyboard.press("Escape");
+  await expect(details).toBeHidden();
+  const message = page.getByRole("status");
+  await expect(message).toBeVisible();
+  await page.clock.runFor(8500);
+  await expect(message).toHaveCount(0, { timeout: 1000 });
 });

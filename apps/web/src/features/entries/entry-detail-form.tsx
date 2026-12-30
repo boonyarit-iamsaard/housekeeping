@@ -40,6 +40,7 @@ import {
 import { QuickDatePopover } from "./quick-date-popover";
 import { STATUS_DISPLAY } from "./status-display";
 import { TagInput } from "./tag-input";
+import { UndoSlot } from "./undo-context";
 import type { ReviewSnapshot } from "./use-review-queue";
 import { useReviewQueue } from "./use-review-queue";
 import { useUndo } from "./use-undo";
@@ -492,6 +493,8 @@ export function EntryDetailForm({
 
       {/* Sticky bottom footer */}
       <div className="shrink-0 space-y-2.5 border-t surface-detail px-4 pb-safe-4 pt-3 md:px-5 md:pt-3.5">
+        <UndoSlot />
+
         {errorMessage ? (
           <Alert>
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
