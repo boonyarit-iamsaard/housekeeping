@@ -9,7 +9,10 @@ export interface UndoEntryRestore {
 
 export interface UndoAction {
   id: string;
+  /** What changed, ending in the title, which is cut short when there is no room. */
   message: string;
+  /** Follows the message and is never cut, such as `to Someday`. */
+  outcome?: string;
   items: readonly UndoEntryRestore[];
 }
 
@@ -27,22 +30,27 @@ export function hasUndoableEntryChange(
   return before.status !== after.status || before.date !== after.date || before.time !== after.time;
 }
 
-function buildStatusMessage(subject: string, nextStatus: EntryStatus): string {
+type UndoText = Pick<UndoAction, "message" | "outcome">;
+
+function buildStatusMessage(subject: string, nextStatus: EntryStatus): UndoText {
   switch (nextStatus) {
     case "done":
-      return `Marked ${subject} done`;
+      return { message: `Marked ${subject}`, outcome: "done" };
     case "waiting":
-      return `Moved ${subject} to Waiting`;
+      return { message: `Moved ${subject}`, outcome: "to Waiting" };
     case "someday":
-      return `Moved ${subject} to Someday`;
+      return { message: `Moved ${subject}`, outcome: "to Someday" };
     case "dropped":
-      return `Dropped ${subject}`;
+      return { message: `Dropped ${subject}` };
     case "open":
-      return `Reopened ${subject}`;
+      return { message: `Reopened ${subject}` };
   }
 }
 
-function buildEntryUndoMessage({ entry, next }: Readonly<EntryUndoPair>, subject: string): string {
+function buildEntryUndoMessage(
+  { entry, next }: Readonly<EntryUndoPair>,
+  subject: string,
+): UndoText {
   const statusChanged = entry.status !== next.status;
   const dateChanged = entry.date !== next.date || entry.time !== next.time;
 
@@ -50,9 +58,11 @@ function buildEntryUndoMessage({ entry, next }: Readonly<EntryUndoPair>, subject
     return buildStatusMessage(subject, next.status);
   }
   if (!statusChanged && dateChanged) {
-    return next.date === null ? `Cleared date for ${subject}` : `Updated date for ${subject}`;
+    return {
+      message: next.date === null ? `Cleared date for ${subject}` : `Updated date for ${subject}`,
+    };
   }
-  return `Updated ${subject}`;
+  return { message: `Updated ${subject}` };
 }
 
 /** One Undo for every Entry of a change; the Entries it left as they were are not restored. */
@@ -68,7 +78,7 @@ export function createEntryUndoAction(
   const subject = changed.length === 1 ? `"${first.next.title}"` : `${changed.length} entries`;
   return {
     id: `${first.entry.id}:${Date.now()}`,
-    message: buildEntryUndoMessage(first, subject),
+    ...buildEntryUndoMessage(first, subject),
     items: changed.map(({ entry }) => ({
       id: entry.id,
       status: entry.status,

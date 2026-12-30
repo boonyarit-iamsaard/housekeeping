@@ -160,13 +160,16 @@ test("failed Undo shows an error with Retry and works by keyboard", async ({ pag
   await expect(undoButton).toBeFocused();
   await page.keyboard.press("Enter");
 
-  await expect(statusToast).toContainText("Could not undo this change. Please try again.");
-  await expect(statusToast).not.toContainText("Server unavailable");
-  const retryButton = statusToast.getByRole("button", { name: "Retry" });
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("Could not undo this change. Please try again.");
+  await expect(alert).not.toContainText("Server unavailable");
+  await expect(statusToast).toHaveCount(0);
+  const retryButton = alert.getByRole("button", { name: "Retry" });
   await expect(retryButton).toBeVisible();
   await retryButton.click();
 
   await expect(page.getByRole("button", { name: "Mark Retry task done" })).toBeVisible();
+  await expect(alert).toHaveCount(0);
   await expect(statusToast).toHaveCount(0);
 });
 
@@ -216,10 +219,12 @@ for (const { layout, width, height } of OVERLAY_VIEWPORTS) {
       await expect(undoButton).toBeFocused({ timeout: 50 });
     }).toPass({ intervals: [0] });
     await page.keyboard.press("Enter");
-    await expect(message).toContainText("Could not undo this change. Please try again.");
-    await expect(message.getByRole("button", { name: "Retry" })).toBeFocused();
+    const alert = details.getByRole("alert");
+    await expect(alert).toContainText("Could not undo this change. Please try again.");
+    await expect(alert.getByRole("button", { name: "Retry" })).toBeFocused();
     await page.keyboard.press("Enter");
 
+    await expect(alert).toHaveCount(0);
     await expect(message).toHaveCount(0);
     await expect(details.getByLabel("Title")).toHaveValue(second);
     await details.getByRole("button", { name: "Cancel" }).click();
@@ -281,6 +286,56 @@ for (const { layout, width, height } of OVERLAY_VIEWPORTS) {
     expect(await undoButton.boundingBox()).toEqual(whileLoading);
   });
 }
+
+for (const { layout, width } of OVERLAY_VIEWPORTS) {
+  test(`${layout} Undo leaves the entry actions where they were`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await signUpToToday(page, { prefix: "undo-drop", name: "Undo Drop Owner" });
+    await seedEntries(page, [{ title: "Drop alpha" }, { title: "Drop beta" }]);
+    await page.goto("/inbox");
+    await page
+      .getByText(/^Drop (alpha|beta)$/)
+      .first()
+      .click();
+    const details = page.getByRole("dialog", { name: "Entry details" });
+    const mark = details.getByRole("button", { name: "Mark done" });
+    // A trial click waits for the sheet to finish sliding in.
+    await mark.click({ trial: true });
+    const title = await details.getByLabel("Title").inputValue();
+    const actions = details.getByRole("group", { name: "Entry actions" });
+    const before = await actions.boundingBox();
+
+    await mark.click();
+    await expect(details.getByLabel("Title")).not.toHaveValue(title);
+    const message = details.getByRole("status");
+    await expect(message).toContainText(`Marked "${title}" done`);
+    expect(await actions.boundingBox()).toEqual(before);
+
+    // Above the fields, so a second tap on Drop cannot land on Undo.
+    const undo = await message.getByRole("button", { name: "Undo" }).boundingBox();
+    const field = await details.getByLabel("Title").boundingBox();
+    expect((undo?.y ?? 0) + (undo?.height ?? 0)).toBeLessThanOrEqual(field?.y ?? 0);
+  });
+}
+
+test("a long title is cut short but the outcome still shows", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUpToToday(page, { prefix: "undo-long", name: "Undo Long Owner" });
+  const title = "Renew the passport at the district office before the summer trip";
+  await seedEntries(page, [{ title }, { title: "Short" }]);
+  await page.goto("/inbox");
+  await page.getByText(title, { exact: true }).click();
+  const details = page.getByRole("dialog", { name: "Entry details" });
+  await details.getByRole("button", { name: "Someday", exact: true }).click();
+
+  const message = page.getByRole("status");
+  await expect(message).toContainText(`Moved "${title}" to Someday`);
+  const outcome = message.getByText("to Someday", { exact: true });
+  await expect(outcome).toBeVisible();
+  const box = await outcome.boundingBox();
+  const undo = await message.getByRole("button", { name: "Undo" }).boundingBox();
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(undo?.x ?? 0);
+});
 
 test("Undo focused when details close still times out on the page", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 900 });

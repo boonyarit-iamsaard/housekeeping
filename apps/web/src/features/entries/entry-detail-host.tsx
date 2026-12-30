@@ -1,5 +1,5 @@
 import { useBlocker } from "@tanstack/react-router";
-import { AlertCircle, X } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -15,8 +15,8 @@ import {
   rebaseEntryDetailDraft,
 } from "./entry-detail-draft";
 import { EntryDetailForm } from "./entry-detail-form";
+import { EntryDetailHeader } from "./entry-detail-header";
 import { isEntryNotFoundProblem, useEntryQuery } from "./queries";
-import { UndoSlot } from "./undo-context";
 import type { CloseEntryOptions } from "./use-open-entry";
 import type { ReviewSnapshot } from "./use-review-queue";
 import { useReviewQueue } from "./use-review-queue";
@@ -204,56 +204,45 @@ export function EntryDetailHost({ entryId, onClose, onAdvance }: Readonly<EntryD
     }
 
     return (
-      <div className="flex min-h-full flex-col gap-4 px-4 py-4 pt-safe-4 md:px-5 md:py-5">
-        <div className="flex items-center justify-between gap-2">
+      <>
+        <EntryDetailHeader onClose={() => onClose()}>
           <h2 className="text-lg font-extrabold tracking-tight">Entry details</h2>
-          <button
-            type="button"
-            aria-label="Close entry details"
-            onClick={() => onClose()}
-            className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:size-8"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
+        </EntryDetailHeader>
 
-        {isLoading ? <p className="text-sm text-muted-foreground">Loading entry…</p> : null}
+        <div className="px-4 py-4 md:px-5">
+          {isLoading ? <p className="text-sm text-muted-foreground">Loading entry…</p> : null}
 
-        {error && isEntryNotFoundProblem(error) ? (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Entry not found. It may have been deleted or the link may be invalid.
-            </p>
-            <Button type="button" variant="outline" size="sm" onClick={() => onClose()}>
-              Close
-            </Button>
-          </div>
-        ) : null}
-
-        {error && !isEntryNotFoundProblem(error) ? (
-          <div className="space-y-3">
-            <Alert>
-              <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              <span>
-                {getApiErrorMessage(error, "Could not load this entry. Please try again.")}
-              </span>
-            </Alert>
-            <div className="flex gap-2">
-              <Button type="button" size="sm" onClick={() => refetch()}>
-                Retry
-              </Button>
+          {error && isEntryNotFoundProblem(error) ? (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Entry not found. It may have been deleted or the link may be invalid.
+              </p>
               <Button type="button" variant="outline" size="sm" onClick={() => onClose()}>
                 Close
               </Button>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {/* The margin stands in for the form's footer buttons, so the message stays put on load. */}
-        <div className="mt-auto mb-13.5 pb-safe-0 md:mb-13">
-          <UndoSlot />
+          {error && !isEntryNotFoundProblem(error) ? (
+            <div className="space-y-3">
+              <Alert>
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>
+                  {getApiErrorMessage(error, "Could not load this entry. Please try again.")}
+                </span>
+              </Alert>
+              <div className="flex gap-2">
+                <Button type="button" size="sm" onClick={() => refetch()}>
+                  Retry
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => onClose()}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </div>
-      </div>
+      </>
     );
   }
 

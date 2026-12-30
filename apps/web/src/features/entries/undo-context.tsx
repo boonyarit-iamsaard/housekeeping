@@ -1,4 +1,4 @@
-import { RotateCcw, X } from "lucide-react";
+import { AlertCircle, RotateCcw, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -105,15 +105,24 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
     }
   }
 
+  const dismissButton = (
+    <button
+      type="button"
+      aria-label="Dismiss"
+      onClick={dismissUndo}
+      className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:size-7"
+    >
+      <X className="size-4" />
+    </button>
+  );
+
   const message =
     action !== null ? (
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- hover and focus only pause the timer
       <div
         key={action.id}
         ref={resumeTimerOnRemoval}
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- it holds buttons, which <output> does not allow for
-        role="status"
-        aria-live="polite"
+        role={errorMessage === null ? "status" : "alert"}
         aria-atomic="true"
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
@@ -124,15 +133,29 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
           }
         }}
         className={cn(
-          "pointer-events-auto flex items-center justify-between gap-3 rounded-lg border surface-sheet py-1 pl-4 pr-1 text-sm md:py-2.5 md:pr-4",
-          slot === null && "shadow-lg md:w-full md:max-w-md",
+          "pointer-events-auto flex items-center justify-between gap-3 rounded-lg border surface-sheet py-1 pl-4 pr-1 text-sm",
+          slot === null && "shadow-lg md:w-full md:max-w-md md:py-2.5 md:pr-4",
+          errorMessage !== null &&
+            "border-destructive/35 bg-[color-mix(in_oklab,var(--destructive)_10%,var(--background))] pl-3 text-destructive",
         )}
       >
-        <p className={cn("min-w-0 flex-1", errorMessage === null && "truncate")}>
-          {errorMessage ?? action.message}
-        </p>
+        {errorMessage === null ? (
+          <p className="flex min-w-0 flex-1 flex-wrap gap-x-1 md:flex-nowrap">
+            <span className="truncate">{action.message} </span>
+            {action.outcome === undefined ? null : (
+              <span className="shrink-0">{action.outcome}</span>
+            )}
+          </p>
+        ) : (
+          <p className="flex min-w-0 flex-1 items-start gap-2">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span className="text-pretty">{errorMessage}</span>
+          </p>
+        )}
 
         <div className="flex shrink-0 items-center gap-1">
+          {/* Inside details, Undo keeps this X apart from the one that closes them. */}
+          {slot === null ? null : dismissButton}
           {errorMessage !== null ? (
             <Button
               type="button"
@@ -140,7 +163,7 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
               variant="outline"
               disabled={batchMutation.isPending}
               focusableWhenDisabled
-              className="h-11 md:h-8"
+              className="h-11 text-foreground md:h-8"
               onClick={handleExecuteUndo}
             >
               <RotateCcw className="size-3.5" />
@@ -160,15 +183,7 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
               Undo
             </Button>
           )}
-
-          <button
-            type="button"
-            aria-label="Dismiss"
-            onClick={dismissUndo}
-            className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:size-7"
-          >
-            <X className="size-4" />
-          </button>
+          {slot === null ? dismissButton : null}
         </div>
       </div>
     ) : null;
@@ -185,10 +200,14 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
   );
 }
 
+export interface UndoSlotProps {
+  className?: string;
+}
+
 /** Holds the undo message inside a modal dialog, which covers its usual place over the page. */
-export function UndoSlot() {
+export function UndoSlot({ className }: Readonly<UndoSlotProps>) {
   const { setSlot } = useUndo();
   const inModal = use(ModalContainerContext) !== undefined;
 
-  return inModal ? <div ref={setSlot} className="empty:hidden" /> : null;
+  return inModal ? <div ref={setSlot} className={cn("empty:hidden", className)} /> : null;
 }

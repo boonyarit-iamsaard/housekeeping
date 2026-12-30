@@ -61,7 +61,7 @@ describe("createEntryUndoAction", () => {
 
     const action = createEntryUndoAction({ entry, next: done });
     expect(action).not.toBeNull();
-    expect(action?.message).toBe('Marked "Water plants" done');
+    expect(action).toMatchObject({ message: 'Marked "Water plants"', outcome: "done" });
     expect(action?.items).toEqual([
       { id: "entry-1", status: "open", date: "2026-04-15", time: "08:00" },
     ]);
@@ -70,11 +70,11 @@ describe("createEntryUndoAction", () => {
   it("describes waiting, someday, dropped, reopen, and date changes", () => {
     const openEntry = makeEntry({ status: "open", date: "2026-04-15" });
     expect(
-      createEntryUndoAction({ entry: openEntry, next: makeEntry({ status: "waiting" }) })?.message,
-    ).toBe('Moved "Water plants" to Waiting');
+      createEntryUndoAction({ entry: openEntry, next: makeEntry({ status: "waiting" }) }),
+    ).toMatchObject({ message: 'Moved "Water plants"', outcome: "to Waiting" });
     expect(
-      createEntryUndoAction({ entry: openEntry, next: makeEntry({ status: "someday" }) })?.message,
-    ).toBe('Moved "Water plants" to Someday');
+      createEntryUndoAction({ entry: openEntry, next: makeEntry({ status: "someday" }) }),
+    ).toMatchObject({ message: 'Moved "Water plants"', outcome: "to Someday" });
     expect(
       createEntryUndoAction({ entry: openEntry, next: makeEntry({ status: "dropped" }) })?.message,
     ).toBe('Dropped "Water plants"');
@@ -108,7 +108,7 @@ describe("createEntryUndoAction", () => {
         next: { ...entry, status: "done" as const },
       })),
     );
-    expect(action?.message).toBe("Marked 2 entries done");
+    expect(action).toMatchObject({ message: "Marked 2 entries", outcome: "done" });
     expect(action?.items).toEqual([
       { id: "a", status: "open", date: "2026-04-15", time: "08:00" },
       { id: "b", status: "waiting", date: "2026-05", time: null },
