@@ -384,7 +384,8 @@ test("tablet layout shares a 24px inset across headings, controls, tables and Fu
 
   await page.goto("/inbox");
   const headerInset = await page
-    .getByRole("heading", { name: "Inbox" })
+    .locator("header")
+    .getByRole("button", { name: "Expand sidebar" })
     .evaluate((el) => el.getBoundingClientRect().left);
   const mainLeft = await page.getByRole("main").evaluate((el) => el.getBoundingClientRect().left);
   const tableLeft = await page

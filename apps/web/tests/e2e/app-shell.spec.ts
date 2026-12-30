@@ -263,11 +263,16 @@ async function widthOf(locator: Locator) {
   return box === null ? -1 : Math.round(box.width);
 }
 
-async function centerXOf(locator: Locator) {
+async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();
   if (box === null) {
     throw new Error("Expected element to have a bounding box");
   }
+  return box;
+}
+
+async function centerXOf(locator: Locator) {
+  const box = await boxOf(locator);
   return box.x + box.width / 2;
 }
 
@@ -300,15 +305,15 @@ test("sidebar toggles between 208px and 56px from 1280px, persists, and falls ba
   await expect(expandButton).toBeVisible();
   await expect.poll(() => widthOf(sidebar)).toBe(56);
 
-  // Below 1280px the sidebar stays at 208px with no toggle button, without losing the saved choice.
+  // Below 1280px the sidebar rests on the 56px rail with an Expand button, without losing the saved choice.
   await page.setViewportSize({ width: 1279, height: 900 });
-  await expect(expandButton).toBeHidden();
-  await expect(collapseButton).toBeHidden();
-  await expect.poll(() => widthOf(sidebar)).toBe(208);
+  await expect(expandButton).toBeVisible();
+  await expect(expandButton).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(() => widthOf(sidebar)).toBe(56);
 
   await page.setViewportSize({ width: 768, height: 900 });
-  await expect(expandButton).toBeHidden();
-  await expect.poll(() => widthOf(sidebar)).toBe(208);
+  await expect(expandButton).toBeVisible();
+  await expect.poll(() => widthOf(sidebar)).toBe(56);
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(expandButton).toBeVisible();
@@ -383,18 +388,40 @@ test("Ctrl/Meta+B toggles the sidebar from 1280px unless a dialog or drawer is o
   await page.keyboard.press("Escape");
   await expect(detail).toBeHidden();
 
-  // Below 1280px the shortcut does nothing.
+  // Between 768px and 1279px, Ctrl/Meta+B toggles the overlay sidebar without changing the saved wide choice.
   await page.setViewportSize({ width: 1024, height: 900 });
-  await expect(page.getByRole("button", { name: "Collapse sidebar" })).toBeHidden();
+  await expect.poll(() => widthOf(sidebar)).toBe(56);
+  const overlay = page.getByRole("dialog", { name: "Navigation" });
   await page.keyboard.press("Control+b");
-  await expect.poll(() => widthOf(sidebar)).toBe(208);
+  await expect(overlay).toBeVisible();
+  await page.keyboard.press("Meta+b");
+  await expect(overlay).toBeHidden();
+
+  // Opening a dialog at 1024px also blocks the shortcut.
+  await page.getByRole("button", { name: "New entry" }).click();
+  await expect(capture).toBeVisible();
+  await page.keyboard.press("Control+b");
+  await expect(overlay).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(capture).toBeHidden();
+
+  // Opening Entry details at 1024px also blocks the shortcut.
+  await page.getByText("Shortcut test entry", { exact: true }).click();
+  await expect(detail).toBeVisible();
+  await page.keyboard.press("Control+b");
+  await expect(overlay).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(detail).toBeHidden();
+
+  // Returning to 1280px restores the saved expanded width.
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect.poll(() => widthOf(sidebar)).toBe(208);
 
-  // On phones the shortcut does nothing either.
+  // On phones the shortcut does nothing.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(sidebar).toBeHidden();
   await page.keyboard.press("Control+b");
+  await expect(overlay).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect.poll(() => widthOf(sidebar)).toBe(208);
 });
@@ -515,4 +542,165 @@ test("bulk actions bar and undo message stay centered over the list and reduced 
   await page.emulateMedia({ reducedMotion: "reduce" });
   const duration = await sidebar.evaluate((el) => getComputedStyle(el).transitionDuration);
   expect(duration).toBe("0s");
+});
+
+test("narrow desktop sidebar starts on the rail, opens as an overlay without moving the page, and closes in every way", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await signUpToToday(page, { prefix: "sidebar-overlay" });
+
+  const sidebar = page.locator("aside");
+  const main = page.locator("main");
+  const expandButton = page.locator("header").getByRole("button", { name: "Expand sidebar" });
+  const overlay = page.getByRole("dialog", { name: "Navigation" });
+  const overlayCollapse = overlay.getByRole("button", { name: "Collapse sidebar" });
+
+  await expect.poll(() => widthOf(sidebar)).toBe(56);
+  const initialMainBox = await boxOf(main);
+
+  // Open via header toggle button: overlay is 208px over the page, <main> does not move or resize,
+  // focus moves into the overlay, and the page behind is inert.
+  await expandButton.click();
+  await expect(overlay).toBeVisible();
+  const overlayPanel = overlay.locator("> div");
+  await expect.poll(() => widthOf(overlayPanel)).toBe(208);
+  const openMainBox = await boxOf(main);
+  expect(Math.round(openMainBox.x)).toBe(Math.round(initialMainBox.x));
+  expect(Math.round(openMainBox.width)).toBe(Math.round(initialMainBox.width));
+  await expect.poll(() => overlay.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await expect(overlayCollapse).toBeFocused();
+
+  // Clicking a control in the inert background is blocked by the modal dialog scrim.
+  const mainIsInert = await main.evaluate((el) => {
+    const dialog = document.querySelector('dialog[open][aria-label="Navigation"]');
+    return dialog !== null && !dialog.contains(el);
+  });
+  expect(mainIsInert).toBe(true);
+
+  // Close with the toggle button inside the overlay -> focus returns to header Expand button.
+  await overlayCollapse.click();
+  await expect(overlay).toBeHidden();
+  await expect(expandButton).toBeFocused();
+
+  // Close with Escape -> focus returns to header Expand button.
+  await expandButton.click();
+  await expect(overlay).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(overlay).toBeHidden();
+  await expect(expandButton).toBeFocused();
+
+  // Close by clicking outside on the scrim -> focus returns to header Expand button.
+  await expandButton.click();
+  await expect(overlay).toBeVisible();
+  await page.mouse.click(500, 400);
+  await expect(overlay).toBeHidden();
+  await expect(expandButton).toBeFocused();
+
+  // Close with Ctrl+B -> focus returns to header Expand button.
+  await page.keyboard.press("Control+b");
+  await expect(overlay).toBeVisible();
+  await page.keyboard.press("Control+b");
+  await expect(overlay).toBeHidden();
+  await expect(expandButton).toBeFocused();
+
+  // Close by choosing a view -> focus returns to header Expand button.
+  await expandButton.click();
+  await expect(overlay).toBeVisible();
+  await openView(overlay.getByRole("navigation", { name: "Main navigation" }), "Inbox");
+  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(overlay).toBeHidden();
+  await expect(expandButton).toBeFocused();
+
+  // Reduced motion disables the overlay entrance animation.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expandButton.click();
+  await expect(overlay).toBeVisible();
+  const animationName = await overlay
+    .locator("> div")
+    .evaluate((el) => getComputedStyle(el).animationName);
+  expect(animationName).toBe("none");
+  await page.keyboard.press("Escape");
+  await expect(overlay).toBeHidden();
+});
+
+test("narrow desktop overlay never overwrites saved wide choice and resizing handles 1280px and phones", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUpToToday(page, { prefix: "sidebar-resize" });
+
+  const sidebar = page.locator("aside");
+  const overlay = page.getByRole("dialog", { name: "Navigation" });
+  const headerExpand = page.locator("header").getByRole("button", { name: "Expand sidebar" });
+  const headerCollapse = page.locator("header").getByRole("button", { name: "Collapse sidebar" });
+
+  // Wide desktop starts expanded (208px). Resize to 768px, open overlay, resize back to 1280px:
+  // overlay closes and wide desktop restores expanded (208px).
+  await expect.poll(() => widthOf(sidebar)).toBe(208);
+  await page.setViewportSize({ width: 768, height: 900 });
+  await expect.poll(() => widthOf(sidebar)).toBe(56);
+  await headerExpand.click();
+  await expect(overlay).toBeVisible();
+  const storedWhileExpanded = await page.evaluate(() =>
+    window.localStorage.getItem("housekeeping:sidebar-collapsed"),
+  );
+  expect(storedWhileExpanded).toBeNull();
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(overlay).toBeHidden();
+  await expect.poll(() => widthOf(sidebar)).toBe(208);
+
+  // Now collapse on wide desktop (56px). Resize to 1279px, open overlay, resize back to 1280px:
+  // overlay closes and wide desktop restores collapsed (56px).
+  await headerCollapse.click();
+  await expect.poll(() => widthOf(sidebar)).toBe(56);
+  await page.setViewportSize({ width: 1279, height: 900 });
+  await expect.poll(() => widthOf(sidebar)).toBe(56);
+  await headerExpand.click();
+  await expect(overlay).toBeVisible();
+  const storedWhileCollapsed = await page.evaluate(() =>
+    window.localStorage.getItem("housekeeping:sidebar-collapsed"),
+  );
+  expect(storedWhileCollapsed).toBe("true");
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(overlay).toBeHidden();
+  await expect.poll(() => widthOf(sidebar)).toBe(56);
+
+  // Resizing to a phone width while the overlay is open closes it and leaves the page usable.
+  await page.setViewportSize({ width: 768, height: 900 });
+  await headerExpand.click();
+  await expect(overlay).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(overlay).toBeHidden();
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("dialog", { name: "More views" })).toBeVisible();
+});
+
+test("bulk actions bar and undo message stay centered over the list at 768px", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await signUpToToday(page, { prefix: "sidebar-center-768" });
+  await seedEntries(page, [
+    { title: "Tablet center one", date: localToday() },
+    { title: "Tablet center two", date: localToday() },
+  ]);
+  await page.reload();
+
+  const main = page.locator("main");
+  const bulkBar = page.getByRole("group", { name: "Bulk actions" });
+
+  await page.getByRole("checkbox", { name: "Select Tablet center one" }).check();
+  await expect(bulkBar).toBeVisible();
+  await expect
+    .poll(async () => Math.abs((await centerXOf(bulkBar)) - (await centerXOf(main))))
+    .toBeLessThanOrEqual(2);
+
+  await page.getByRole("button", { name: "Clear selection" }).click();
+  await page.getByRole("button", { name: "Mark Tablet center two done" }).click();
+  const undoStatus = page.getByRole("status").filter({ hasText: "Undo" });
+  await expect(undoStatus).toBeVisible();
+  await expect
+    .poll(async () => Math.abs((await centerXOf(undoStatus)) - (await centerXOf(main))))
+    .toBeLessThanOrEqual(2);
 });

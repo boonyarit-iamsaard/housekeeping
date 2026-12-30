@@ -208,6 +208,16 @@
   }
 }
 
+@utility sidebar-enter {
+  animation: sidebar-enter 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes sidebar-enter {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

@@ -8,7 +8,8 @@ import {
 } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import { LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import type { Ref } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { authClient } from "@/core/auth/client";
@@ -107,7 +108,7 @@ function MobileTabIcon({
 }>) {
   return (
     <div className="relative">
-      <NavIcon icon={icon} className="size-[22px]" />
+      <NavIcon icon={icon} className="size-5.5" />
       {badge ? (
         <NavBadge
           badge={badge}
@@ -150,7 +151,7 @@ function NavRowContent({
     return (
       <>
         <span className="relative flex items-center justify-center">
-          <NavIcon icon={item.icon} className="size-[18px]" />
+          <NavIcon icon={item.icon} className="size-4.5" />
           {badge ? (
             <NavBadge
               badge={badge}
@@ -166,10 +167,120 @@ function NavRowContent({
   return (
     <>
       <span className={cn("flex items-center", variant === "sheet" ? "gap-3" : "gap-2.5")}>
-        <NavIcon icon={item.icon} className={variant === "sheet" ? "size-5" : "size-[18px]"} />
+        <NavIcon icon={item.icon} className={variant === "sheet" ? "size-5" : "size-4.5"} />
         <span>{item.label}</span>
       </span>
       {badge ? <NavBadge badge={badge} /> : null}
+    </>
+  );
+}
+
+function SidebarToggleButton({
+  expanded,
+  controlsId,
+  buttonRef,
+  onClick,
+}: Readonly<{
+  expanded: boolean;
+  controlsId: string;
+  buttonRef?: Ref<HTMLButtonElement>;
+  onClick: () => void;
+}>) {
+  const label = expanded ? "Collapse sidebar" : "Expand sidebar";
+  return (
+    <Tooltip label={label} side="bottom">
+      <Button
+        ref={buttonRef}
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-label={label}
+        aria-controls={controlsId}
+        aria-expanded={expanded}
+        className="size-8 shrink-0 p-0 text-muted-foreground"
+        onClick={onClick}
+      >
+        {expanded ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
+      </Button>
+    </Tooltip>
+  );
+}
+
+function SidebarNavAndFooter({
+  variant,
+  badgeCounts,
+  email,
+  signOutLabel,
+  signingOut,
+  onSignOut,
+  onNavigate,
+}: Readonly<{
+  variant: "sidebar" | "rail";
+  badgeCounts: NavBadgeCounts;
+  email: string;
+  signOutLabel: string;
+  signingOut: boolean;
+  onSignOut: () => void;
+  onNavigate?: () => void;
+}>) {
+  const isRail = variant === "rail";
+
+  return (
+    <>
+      <nav
+        className={cn("flex-1 pb-4", isRail ? "space-y-1 px-2" : "space-y-5 px-2.5")}
+        aria-label="Main navigation"
+      >
+        {NAV_SECTIONS.map((section) => {
+          const items = NAV_ITEMS.filter((item) => item.section === section.id);
+          return (
+            <div key={section.id}>
+              {section.heading && isRail ? (
+                <hr className="mx-2 my-2 border-t border-border" />
+              ) : null}
+              {section.heading && !isRail ? (
+                <p className="px-2.5 pb-1 text-xs text-muted-foreground">{section.heading}</p>
+              ) : null}
+
+              {items.map((item) => (
+                <Tooltip key={item.to} label={item.label} side="right" disabled={!isRail}>
+                  <Link
+                    to={item.to}
+                    onClick={onNavigate}
+                    className={cn(
+                      "group/nav flex h-9 items-center rounded-md text-sm font-semibold transition-colors hover:bg-muted",
+                      isRail ? "justify-center px-0" : "justify-between px-2.5",
+                      NAV_ACTIVE_CLASS,
+                    )}
+                  >
+                    <NavRowContent
+                      item={item}
+                      badge={getNavBadge(item, badgeCounts)}
+                      variant={variant}
+                    />
+                  </Link>
+                </Tooltip>
+              ))}
+            </div>
+          );
+        })}
+      </nav>
+      <div className={cn("border-t", isRail ? "p-2" : "space-y-2 p-3")}>
+        {isRail ? null : <p className="truncate px-1 text-xs text-muted-foreground">{email}</p>}
+        <Tooltip label={signOutLabel} side="right" disabled={!isRail}>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={isRail ? signOutLabel : undefined}
+            className={cn("w-full", isRail ? "h-9 px-0" : "justify-start")}
+            onClick={onSignOut}
+            disabled={signingOut}
+          >
+            <LogOut className="size-4" />
+            {isRail ? null : signOutLabel}
+          </Button>
+        </Tooltip>
+      </div>
     </>
   );
 }
@@ -186,6 +297,113 @@ function TodayDate() {
       {formatFullDayHeading(today)}
     </p>
   );
+}
+
+const OVERLAY_SIDEBAR_LABEL = "Navigation";
+
+function isSidebarShortcut(event: KeyboardEvent): boolean {
+  return (
+    !event.defaultPrevented &&
+    !event.repeat &&
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    event.key.toLowerCase() === "b"
+  );
+}
+
+function hasBlockingDialogOpen(): boolean {
+  return Array.from(document.querySelectorAll('dialog[open], [role="dialog"]')).some(
+    (dialog) => dialog.getAttribute("aria-label") !== OVERLAY_SIDEBAR_LABEL,
+  );
+}
+
+function useDesktopSidebar() {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
+  const [overlaySidebarOpen, setOverlaySidebarOpen] = useState(false);
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const isWideDesktop = useMediaQuery(WIDE_DESKTOP_QUERY);
+  const isNarrowDesktop = isDesktop && !isWideDesktop;
+  const isOverlayOpen = isNarrowDesktop && overlaySidebarOpen;
+  const isRail = !isWideDesktop || sidebarCollapsed;
+  const sidebarExpanded = isWideDesktop ? !sidebarCollapsed : isOverlayOpen;
+  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
+  const wasOverlayOpenRef = useRef(false);
+
+  const toggleWideSidebar = useCallback(() => {
+    setSidebarCollapsed((current) => {
+      const next = !current;
+      writeSidebarCollapsed(next);
+      return next;
+    });
+  }, []);
+  const toggleOverlaySidebar = useCallback(() => {
+    setOverlaySidebarOpen((current) => !current);
+  }, []);
+  const closeOverlaySidebar = useCallback(() => {
+    setOverlaySidebarOpen(false);
+  }, []);
+  const toggleSidebar = useCallback(() => {
+    if (window.matchMedia(WIDE_DESKTOP_QUERY).matches) {
+      toggleWideSidebar();
+    } else {
+      toggleOverlaySidebar();
+    }
+  }, [toggleOverlaySidebar, toggleWideSidebar]);
+
+  useEffect(() => {
+    const desktop = window.matchMedia(DESKTOP_QUERY);
+    const wide = window.matchMedia(WIDE_DESKTOP_QUERY);
+    const closeOverlay = () => {
+      if (!desktop.matches || wide.matches) {
+        setOverlaySidebarOpen(false);
+      }
+    };
+    desktop.addEventListener("change", closeOverlay);
+    wide.addEventListener("change", closeOverlay);
+    return () => {
+      desktop.removeEventListener("change", closeOverlay);
+      wide.removeEventListener("change", closeOverlay);
+    };
+  }, []);
+
+  useEffect(() => {
+    const wasOpen = wasOverlayOpenRef.current;
+    wasOverlayOpenRef.current = isOverlayOpen;
+    if (wasOpen && !isOverlayOpen && isNarrowDesktop && !document.querySelector("dialog[open]")) {
+      sidebarToggleRef.current?.focus();
+    }
+  }, [isOverlayOpen, isNarrowDesktop]);
+
+  useEffect(() => {
+    if (!isDesktop) {
+      return;
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (!isSidebarShortcut(event) || !window.matchMedia(DESKTOP_QUERY).matches) {
+        return;
+      }
+      if (hasBlockingDialogOpen()) {
+        return;
+      }
+      event.preventDefault();
+      toggleSidebar();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isDesktop, toggleSidebar]);
+
+  return {
+    sidebarCollapsed,
+    isDesktop,
+    isNarrowDesktop,
+    isOverlayOpen,
+    isRail,
+    sidebarExpanded,
+    sidebarToggleRef,
+    toggleSidebar,
+    closeOverlaySidebar,
+  };
 }
 
 function AppLayout() {
@@ -206,16 +424,17 @@ function AppLayout() {
   const [captureOpen, setCaptureOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [headingCount, setHeadingCount] = useState<PageHeadingCount | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
-  const isWideDesktop = useMediaQuery(WIDE_DESKTOP_QUERY);
-  const isRail = isWideDesktop && sidebarCollapsed;
-  const toggleSidebar = useCallback(() => {
-    setSidebarCollapsed((current) => {
-      const next = !current;
-      writeSidebarCollapsed(next);
-      return next;
-    });
-  }, []);
+  const {
+    sidebarCollapsed,
+    isDesktop,
+    isNarrowDesktop,
+    isOverlayOpen,
+    isRail,
+    sidebarExpanded,
+    sidebarToggleRef,
+    toggleSidebar,
+    closeOverlaySidebar,
+  } = useDesktopSidebar();
   const signOutLabel = signingOut ? "Signing out…" : "Sign out";
   const { openEntryId, openEntry, closeEntry } = useOpenEntry();
   const { data: counts } = useEntryCountsQuery();
@@ -237,32 +456,6 @@ function AppLayout() {
     return () => desktop.removeEventListener("change", closeMore);
   }, []);
 
-  useEffect(() => {
-    if (!isWideDesktop) {
-      return;
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (
-        event.defaultPrevented ||
-        event.repeat ||
-        (!event.ctrlKey && !event.metaKey) ||
-        event.altKey ||
-        event.shiftKey ||
-        event.key.toLowerCase() !== "b" ||
-        !window.matchMedia(WIDE_DESKTOP_QUERY).matches
-      ) {
-        return;
-      }
-      if (document.querySelector('dialog[open], [role="dialog"]') !== null) {
-        return;
-      }
-      event.preventDefault();
-      toggleSidebar();
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isWideDesktop, toggleSidebar]);
-
   async function handleSignOut() {
     setSigningOut(true);
     try {
@@ -277,7 +470,10 @@ function AppLayout() {
   return (
     <TooltipProvider>
       <div
-        className={cn("[--sidebar-width:13rem]", sidebarCollapsed && "xl:[--sidebar-width:3.5rem]")}
+        className={cn(
+          "[--sidebar-width:3.5rem]",
+          !sidebarCollapsed && "xl:[--sidebar-width:13rem]",
+        )}
       >
         <UndoProvider>
           <ReviewQueueProvider>
@@ -304,98 +500,27 @@ function AppLayout() {
                     <p className="px-5 pb-3 pt-5 text-lg font-extrabold">Housekeeping</p>
                   )}
 
-                  <nav
-                    className={cn("flex-1 pb-4", isRail ? "space-y-1 px-2" : "space-y-5 px-2.5")}
-                    aria-label="Main navigation"
-                  >
-                    {NAV_SECTIONS.map((section) => {
-                      const items = NAV_ITEMS.filter((item) => item.section === section.id);
-                      return (
-                        <div key={section.id}>
-                          {section.heading && isRail ? (
-                            <hr className="mx-2 my-2 border-t border-border" />
-                          ) : null}
-                          {section.heading && !isRail ? (
-                            <p className="px-2.5 pb-1 text-xs text-muted-foreground">
-                              {section.heading}
-                            </p>
-                          ) : null}
-
-                          {items.map((item) => (
-                            <Tooltip
-                              key={item.to}
-                              label={item.label}
-                              side="right"
-                              disabled={!isRail}
-                            >
-                              <Link
-                                to={item.to}
-                                className={cn(
-                                  "group/nav flex h-9 items-center rounded-md text-sm font-semibold transition-colors hover:bg-muted",
-                                  isRail ? "justify-center px-0" : "justify-between px-2.5",
-                                  NAV_ACTIVE_CLASS,
-                                )}
-                              >
-                                <NavRowContent
-                                  item={item}
-                                  badge={getNavBadge(item, badgeCounts)}
-                                  variant={isRail ? "rail" : "sidebar"}
-                                />
-                              </Link>
-                            </Tooltip>
-                          ))}
-                        </div>
-                      );
-                    })}
-                  </nav>
-                  <div className={cn("border-t", isRail ? "p-2" : "space-y-2 p-3")}>
-                    {isRail ? null : (
-                      <p className="truncate px-1 text-xs text-muted-foreground">
-                        {session.user.email}
-                      </p>
-                    )}
-                    <Tooltip label={signOutLabel} side="right" disabled={!isRail}>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        aria-label={isRail ? signOutLabel : undefined}
-                        className={cn("w-full", isRail ? "h-9 px-0" : "justify-start")}
-                        onClick={handleSignOut}
-                        disabled={signingOut}
-                      >
-                        <LogOut className="size-4" />
-                        {isRail ? null : signOutLabel}
-                      </Button>
-                    </Tooltip>
-                  </div>
+                  <SidebarNavAndFooter
+                    variant={isRail ? "rail" : "sidebar"}
+                    badgeCounts={badgeCounts}
+                    email={session.user.email}
+                    signOutLabel={signOutLabel}
+                    signingOut={signingOut}
+                    onSignOut={handleSignOut}
+                  />
                 </aside>
 
                 {/* Main content area */}
                 <div className="flex min-w-0 flex-1 flex-col">
                   <header className="z-20 flex items-center justify-between gap-4 bg-background px-4 pb-2 pt-safe-5 md:sticky md:top-0 md:h-[calc(3.5rem+env(safe-area-inset-top))] md:border-b md:px-6 md:pb-0 md:pt-safe-0">
                     <div className="flex min-w-0 items-center gap-2">
-                      {isWideDesktop ? (
-                        <Tooltip
-                          label={isRail ? "Expand sidebar" : "Collapse sidebar"}
-                          side="bottom"
-                        >
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            aria-label={isRail ? "Expand sidebar" : "Collapse sidebar"}
-                            aria-controls="app-sidebar"
-                            aria-expanded={!isRail}
-                            className="size-8 shrink-0 p-0 text-muted-foreground"
-                            onClick={toggleSidebar}
-                          >
-                            {isRail ? (
-                              <PanelLeftOpen className="size-4" />
-                            ) : (
-                              <PanelLeftClose className="size-4" />
-                            )}
-                          </Button>
-                        </Tooltip>
+                      {isDesktop ? (
+                        <SidebarToggleButton
+                          expanded={sidebarExpanded}
+                          controlsId={isNarrowDesktop ? "app-sidebar-overlay" : "app-sidebar"}
+                          buttonRef={sidebarToggleRef}
+                          onClick={toggleSidebar}
+                        />
                       ) : null}
                       <div className="min-w-0 md:flex md:items-baseline">
                         <div className="flex min-w-0 items-baseline gap-2">
@@ -433,6 +558,34 @@ function AppLayout() {
                     <Outlet />
                   </main>
                 </div>
+
+                <ModalOverlay
+                  open={isOverlayOpen}
+                  onClose={closeOverlaySidebar}
+                  ariaLabel={OVERLAY_SIDEBAR_LABEL}
+                  backdropClassName="items-stretch justify-start"
+                  panelClassName="flex h-full w-52 flex-col overflow-x-hidden overflow-y-auto border-r bg-card pb-safe-0 shadow-xl sidebar-enter"
+                >
+                  <div id="app-sidebar-overlay" className="flex h-full flex-col">
+                    <div className="flex h-14 shrink-0 items-center justify-between pl-5 pr-3">
+                      <p className="text-lg font-extrabold">Housekeeping</p>
+                      <SidebarToggleButton
+                        expanded={true}
+                        controlsId="app-sidebar-overlay"
+                        onClick={closeOverlaySidebar}
+                      />
+                    </div>
+                    <SidebarNavAndFooter
+                      variant="sidebar"
+                      badgeCounts={badgeCounts}
+                      email={session.user.email}
+                      signOutLabel={signOutLabel}
+                      signingOut={signingOut}
+                      onSignOut={handleSignOut}
+                      onNavigate={closeOverlaySidebar}
+                    />
+                  </div>
+                </ModalOverlay>
 
                 <EntryDetailHost
                   entryId={openEntryId}
