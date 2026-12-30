@@ -7,9 +7,10 @@ import {
   useNavigate,
 } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { LogOut, MoreHorizontal, Plus, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { authClient } from "@/core/auth/client";
 import { readSession, resetSessionCache } from "@/core/auth/session";
 import { cn } from "@/core/ui/cn";
@@ -23,7 +24,8 @@ import {
   formatHeadingCountLabel,
   PageHeadingCountContext,
 } from "@/core/ui/page-heading-count";
-import { DESKTOP_QUERY } from "@/core/ui/use-media-query";
+import { readSidebarCollapsed, writeSidebarCollapsed } from "@/core/ui/sidebar-state";
+import { DESKTOP_QUERY, useMediaQuery, WIDE_DESKTOP_QUERY } from "@/core/ui/use-media-query";
 import { resolveCaptureDefaults } from "@/features/entries/capture-defaults";
 import { CaptureDialog } from "@/features/entries/capture-dialog";
 import { formatFullDayHeading } from "@/features/entries/dates";
@@ -116,6 +118,25 @@ function MobileTabIcon({
   );
 }
 
+function RailHouseIcon() {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground"
+    >
+      <svg viewBox="0 0 32 32" fill="none" className="size-6">
+        <path
+          d="M9 17.5L16 10.5L23 17.5M11.5 16.5V22.5H20.5V16.5"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
 function NavRowContent({
   item,
   badge,
@@ -123,8 +144,25 @@ function NavRowContent({
 }: Readonly<{
   item: NavItemSpec;
   badge: ResolvedNavBadge | null;
-  variant: "sidebar" | "sheet";
+  variant: "sidebar" | "rail" | "sheet";
 }>) {
+  if (variant === "rail") {
+    return (
+      <>
+        <span className="relative flex items-center justify-center">
+          <NavIcon icon={item.icon} className="size-[18px]" />
+          {badge ? (
+            <NavBadge
+              badge={badge}
+              className="absolute -right-2 -top-1.5 min-w-4 px-1 text-[10px] leading-4"
+            />
+          ) : null}
+        </span>
+        <span className="sr-only">{item.label}</span>
+      </>
+    );
+  }
+
   return (
     <>
       <span className={cn("flex items-center", variant === "sheet" ? "gap-3" : "gap-2.5")}>
@@ -168,6 +206,17 @@ function AppLayout() {
   const [captureOpen, setCaptureOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [headingCount, setHeadingCount] = useState<PageHeadingCount | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
+  const isWideDesktop = useMediaQuery(WIDE_DESKTOP_QUERY);
+  const isRail = isWideDesktop && sidebarCollapsed;
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((current) => {
+      const next = !current;
+      writeSidebarCollapsed(next);
+      return next;
+    });
+  }, []);
+  const signOutLabel = signingOut ? "Signing out…" : "Sign out";
   const { openEntryId, openEntry, closeEntry } = useOpenEntry();
   const { data: counts } = useEntryCountsQuery();
   const badgeCounts: NavBadgeCounts = {
@@ -188,6 +237,32 @@ function AppLayout() {
     return () => desktop.removeEventListener("change", closeMore);
   }, []);
 
+  useEffect(() => {
+    if (!isWideDesktop) {
+      return;
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        (!event.ctrlKey && !event.metaKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.key.toLowerCase() !== "b" ||
+        !window.matchMedia(WIDE_DESKTOP_QUERY).matches
+      ) {
+        return;
+      }
+      if (document.querySelector('dialog[open], [role="dialog"]') !== null) {
+        return;
+      }
+      event.preventDefault();
+      toggleSidebar();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isWideDesktop, toggleSidebar]);
+
   async function handleSignOut() {
     setSigningOut(true);
     try {
@@ -200,217 +275,283 @@ function AppLayout() {
   }
 
   return (
-    <UndoProvider>
-      <ReviewQueueProvider>
-        <PageHeadingCountContext value={setHeadingCount}>
-          <div className="flex min-h-dvh">
-            <a
-              href="#main-content"
-              className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-foreground focus:shadow-lg focus:outline-2 focus:outline-offset-2 focus:outline-ring"
-            >
-              Skip to main content
-            </a>
+    <TooltipProvider>
+      <div
+        className={cn("[--sidebar-width:13rem]", sidebarCollapsed && "xl:[--sidebar-width:3.5rem]")}
+      >
+        <UndoProvider>
+          <ReviewQueueProvider>
+            <PageHeadingCountContext value={setHeadingCount}>
+              <div className="flex min-h-dvh">
+                <a
+                  href="#main-content"
+                  className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-foreground focus:shadow-lg focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+                >
+                  Skip to main content
+                </a>
 
-            {/* Desktop left sidebar */}
-            <aside className="sticky top-0 hidden h-dvh w-52 shrink-0 flex-col overflow-y-auto border-r bg-card pb-safe-0 pt-safe-0 md:flex">
-              <p className="px-5 pb-3 pt-5 text-lg font-extrabold">Housekeeping</p>
-
-              <nav className="flex-1 space-y-5 px-2.5 pb-4" aria-label="Main navigation">
-                {NAV_SECTIONS.map((section) => {
-                  const items = NAV_ITEMS.filter((item) => item.section === section.id);
-                  return (
-                    <div key={section.id}>
-                      {section.heading ? (
-                        <p className="px-2.5 pb-1 text-xs text-muted-foreground">
-                          {section.heading}
-                        </p>
-                      ) : null}
-
-                      {items.map((item) => (
-                        <Link
-                          key={item.to}
-                          to={item.to}
-                          className={cn(
-                            "group/nav flex h-9 items-center justify-between rounded-md px-2.5 text-sm font-semibold transition-colors hover:bg-muted",
-                            NAV_ACTIVE_CLASS,
-                          )}
-                        >
-                          <NavRowContent
-                            item={item}
-                            badge={getNavBadge(item, badgeCounts)}
-                            variant="sidebar"
-                          />
-                        </Link>
-                      ))}
+                {/* Desktop left sidebar */}
+                <aside
+                  id="app-sidebar"
+                  className="sticky top-0 hidden h-dvh w-(--sidebar-width) shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r bg-card pb-safe-0 pt-safe-0 transition-[width] duration-200 ease-out md:flex"
+                >
+                  {isRail ? (
+                    <div className="flex h-14 shrink-0 items-center justify-center">
+                      <RailHouseIcon />
+                      <span className="sr-only">Housekeeping</span>
                     </div>
-                  );
-                })}
-              </nav>
-              <div className="space-y-2 border-t p-3">
-                <p className="truncate px-1 text-xs text-muted-foreground">{session.user.email}</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full justify-start"
-                  onClick={handleSignOut}
-                  disabled={signingOut}
-                >
-                  <LogOut className="size-4" />
-                  {signingOut ? "Signing out…" : "Sign out"}
-                </Button>
-              </div>
-            </aside>
-
-            {/* Main content area */}
-            <div className="flex min-w-0 flex-1 flex-col">
-              <header className="z-20 flex items-center justify-between gap-4 bg-background px-4 pb-2 pt-safe-5 md:sticky md:top-0 md:h-[calc(3.5rem+env(safe-area-inset-top))] md:border-b md:px-6 md:pb-0 md:pt-safe-0">
-                <div className="min-w-0 md:flex md:items-baseline">
-                  <div className="flex min-w-0 items-baseline gap-2">
-                    <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-tight md:text-xl">
-                      {currentItem?.label}
-                    </h1>
-                    {headingCount !== null ? (
-                      <span
-                        aria-label={formatHeadingCountLabel(headingCount)}
-                        className="shrink-0 text-sm font-bold tabular-nums text-muted-foreground"
-                      >
-                        {formatHeadingCount(headingCount)}
-                      </span>
-                    ) : null}
-                  </div>
-                  {currentItem?.to === "/today" ? <TodayDate /> : null}
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="hidden shrink-0 md:inline-flex"
-                  onClick={() => setCaptureOpen(true)}
-                >
-                  <Plus className="size-4" />
-                  New entry
-                </Button>
-              </header>
-
-              <main
-                id="main-content"
-                tabIndex={-1}
-                className="flex-1 pb-safe-36 outline-none md:pb-[calc(1.5rem+env(safe-area-inset-bottom)+var(--bulk-bar-offset,0px))]"
-              >
-                <Outlet />
-              </main>
-            </div>
-
-            <EntryDetailHost
-              entryId={openEntryId}
-              onClose={closeEntry}
-              onAdvance={(nextId) => openEntry(nextId, { replace: true })}
-            />
-
-            {/* Phone floating + global capture button */}
-            <button
-              type="button"
-              aria-label="New entry"
-              onClick={() => setCaptureOpen(true)}
-              className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-40 flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95 md:hidden"
-            >
-              <Plus className="size-6" />
-            </button>
-
-            {/* Phone bottom navigation bar */}
-            <nav
-              aria-label="Mobile navigation"
-              className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-5 border-t bg-card px-safe pb-safe-0 md:hidden"
-            >
-              {mobileBarItems.map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={cn(
-                    "group/nav m-1 flex min-w-0 flex-col items-center justify-center gap-1 rounded-md px-0.5 text-[11px] font-semibold",
-                    NAV_ACTIVE_CLASS,
+                  ) : (
+                    <p className="px-5 pb-3 pt-5 text-lg font-extrabold">Housekeeping</p>
                   )}
-                >
-                  <MobileTabIcon icon={item.icon} badge={getNavBadge(item, badgeCounts)} />
-                  <span className="max-w-full truncate">{item.label}</span>
-                </Link>
-              ))}
 
-              <button
-                type="button"
-                aria-label={moreBadge ? `More, ${moreBadge.ariaLabel}` : "More"}
-                aria-expanded={moreOpen}
-                onClick={() => setMoreOpen(true)}
-                data-status={currentItem?.mobilePlacement === "more" ? "active" : undefined}
-                className={cn(
-                  "group/nav m-1 flex flex-col items-center justify-center gap-1 rounded-md text-[11px] font-semibold",
-                  NAV_ACTIVE_CLASS,
-                )}
-              >
-                <MobileTabIcon icon={MoreHorizontal} badge={moreBadge} />
-                <span>More</span>
-              </button>
-            </nav>
+                  <nav
+                    className={cn("flex-1 pb-4", isRail ? "space-y-1 px-2" : "space-y-5 px-2.5")}
+                    aria-label="Main navigation"
+                  >
+                    {NAV_SECTIONS.map((section) => {
+                      const items = NAV_ITEMS.filter((item) => item.section === section.id);
+                      return (
+                        <div key={section.id}>
+                          {section.heading && isRail ? (
+                            <hr className="mx-2 my-2 border-t border-border" />
+                          ) : null}
+                          {section.heading && !isRail ? (
+                            <p className="px-2.5 pb-1 text-xs text-muted-foreground">
+                              {section.heading}
+                            </p>
+                          ) : null}
 
-            {/* Phone More menu sheet */}
-            <ModalOverlay
-              open={moreOpen}
-              onClose={() => setMoreOpen(false)}
-              ariaLabel="More views"
-              backdropClassName="items-end justify-center"
-              panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl surface-sheet px-4 pb-safe-8 pt-3 shadow-xl"
-            >
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-extrabold">More views</h2>
+                          {items.map((item) => (
+                            <Tooltip
+                              key={item.to}
+                              label={item.label}
+                              side="right"
+                              disabled={!isRail}
+                            >
+                              <Link
+                                to={item.to}
+                                className={cn(
+                                  "group/nav flex h-9 items-center rounded-md text-sm font-semibold transition-colors hover:bg-muted",
+                                  isRail ? "justify-center px-0" : "justify-between px-2.5",
+                                  NAV_ACTIVE_CLASS,
+                                )}
+                              >
+                                <NavRowContent
+                                  item={item}
+                                  badge={getNavBadge(item, badgeCounts)}
+                                  variant={isRail ? "rail" : "sidebar"}
+                                />
+                              </Link>
+                            </Tooltip>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </nav>
+                  <div className={cn("border-t", isRail ? "p-2" : "space-y-2 p-3")}>
+                    {isRail ? null : (
+                      <p className="truncate px-1 text-xs text-muted-foreground">
+                        {session.user.email}
+                      </p>
+                    )}
+                    <Tooltip label={signOutLabel} side="right" disabled={!isRail}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={isRail ? signOutLabel : undefined}
+                        className={cn("w-full", isRail ? "h-9 px-0" : "justify-start")}
+                        onClick={handleSignOut}
+                        disabled={signingOut}
+                      >
+                        <LogOut className="size-4" />
+                        {isRail ? null : signOutLabel}
+                      </Button>
+                    </Tooltip>
+                  </div>
+                </aside>
+
+                {/* Main content area */}
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <header className="z-20 flex items-center justify-between gap-4 bg-background px-4 pb-2 pt-safe-5 md:sticky md:top-0 md:h-[calc(3.5rem+env(safe-area-inset-top))] md:border-b md:px-6 md:pb-0 md:pt-safe-0">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {isWideDesktop ? (
+                        <Tooltip
+                          label={isRail ? "Expand sidebar" : "Collapse sidebar"}
+                          side="bottom"
+                        >
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={isRail ? "Expand sidebar" : "Collapse sidebar"}
+                            aria-controls="app-sidebar"
+                            aria-expanded={!isRail}
+                            className="size-8 shrink-0 p-0 text-muted-foreground"
+                            onClick={toggleSidebar}
+                          >
+                            {isRail ? (
+                              <PanelLeftOpen className="size-4" />
+                            ) : (
+                              <PanelLeftClose className="size-4" />
+                            )}
+                          </Button>
+                        </Tooltip>
+                      ) : null}
+                      <div className="min-w-0 md:flex md:items-baseline">
+                        <div className="flex min-w-0 items-baseline gap-2">
+                          <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-tight md:text-xl">
+                            {currentItem?.label}
+                          </h1>
+                          {headingCount !== null ? (
+                            <span
+                              aria-label={formatHeadingCountLabel(headingCount)}
+                              className="shrink-0 text-sm font-bold tabular-nums text-muted-foreground"
+                            >
+                              {formatHeadingCount(headingCount)}
+                            </span>
+                          ) : null}
+                        </div>
+                        {currentItem?.to === "/today" ? <TodayDate /> : null}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="hidden shrink-0 md:inline-flex"
+                      onClick={() => setCaptureOpen(true)}
+                    >
+                      <Plus className="size-4" />
+                      New entry
+                    </Button>
+                  </header>
+
+                  <main
+                    id="main-content"
+                    tabIndex={-1}
+                    className="flex-1 pb-safe-36 outline-none md:pb-[calc(1.5rem+env(safe-area-inset-bottom)+var(--bulk-bar-offset,0px))]"
+                  >
+                    <Outlet />
+                  </main>
+                </div>
+
+                <EntryDetailHost
+                  entryId={openEntryId}
+                  onClose={closeEntry}
+                  onAdvance={(nextId) => openEntry(nextId, { replace: true })}
+                />
+
+                {/* Phone floating + global capture button */}
                 <button
                   type="button"
-                  aria-label="Close more views"
-                  onClick={() => setMoreOpen(false)}
-                  className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  aria-label="New entry"
+                  onClick={() => setCaptureOpen(true)}
+                  className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-40 flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95 md:hidden"
                 >
-                  <X className="size-4" />
+                  <Plus className="size-6" />
                 </button>
-              </div>
 
-              <div className="space-y-1 pb-3 pt-1">
-                {mobileMoreItems.map((item) => (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setMoreOpen(false)}
+                {/* Phone bottom navigation bar */}
+                <nav
+                  aria-label="Mobile navigation"
+                  className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-5 border-t bg-card px-safe pb-safe-0 md:hidden"
+                >
+                  {mobileBarItems.map((item) => (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      className={cn(
+                        "group/nav m-1 flex min-w-0 flex-col items-center justify-center gap-1 rounded-md px-0.5 text-[11px] font-semibold",
+                        NAV_ACTIVE_CLASS,
+                      )}
+                    >
+                      <MobileTabIcon icon={item.icon} badge={getNavBadge(item, badgeCounts)} />
+                      <span className="max-w-full truncate">{item.label}</span>
+                    </Link>
+                  ))}
+
+                  <button
+                    type="button"
+                    aria-label={moreBadge ? `More, ${moreBadge.ariaLabel}` : "More"}
+                    aria-expanded={moreOpen}
+                    onClick={() => setMoreOpen(true)}
+                    data-status={currentItem?.mobilePlacement === "more" ? "active" : undefined}
                     className={cn(
-                      "group/nav flex h-13 items-center justify-between rounded-md px-3 text-base font-semibold",
+                      "group/nav m-1 flex flex-col items-center justify-center gap-1 rounded-md text-[11px] font-semibold",
                       NAV_ACTIVE_CLASS,
                     )}
                   >
-                    <NavRowContent
-                      item={item}
-                      badge={getNavBadge(item, badgeCounts)}
-                      variant="sheet"
-                    />
-                  </Link>
-                ))}
-              </div>
+                    <MobileTabIcon icon={MoreHorizontal} badge={moreBadge} />
+                    <span>More</span>
+                  </button>
+                </nav>
 
-              <div className="flex items-center justify-between gap-3 border-t pt-4">
-                <p className="truncate text-sm text-muted-foreground">{session.user.email}</p>
-                <Button variant="outline" size="sm" onClick={handleSignOut} disabled={signingOut}>
-                  <LogOut className="size-4" />
-                  {signingOut ? "Signing out…" : "Sign out"}
-                </Button>
-              </div>
-            </ModalOverlay>
+                {/* Phone More menu sheet */}
+                <ModalOverlay
+                  open={moreOpen}
+                  onClose={() => setMoreOpen(false)}
+                  ariaLabel="More views"
+                  backdropClassName="items-end justify-center"
+                  panelClassName="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl surface-sheet px-4 pb-safe-8 pt-3 shadow-xl"
+                >
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base font-extrabold">More views</h2>
+                    <button
+                      type="button"
+                      aria-label="Close more views"
+                      onClick={() => setMoreOpen(false)}
+                      className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </div>
 
-            <CaptureDialog
-              open={captureOpen}
-              defaultDate={captureDefaults.defaultDate}
-              defaultStatus={captureDefaults.defaultStatus}
-              filter={captureDefaults.filter}
-              heading={captureDefaults.heading}
-              onClose={() => setCaptureOpen(false)}
-            />
-          </div>
-        </PageHeadingCountContext>
-      </ReviewQueueProvider>
-    </UndoProvider>
+                  <div className="space-y-1 pb-3 pt-1">
+                    {mobileMoreItems.map((item) => (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        onClick={() => setMoreOpen(false)}
+                        className={cn(
+                          "group/nav flex h-13 items-center justify-between rounded-md px-3 text-base font-semibold",
+                          NAV_ACTIVE_CLASS,
+                        )}
+                      >
+                        <NavRowContent
+                          item={item}
+                          badge={getNavBadge(item, badgeCounts)}
+                          variant="sheet"
+                        />
+                      </Link>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 border-t pt-4">
+                    <p className="truncate text-sm text-muted-foreground">{session.user.email}</p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleSignOut}
+                      disabled={signingOut}
+                    >
+                      <LogOut className="size-4" />
+                      {signingOut ? "Signing out…" : "Sign out"}
+                    </Button>
+                  </div>
+                </ModalOverlay>
+
+                <CaptureDialog
+                  open={captureOpen}
+                  defaultDate={captureDefaults.defaultDate}
+                  defaultStatus={captureDefaults.defaultStatus}
+                  filter={captureDefaults.filter}
+                  heading={captureDefaults.heading}
+                  onClose={() => setCaptureOpen(false)}
+                />
+              </div>
+            </PageHeadingCountContext>
+          </ReviewQueueProvider>
+        </UndoProvider>
+      </div>
+    </TooltipProvider>
   );
 }

@@ -218,7 +218,7 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
 
         <UndoLiveRegions active={slot === null} />
 
-        <div className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 right-20 z-50 md:bottom-[calc(1.5rem+env(safe-area-inset-bottom)+var(--bulk-bar-offset,0px))] md:left-52 md:right-0 md:flex md:justify-center md:px-6">
+        <div className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 right-20 z-50 md:bottom-[calc(1.5rem+env(safe-area-inset-bottom)+var(--bulk-bar-offset,0px))] md:left-(--sidebar-width,13rem) md:right-0 md:flex md:justify-center md:px-6 md:transition-[left] md:duration-200 md:ease-out">
           {slot === null ? message : null}
         </div>
       </UndoAnnouncementContext.Provider>
