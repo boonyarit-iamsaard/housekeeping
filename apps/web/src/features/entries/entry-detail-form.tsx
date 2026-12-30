@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Entry, EntryStatus, EntryType } from "@/core/api/generated/types.gen";
+import type { Entry, EntryStatus } from "@/core/api/generated/types.gen";
 import { getApiErrorMessage } from "@/core/api/http";
 import { cn } from "@/core/ui/cn";
 import type { DateDraftPrecision } from "./date-draft";
@@ -24,22 +24,15 @@ import {
   toEntryDatePatch,
 } from "./date-draft";
 import { getLocalToday } from "./dates";
-import { EntryBulletIcon } from "./entry-bullet";
 import type { EntryDetailDraft } from "./entry-detail-draft";
 import {
   applyEntryQuickDate,
   applyEntryQuickStatus,
   toUpdateEntryRequest,
 } from "./entry-detail-draft";
-import { EntryDetailHeader } from "./entry-detail-header";
-import {
-  useAreasQuery,
-  useDeleteEntryMutation,
-  useTagsQuery,
-  useUpdateEntryMutation,
-} from "./queries";
+import type { useDeleteEntryMutation, useUpdateEntryMutation } from "./queries";
+import { useAreasQuery, useTagsQuery } from "./queries";
 import { QuickDatePopover } from "./quick-date-popover";
-import { STATUS_DISPLAY } from "./status-display";
 import { TagInput } from "./tag-input";
 import type { ReviewSnapshot } from "./use-review-queue";
 import { useReviewQueue } from "./use-review-queue";
@@ -51,6 +44,8 @@ export interface EntryDetailFormProps {
   isDirty: boolean;
   confirmingDelete: boolean;
   errorMessage: string | null;
+  updateMutation: ReturnType<typeof useUpdateEntryMutation>;
+  deleteMutation: ReturnType<typeof useDeleteEntryMutation>;
   onChangeDraft: (updater: (prev: EntryDetailDraft) => EntryDetailDraft) => void;
   onChangeConfirmingDelete: (confirming: boolean) => void;
   onChangeErrorMessage: (message: string | null) => void;
@@ -58,12 +53,6 @@ export interface EntryDetailFormProps {
   onDeleted: (snapshot: ReviewSnapshot | null) => void;
   onClose: () => void;
 }
-
-const ENTRY_TYPE_OPTIONS = [
-  { value: "task", label: "Task" },
-  { value: "event", label: "Event" },
-  { value: "note", label: "Note" },
-] as const satisfies readonly { value: EntryType; label: string }[];
 
 const DATE_PRECISION_OPTIONS = [
   { value: "none", label: "None (Inbox)" },
@@ -77,16 +66,14 @@ const SECONDARY_STATUS_ACTIONS = [
   { status: "dropped", label: "Drop" },
 ] as const;
 
-function isEntryType(value: string): value is EntryType {
-  return value === "task" || value === "event" || value === "note";
-}
-
 export function EntryDetailForm({
   entry,
   draft,
   isDirty,
   confirmingDelete,
   errorMessage,
+  updateMutation,
+  deleteMutation,
   onChangeDraft,
   onChangeConfirmingDelete,
   onChangeErrorMessage,
@@ -96,8 +83,6 @@ export function EntryDetailForm({
 }: Readonly<EntryDetailFormProps>) {
   const { data: areas = [] } = useAreasQuery();
   const { data: availableTags = [] } = useTagsQuery();
-  const updateMutation = useUpdateEntryMutation();
-  const deleteMutation = useDeleteEntryMutation();
   const { showEntryUndo, clearUndoForEntry } = useUndo();
   const { captureSnapshot } = useReviewQueue();
 
@@ -215,53 +200,6 @@ export function EntryDetailForm({
 
   return (
     <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col">
-      <EntryDetailHeader
-        heading={
-          <h2 data-entry-detail-heading tabIndex={-1} className="sr-only outline-none">
-            {entry.title}
-          </h2>
-        }
-        onClose={onClose}
-      >
-        <div className="flex min-w-0 items-center gap-0.5 text-xs font-semibold text-muted-foreground">
-          <EntryBulletIcon
-            type={draft.type}
-            status={draft.status}
-            className="mr-1 size-4 shrink-0 text-foreground"
-          />
-
-          <Select
-            items={ENTRY_TYPE_OPTIONS}
-            value={draft.type}
-            disabled={isBusy}
-            onValueChange={(value) => {
-              if (value !== null && isEntryType(value)) {
-                onChangeDraft((prev) => ({ ...prev, type: value }));
-              }
-            }}
-          >
-            <SelectTrigger id="entry-detail-type" aria-label="Type" variant="ghost">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="min-w-28">
-              {ENTRY_TYPE_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <span aria-hidden="true" className="px-1 text-muted-foreground/60">
-            ·
-          </span>
-
-          <span className="py-1 text-xs font-semibold text-muted-foreground">
-            {STATUS_DISPLAY[draft.status].label}
-          </span>
-        </div>
-      </EntryDetailHeader>
-
       {/* Scrollable content body */}
       <div className="min-h-0 flex-1 overflow-y-auto scroll-pb-6 px-4 pb-6 pt-4 md:px-5">
         {/* Title & Body */}

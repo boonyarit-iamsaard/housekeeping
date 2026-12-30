@@ -204,6 +204,8 @@ for (const { layout, width, height } of OVERLAY_VIEWPORTS) {
     const message = details.getByRole("status");
     await expect(message).toContainText(`Marked "${first}" done`);
     await expect(page.getByRole("status")).toHaveCount(1);
+    await expect(details.locator('[aria-live="polite"]')).toHaveText(`Marked "${first}" done`);
+    await expect(details.locator('[aria-live="assertive"]')).toHaveText("");
 
     // A trial click fails when something else would receive it.
     for (const name of ["Delete", "Cancel", "Save"]) {
@@ -221,6 +223,10 @@ for (const { layout, width, height } of OVERLAY_VIEWPORTS) {
     await page.keyboard.press("Enter");
     const alert = details.getByRole("alert");
     await expect(alert).toContainText("Could not undo this change. Please try again.");
+    await expect(details.locator('[aria-live="assertive"]')).toHaveText(
+      "Could not undo this change. Please try again.",
+    );
+    await expect(details.locator('[aria-live="polite"]')).toHaveText("");
     await expect(alert.getByRole("button", { name: "Retry" })).toBeFocused();
     await page.keyboard.press("Enter");
 
@@ -279,10 +285,13 @@ for (const { layout, width, height } of OVERLAY_VIEWPORTS) {
     await details.getByRole("button", { name: "Mark done" }).click();
     await expect(details.getByText("Loading entry…")).toBeVisible();
     const undoButton = details.getByRole("status").getByRole("button", { name: "Undo" });
+    await undoButton.focus();
+    await expect(undoButton).toBeFocused();
     const whileLoading = await undoButton.boundingBox();
 
     loaded.resolve();
     await expect(details.getByLabel("Title")).toBeVisible();
+    await expect(undoButton).toBeFocused();
     expect(await undoButton.boundingBox()).toEqual(whileLoading);
   });
 }

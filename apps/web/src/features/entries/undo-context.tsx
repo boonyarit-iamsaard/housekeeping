@@ -1,6 +1,6 @@
 import { AlertCircle, RotateCcw, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage } from "@/core/api/http";
@@ -12,6 +12,31 @@ import { createEntryUndoAction } from "./undo-model";
 import { UndoContext, useUndo } from "./use-undo";
 
 const UNDO_TIMEOUT_MS = 8000;
+
+interface UndoAnnouncement {
+  statusText: string;
+  alertText: string;
+}
+
+const UndoAnnouncementContext = createContext<UndoAnnouncement>({
+  statusText: "",
+  alertText: "",
+});
+
+function UndoLiveRegions({ active }: Readonly<{ active: boolean }>) {
+  const { statusText, alertText } = use(UndoAnnouncementContext);
+
+  return (
+    <>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {active ? statusText : ""}
+      </div>
+      <div className="sr-only" aria-live="assertive" aria-atomic="true">
+        {active ? alertText : ""}
+      </div>
+    </>
+  );
+}
 
 export interface UndoProviderProps {
   children: ReactNode;
@@ -105,6 +130,18 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
     }
   }
 
+  const announcement = useMemo<UndoAnnouncement>(() => {
+    if (action === null) {
+      return { statusText: "", alertText: "" };
+    }
+    if (errorMessage !== null) {
+      return { statusText: "", alertText: errorMessage };
+    }
+    const statusText =
+      action.outcome === undefined ? action.message : `${action.message} ${action.outcome}`;
+    return { statusText, alertText: "" };
+  }, [action, errorMessage]);
+
   const dismissButton = (
     <button
       type="button"
@@ -123,7 +160,7 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
         key={action.id}
         ref={resumeTimerOnRemoval}
         role={errorMessage === null ? "status" : "alert"}
-        aria-atomic="true"
+        aria-live="off"
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         onFocusCapture={() => setFocused(true)}
@@ -156,33 +193,18 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
         <div className="flex shrink-0 items-center gap-1">
           {/* Inside details, Undo keeps this X apart from the one that closes them. */}
           {slot === null ? null : dismissButton}
-          {errorMessage !== null ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={batchMutation.isPending}
-              focusableWhenDisabled
-              className="h-11 text-foreground md:h-8"
-              onClick={handleExecuteUndo}
-            >
-              <RotateCcw className="size-3.5" />
-              Retry
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={batchMutation.isPending}
-              focusableWhenDisabled
-              className="h-11 md:h-8"
-              onClick={handleExecuteUndo}
-            >
-              <RotateCcw className="size-3.5" />
-              Undo
-            </Button>
-          )}
+          <Button
+            type="button"
+            size="sm"
+            variant={errorMessage !== null ? "outline" : "secondary"}
+            disabled={batchMutation.isPending}
+            focusableWhenDisabled
+            className={cn("h-11 md:h-8", errorMessage !== null && "text-foreground")}
+            onClick={handleExecuteUndo}
+          >
+            <RotateCcw className="size-3.5" />
+            {errorMessage !== null ? "Retry" : "Undo"}
+          </Button>
           {slot === null ? dismissButton : null}
         </div>
       </div>
@@ -190,12 +212,16 @@ export function UndoProvider({ children }: Readonly<UndoProviderProps>) {
 
   return (
     <UndoContext.Provider value={undo}>
-      {children}
-      {slot !== null ? createPortal(message, slot) : null}
+      <UndoAnnouncementContext.Provider value={announcement}>
+        {children}
+        {slot !== null ? createPortal(message, slot) : null}
 
-      <div className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 right-20 z-50 md:bottom-[calc(1.5rem+env(safe-area-inset-bottom)+var(--bulk-bar-offset,0px))] md:left-52 md:right-0 md:flex md:justify-center md:px-6 xl:right-[var(--detail-panel-offset,0px)]">
-        {slot === null ? message : null}
-      </div>
+        <UndoLiveRegions active={slot === null} />
+
+        <div className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 right-20 z-50 md:bottom-[calc(1.5rem+env(safe-area-inset-bottom)+var(--bulk-bar-offset,0px))] md:left-52 md:right-0 md:flex md:justify-center md:px-6 xl:right-[var(--detail-panel-offset,0px)]">
+          {slot === null ? message : null}
+        </div>
+      </UndoAnnouncementContext.Provider>
     </UndoContext.Provider>
   );
 }
@@ -209,5 +235,10 @@ export function UndoSlot({ className }: Readonly<UndoSlotProps>) {
   const { setSlot } = useUndo();
   const inModal = use(ModalContainerContext) !== undefined;
 
-  return inModal ? <div ref={setSlot} className={cn("empty:hidden", className)} /> : null;
+  return inModal ? (
+    <>
+      <div ref={setSlot} data-undo-slot="" className={cn("empty:hidden", className)} />
+      <UndoLiveRegions active />
+    </>
+  ) : null;
 }
