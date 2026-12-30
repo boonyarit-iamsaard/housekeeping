@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import type { SeedPayload } from "./helpers.ts";
-import { localToday, seedEntries, signUpToToday } from "./helpers.ts";
+import { chooseOption, localToday, seedEntries, signUpToToday } from "./helpers.ts";
 
 // The server stamps the time an Entry is closed, so these tests keep the real date.
 const DONE_REQUEST = /\/v1\/entries\?.*closedFrom=/;
@@ -87,9 +87,9 @@ test("Done today follows the Area and Tag filters", async ({ page }) => {
   ]);
   const done = folderTitles(page, "Done today");
   await expect(done).toHaveCount(2);
-  await page.getByLabel("Filter by tag").selectOption({ label: "#garden" });
+  await chooseOption(page.getByLabel("Filter by tag"), "#garden");
   await expect(done).toHaveText(["Done at home"]);
-  await page.getByLabel("Filter by area").selectOption({ label: "Work" });
+  await chooseOption(page.getByLabel("Filter by area"), "Work");
   await expect(page.getByText("No entries match your filters.")).toBeVisible();
   await expect(done).toHaveCount(0);
 });

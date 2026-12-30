@@ -6,7 +6,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Select } from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/select";
 import type { Entry, EntryStatus, EntryType } from "@/core/api/generated/types.gen";
 import { getApiErrorMessage } from "@/core/api/http";
 import { cn } from "@/core/ui/cn";
@@ -388,7 +388,7 @@ export function EntryDetailForm({
             >
               Area
             </Label>
-            <Select
+            <NativeSelect
               id="entry-detail-area"
               disabled={isBusy}
               value={draft.areaId}
@@ -401,7 +401,7 @@ export function EntryDetailForm({
                   {area.name}
                 </option>
               ))}
-            </Select>
+            </NativeSelect>
           </div>
 
           {/* Tags */}

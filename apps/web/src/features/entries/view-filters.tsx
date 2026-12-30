@@ -1,6 +1,12 @@
 import { SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/core/ui/cn";
 import { useAreasQuery, useTagsQuery } from "./queries";
 
@@ -26,34 +32,51 @@ export function ViewFilters({
   const { data: tags = [] } = useTagsQuery();
   const hasActiveFilters = areaId.length > 0 || tagId.length > 0;
 
+  const areaItems = [
+    { value: "", label: "All areas" },
+    ...areas.map((area) => ({ value: area.id, label: area.name })),
+  ];
+  const tagItems = [
+    { value: "", label: "All tags" },
+    ...tags.map((tag) => ({ value: tag.id, label: `#${tag.name}` })),
+  ];
+  const selectedAreaId = areaItems.some((item) => item.value === areaId) ? areaId : "";
+  const selectedTagId = tagItems.some((item) => item.value === tagId) ? tagId : "";
+
   const selects = (
     <>
       <Select
-        aria-label="Filter by area"
-        value={areaId}
-        onChange={(event) => onAreaChange(event.target.value)}
-        className={FILTER_SELECT_CLASS}
+        items={areaItems}
+        value={selectedAreaId}
+        onValueChange={(value) => onAreaChange(value ?? "")}
       >
-        <option value="">All areas</option>
-        {areas.map((area) => (
-          <option key={area.id} value={area.id}>
-            {area.name}
-          </option>
-        ))}
+        <SelectTrigger aria-label="Filter by area" className={FILTER_SELECT_CLASS}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {areaItems.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
       </Select>
 
       <Select
-        aria-label="Filter by tag"
-        value={tagId}
-        onChange={(event) => onTagChange(event.target.value)}
-        className={FILTER_SELECT_CLASS}
+        items={tagItems}
+        value={selectedTagId}
+        onValueChange={(value) => onTagChange(value ?? "")}
       >
-        <option value="">All tags</option>
-        {tags.map((tag) => (
-          <option key={tag.id} value={tag.id}>
-            #{tag.name}
-          </option>
-        ))}
+        <SelectTrigger aria-label="Filter by tag" className={FILTER_SELECT_CLASS}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {tagItems.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
       </Select>
     </>
   );

@@ -1,5 +1,5 @@
 import { devices, expect, test } from "@playwright/test";
-import { seedEntries, shownDate, signUpToToday } from "./helpers.ts";
+import { chooseOption, seedEntries, shownDate, signUpToToday } from "./helpers.ts";
 
 // A week that touches two months, far enough back that today never falls inside it.
 const DATE = "2026-04-29";
@@ -113,8 +113,8 @@ test("a filtered Calendar adds with its Area and Tag unless their chips are remo
   await signUpToToday(page, { prefix: "cal-add-filter", name: "Calendar Add Filter" });
   await seedEntries(page, [{ title: "Tagged already", tags: ["focus"] }]);
   await page.goto(`/calendar?date=${DATE}`);
-  await page.getByLabel("Filter by area").selectOption({ label: "Work" });
-  await page.getByLabel("Filter by tag").selectOption({ label: "#focus" });
+  await chooseOption(page.getByLabel("Filter by area"), "Work");
+  await chooseOption(page.getByLabel("Filter by tag"), "#focus");
 
   const day = page.locator(`[data-calendar-day="${DATE}"]`);
   const dialog = page.getByRole("dialog", { name: /^Add to / });

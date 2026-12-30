@@ -1,7 +1,14 @@
 import { addCalendarDays, addCalendarMonths } from "@housekeeping/domain/entry";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { localToday, openView, seedEntries, shownDate, signUpToToday } from "./helpers.ts";
+import {
+  chooseOption,
+  localToday,
+  openView,
+  seedEntries,
+  shownDate,
+  signUpToToday,
+} from "./helpers.ts";
 
 function calendarDay(page: Page, date: string) {
   return page.locator(`[data-calendar-day="${date}"]`);
@@ -227,7 +234,7 @@ test("calendar URL search params persist filters and invalid values fall back to
   ]);
 
   await page.goto(`/calendar?mode=month&date=${month}-11`);
-  await page.getByLabel("Filter by tag").selectOption({ label: "#focus" });
+  await chooseOption(page.getByLabel("Filter by tag"), "#focus");
   await expect(page).toHaveURL(/tagId=/);
   await expect(page.getByRole("button", { name: "Work tagged" })).toBeVisible();
   await expect(page.getByText("Other task")).toHaveCount(0);

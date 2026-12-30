@@ -123,3 +123,11 @@ export async function expectChosen(scope: Locator, date: string): Promise<void> 
     ),
   ).toBeVisible();
 }
+
+/** Picks an option by its visible label from a Base UI `Select` combobox. */
+export async function chooseOption(trigger: Locator, label: string): Promise<void> {
+  await trigger.click();
+  const listbox = trigger.page().getByRole("listbox");
+  await listbox.getByRole("option", { name: label, exact: true }).click();
+  await expect(listbox).toBeHidden();
+}
