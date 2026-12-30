@@ -211,6 +211,20 @@ for (const { label, width, height } of [
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
 
+    // Escape closes only the Re-date popover.
+    await page.keyboard.press("Escape");
+    await expect(options).toBeHidden();
+    await expect(detail).toBeVisible();
+
+    // Outside-click (including the dimmed backdrop on desktop) closes only the Re-date popover.
+    await reDate.click();
+    await expect(options).toBeVisible();
+    await page.mouse.click(40, width >= 768 ? height / 2 : 20);
+    await expect(options).toBeHidden();
+    await expect(detail).toBeVisible();
+
+    await reDate.click();
+    await expect(options).toBeVisible();
     await options.getByRole("button", { name: "Tomorrow" }).click();
     await expect(detail).toHaveCount(0);
     await expect(page.getByRole("status")).toContainText('Updated date for "Pay electricity bill"');
